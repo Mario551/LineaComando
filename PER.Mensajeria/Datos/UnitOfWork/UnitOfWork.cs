@@ -8,6 +8,7 @@ using PER.Mensajeria.Datos.Repositorio.EnvioMensaje;
 using PER.Mensajeria.Datos.Repositorio.Infobip;
 using PER.Mensajeria.Datos.Repositorio.LineaConversacion;
 using PER.Mensajeria.Datos.Repositorio.Mensaje;
+using PER.Mensajeria.Datos.Repositorio.NotificacionAdministrador;
 using PER.Mensajeria.Datos.Repositorio.ParticipanteConversacion;
 using PER.Mensajeria.Datos.Repositorio.ProcesamientoInternoMensaje;
 using PER.Mensajeria.Datos.Repositorio;
@@ -36,6 +37,7 @@ public class UnitOfWork : IUnitOfWork
     private IWebhookReceiptInfobipRepositorio? webhookReceiptInfobipRepositorio;
     private IProcesamientoMensajeEntranteInfobipRepositorio? procesamientoMensajeEntranteInfobipRepositorio;
     private IIntentoEnvioMensajeInfobipRepositorio? intentoEnvioMensajeInfobipRepositorio;
+    private INotificacionAdministradorRepositorio? notificacionAdministradorRepositorio;
 
     public UnitOfWork(MensajeriaContextoDB contexto)
     {
@@ -177,6 +179,15 @@ public class UnitOfWork : IUnitOfWork
         {
             return intentoEnvioMensajeInfobipRepositorio ??=
                 new IntentoEnvioMensajeInfobipRepositorio(contexto);
+        }
+    }
+
+    public INotificacionAdministradorRepositorio NotificacionAdministradorRepositorio
+    {
+        get
+        {
+            return notificacionAdministradorRepositorio ??=
+                new NotificacionAdministradorRepositorio(contexto);
         }
     }
 

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using PER.Mensajeria.Aplicacion.Infobip.Mapeo;
+using PER.Mensajeria.Aplicacion.Infobip.Mapeo.Estrategias;
 using PER.Mensajeria.Entidad.Catalogos;
 using PER.Mensajeria.Entidad.DTO;
 using PER.Mensajeria.Entidad.Infobip.DAO;
@@ -30,7 +31,7 @@ public class ConvertidorMensajeEntranteInfobipServicioTest
         WebhookReceiptInfobip recepcion = CrearRecepcion(tipoInfobip, UrlSinExtension);
 
         ResultadoConversionMensajeEntranteInfobip resultado =
-            new ConvertidorMensajeEntranteInfobipServicio().Convertir(recepcion);
+            CrearConvertidor().Convertir(recepcion);
 
         Assert.True(resultado.Convertido, resultado.Error);
         DTORegistrarMensajeEntranteSolicitud solicitud = Assert.IsType<DTORegistrarMensajeEntranteSolicitud>(
@@ -57,7 +58,7 @@ public class ConvertidorMensajeEntranteInfobipServicioTest
         WebhookReceiptInfobip recepcion = CrearRecepcion(tipoInfobip, url);
 
         ResultadoConversionMensajeEntranteInfobip resultado =
-            new ConvertidorMensajeEntranteInfobipServicio().Convertir(recepcion);
+            CrearConvertidor().Convertir(recepcion);
 
         Assert.True(resultado.Convertido, resultado.Error);
         DTOArchivoMensaje archivo = Assert.Single(resultado.Solicitud!.Mensaje.Archivos);
@@ -72,7 +73,7 @@ public class ConvertidorMensajeEntranteInfobipServicioTest
             "https://api.infobip.com/whatsapp/1/senders/34600/media/abc.pdf");
 
         ResultadoConversionMensajeEntranteInfobip resultado =
-            new ConvertidorMensajeEntranteInfobipServicio().Convertir(recepcion);
+            CrearConvertidor().Convertir(recepcion);
 
         Assert.True(resultado.Convertido, resultado.Error);
         DTOArchivoMensaje archivo = Assert.Single(resultado.Solicitud!.Mensaje.Archivos);
@@ -87,7 +88,7 @@ public class ConvertidorMensajeEntranteInfobipServicioTest
             "https://api.infobip.com/whatsapp/1/senders/34600/media/abc.xyz");
 
         ResultadoConversionMensajeEntranteInfobip resultado =
-            new ConvertidorMensajeEntranteInfobipServicio().Convertir(recepcion);
+            CrearConvertidor().Convertir(recepcion);
 
         Assert.True(resultado.Convertido, resultado.Error);
         DTOArchivoMensaje archivo = Assert.Single(resultado.Solicitud!.Mensaje.Archivos);
@@ -100,12 +101,13 @@ public class ConvertidorMensajeEntranteInfobipServicioTest
         WebhookReceiptInfobip recepcion = CrearRecepcion("TEXT", url: null);
 
         ResultadoConversionMensajeEntranteInfobip resultado =
-            new ConvertidorMensajeEntranteInfobipServicio().Convertir(recepcion);
+            CrearConvertidor().Convertir(recepcion);
 
         Assert.True(resultado.Convertido, resultado.Error);
         Assert.Equal("texto", resultado.Solicitud!.Mensaje.TipoMensaje);
         Assert.Equal("Prueba de texto", resultado.Solicitud.Mensaje.Contenido);
         Assert.Empty(resultado.Solicitud.Mensaje.Archivos);
+        Assert.Empty(resultado.Solicitud.Mensaje.DatosProveedor);
     }
 
     [Fact]
@@ -114,7 +116,7 @@ public class ConvertidorMensajeEntranteInfobipServicioTest
         WebhookReceiptInfobip recepcion = CrearRecepcion("LOCATION", url: null);
 
         ResultadoConversionMensajeEntranteInfobip resultado =
-            new ConvertidorMensajeEntranteInfobipServicio().Convertir(recepcion);
+            CrearConvertidor().Convertir(recepcion);
 
         Assert.True(resultado.Convertido, resultado.Error);
         Assert.Equal("ubicacion", resultado.Solicitud!.Mensaje.TipoMensaje);
@@ -132,7 +134,7 @@ public class ConvertidorMensajeEntranteInfobipServicioTest
         WebhookReceiptInfobip recepcion = CrearRecepcion("IMAGE", url);
 
         ResultadoConversionMensajeEntranteInfobip resultado =
-            new ConvertidorMensajeEntranteInfobipServicio().Convertir(recepcion);
+            CrearConvertidor().Convertir(recepcion);
 
         Assert.False(resultado.Convertido);
         Assert.Null(resultado.Solicitud);
@@ -140,23 +142,208 @@ public class ConvertidorMensajeEntranteInfobipServicioTest
     }
 
     [Fact]
-    public void Convertir_TipoSinConversion_DebeResultarError()
+    public void Convertir_TipoSinConversion_DebeSerNoSoportado()
     {
         WebhookReceiptInfobip recepcion = CrearRecepcion("CONTACT", url: null);
 
         ResultadoConversionMensajeEntranteInfobip resultado =
-            new ConvertidorMensajeEntranteInfobipServicio().Convertir(recepcion);
+            CrearConvertidor().Convertir(recepcion);
+
+        Assert.True(resultado.Convertido, resultado.Error);
+        DTOMensajeEntrante mensaje = resultado.Solicitud!.Mensaje;
+        Assert.Equal("no_soportado", mensaje.TipoMensaje);
+        Assert.Equal(
+            "[El usuario envi\u00f3 un mensaje de tipo CONTACT que no se puede procesar]",
+            mensaje.Contenido);
+        Assert.Equal("sin_estrategia", Valor(mensaje, "motivo"));
+        Assert.Equal(
+            recepcion.RecordId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Valor(mensaje, "id_recepcion_infobip"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ConversionUbicacion_SinCoordenadas_DebeResultarError(bool conDetalleSinCoordenadas)
+    {
+        WebhookReceiptInfobip recepcion = CrearRecepcion("LOCATION", url: null);
+        recepcion.InboundMessageInfobip.LocationMessageInfobip =
+            conDetalleSinCoordenadas
+                ? new LocationMessageInfobip
+                {
+                    Latitude = 0,
+                    Longitude = 0,
+                    RecordCreatedAt = FechaRecepcion,
+                    InboundMessageInfobip = recepcion.InboundMessageInfobip
+                }
+                : null;
+
+        ResultadoConversionMensajeEntranteInfobip resultado =
+            CrearConvertidor().Convertir(recepcion);
 
         Assert.False(resultado.Convertido);
         Assert.Null(resultado.Solicitud);
         Assert.False(string.IsNullOrWhiteSpace(resultado.Error));
+    }
+
+    [Fact]
+    public void ConversionMedio_SinUrl_DebeResultarError()
+    {
+        WebhookReceiptInfobip recepcion = CrearRecepcion("IMAGE", url: null);
+
+        ResultadoConversionMensajeEntranteInfobip resultado =
+            CrearConvertidor().Convertir(recepcion);
+
+        Assert.False(resultado.Convertido);
+        Assert.Null(resultado.Solicitud);
+        Assert.False(string.IsNullOrWhiteSpace(resultado.Error));
+    }
+
+    [Fact]
+    public void ConversionNoSoportado_Unsupported_DebeGuardarAvisoYDatos()
+    {
+        WebhookReceiptInfobip recepcion = CrearRecepcion("UNSUPPORTED", url: null);
+        recepcion.Name = "Ana Perez";
+
+        ResultadoConversionMensajeEntranteInfobip resultado =
+            CrearConvertidor().Convertir(recepcion);
+
+        Assert.True(resultado.Convertido, resultado.Error);
+        DTOMensajeEntrante mensaje = resultado.Solicitud!.Mensaje;
+        Assert.Equal("no_soportado", mensaje.TipoMensaje);
+        Assert.Equal(
+            "[El usuario envi\u00f3 un mensaje de tipo UNSUPPORTED que no se puede procesar]",
+            mensaje.Contenido);
+        Assert.Equal("infobip", Valor(mensaje, "proveedor"));
+        Assert.Equal("UNSUPPORTED", Valor(mensaje, "tipo_proveedor"));
+        Assert.Equal("no_soportado_por_whatsapp", Valor(mensaje, "motivo"));
+        Assert.Equal("Ana Perez", Valor(mensaje, "nombre_remitente"));
+        Assert.Equal(recepcion.To, Valor(mensaje, "destinatario"));
+        Assert.Equal(
+            recepcion.RecordId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Valor(mensaje, "id_recepcion_infobip"));
+    }
+
+    [Fact]
+    public void ConversionNoSoportado_InfectedContent_DebeAvisarBloqueo()
+    {
+        WebhookReceiptInfobip recepcion = CrearRecepcion("INFECTED_CONTENT", url: null);
+        recepcion.InboundMessageInfobip.InfectedContentMessageInfobip =
+            new InfectedContentMessageInfobip
+            {
+                Malware = "EICAR-Test-File",
+                RecordCreatedAt = FechaRecepcion,
+                InboundMessageInfobip = recepcion.InboundMessageInfobip
+            };
+
+        ResultadoConversionMensajeEntranteInfobip resultado =
+            CrearConvertidor().Convertir(recepcion);
+
+        Assert.True(resultado.Convertido, resultado.Error);
+        DTOMensajeEntrante mensaje = resultado.Solicitud!.Mensaje;
+        Assert.Equal("no_soportado", mensaje.TipoMensaje);
+        Assert.Contains("bloqueado", mensaje.Contenido);
+        Assert.Contains("malware", mensaje.Contenido);
+        Assert.Equal("contenido_infectado", Valor(mensaje, "motivo"));
+        Assert.Equal("EICAR-Test-File", Valor(mensaje, "contenido.Malware"));
+    }
+
+    [Fact]
+    public void ConversionNoSoportado_ConReferralYContexto_DebeIncluirlos()
+    {
+        WebhookReceiptInfobip recepcion = CrearRecepcion("CONTACT", url: null);
+        InboundMessageInfobip entrante = recepcion.InboundMessageInfobip;
+        entrante.MessageContextInfobip = new MessageContextInfobip
+        {
+            Id = "wamid.citado",
+            RecordCreatedAt = FechaRecepcion,
+            InboundMessageInfobip = entrante
+        };
+        entrante.MessageReferralInfobip = new MessageReferralInfobip
+        {
+            SourceType = "ad",
+            SourceId = "120210000000000001",
+            SourceUrl = "https://fb.me/abc",
+            Headline = "Promocion",
+            Body = "Aprovecha",
+            Type = "image",
+            Url = "https://cdn.infobip.com/anuncio.jpg",
+            CtwaClickId = "click-1",
+            RecordCreatedAt = FechaRecepcion,
+            InboundMessageInfobip = entrante
+        };
+
+        ResultadoConversionMensajeEntranteInfobip resultado =
+            CrearConvertidor().Convertir(recepcion);
+
+        Assert.True(resultado.Convertido, resultado.Error);
+        DTOMensajeEntrante mensaje = resultado.Solicitud!.Mensaje;
+        Assert.Equal("wamid.citado", Valor(mensaje, "mensaje_citado"));
+        Assert.Equal("ad", Valor(mensaje, "referral.sourceType"));
+        Assert.Equal("120210000000000001", Valor(mensaje, "referral.sourceId"));
+        Assert.Equal("https://fb.me/abc", Valor(mensaje, "referral.sourceUrl"));
+        Assert.Equal("Promocion", Valor(mensaje, "referral.headline"));
+        Assert.Equal("Aprovecha", Valor(mensaje, "referral.body"));
+        Assert.Equal("image", Valor(mensaje, "referral.type"));
+        Assert.Equal("https://cdn.infobip.com/anuncio.jpg", Valor(mensaje, "referral.url"));
+        Assert.Equal("click-1", Valor(mensaje, "referral.ctwaClickId"));
+    }
+
+    [Fact]
+    public void Convertidor_TipoRegistrado_DebeDelegarEnSuEstrategia()
+    {
+        EstrategiaEspiaTexto texto = new();
+        EstrategiaEspiaUbicacion ubicacion = new();
+        ConvertidorMensajeEntranteInfobipServicio convertidor = new(
+            [texto, ubicacion, new ConversionNoSoportadoInfobip()]);
+
+        ResultadoConversionMensajeEntranteInfobip resultado =
+            convertidor.Convertir(CrearRecepcion("TEXT", url: null));
+
+        Assert.True(resultado.Convertido, resultado.Error);
+        Assert.Equal(1, texto.Llamadas);
+        Assert.Equal(0, ubicacion.Llamadas);
+    }
+
+    [Fact]
+    public void Convertidor_TipoSinEstrategia_DebeUsarPorDefecto()
+    {
+        WebhookReceiptInfobip recepcion = CrearRecepcion("NEW_TYPE", url: null);
+
+        ResultadoConversionMensajeEntranteInfobip resultado =
+            CrearConvertidor().Convertir(recepcion);
+
+        Assert.True(resultado.Convertido, resultado.Error);
+        DTOMensajeEntrante mensaje = resultado.Solicitud!.Mensaje;
+        Assert.Equal("no_soportado", mensaje.TipoMensaje);
+        Assert.Equal("NEW_TYPE", Valor(mensaje, "tipo_proveedor"));
+        Assert.Equal("sin_estrategia", Valor(mensaje, "motivo"));
+        Assert.Equal(
+            "[El usuario envi\u00f3 un mensaje de tipo NEW_TYPE que no se puede procesar]",
+            mensaje.Contenido);
+    }
+
+    [Fact]
+    public void Convertidor_TipoDuplicado_DebeLanzarAlConstruir()
+    {
+        InvalidOperationException excepcion = Assert.Throws<InvalidOperationException>(() =>
+            new ConvertidorMensajeEntranteInfobipServicio(
+            [
+                new EstrategiaEspiaTexto(),
+                new EstrategiaEspiaDuplicada(),
+                new ConversionNoSoportadoInfobip()
+            ]));
+
+        Assert.Contains("TEXT", excepcion.Message);
+        Assert.Contains(nameof(EstrategiaEspiaTexto), excepcion.Message);
+        Assert.Contains(nameof(EstrategiaEspiaDuplicada), excepcion.Message);
     }
 
     [Fact]
     public void Convertidor_TodoMimeProducible_DebeExistirEnCatalogo()
     {
-        IEnumerable<string> mimes = ConvertidorMensajeEntranteInfobipServicio.TiposContenido.Values
-            .Concat(ConvertidorMensajeEntranteInfobipServicio.MimePorDefecto.Values)
+        IEnumerable<string> mimes = ConversionMedioInfobip.TiposContenido.Values
+            .Concat(ConversionMedioInfobip.MimePorDefecto.Values)
             .Distinct(StringComparer.OrdinalIgnoreCase);
 
         foreach (string mime in mimes)
@@ -167,10 +354,28 @@ public class ConvertidorMensajeEntranteInfobipServicioTest
         }
     }
 
+    private static ConvertidorMensajeEntranteInfobipServicio CrearConvertidor()
+    {
+        return new ConvertidorMensajeEntranteInfobipServicio(
+        [
+            new ConversionTextoInfobip(),
+            new ConversionUbicacionInfobip(),
+            new ConversionMedioInfobip(),
+            new ConversionNoSoportadoInfobip()
+        ]);
+    }
+
+    private static string? Valor(DTOMensajeEntrante mensaje, string clave)
+    {
+        return mensaje.DatosProveedor
+            .FirstOrDefault(dato => dato.Clave == clave)?.Valor;
+    }
+
     private static WebhookReceiptInfobip CrearRecepcion(string tipo, string? url)
     {
         WebhookReceiptInfobip recepcion = new()
         {
+            RecordId = 77,
             From = "573163432479",
             To = "573213155912",
             IntegrationType = "WHATSAPP",
@@ -253,8 +458,59 @@ public class ConvertidorMensajeEntranteInfobipServicioTest
                     InboundMessageInfobip = mensaje
                 };
                 break;
+            case "UNSUPPORTED":
+                mensaje.UnsupportedMessageInfobip = new UnsupportedMessageInfobip
+                {
+                    RecordCreatedAt = FechaRecepcion,
+                    InboundMessageInfobip = mensaje
+                };
+                break;
         }
 
         return recepcion;
+    }
+
+    private class EstrategiaEspia : IEstrategiaConversionMensajeInfobip
+    {
+        public EstrategiaEspia(params string[] tipos)
+        {
+            TiposInfobip = tipos;
+        }
+
+        public IReadOnlyCollection<string> TiposInfobip { get; }
+
+        public int Llamadas { get; private set; }
+
+        public ResultadoConversionMensajeEntranteInfobip Convertir(
+            WebhookReceiptInfobip recepcion)
+        {
+            Llamadas++;
+            return ResultadoConversionMensajeEntranteInfobip.Exito(
+                new DTORegistrarMensajeEntranteSolicitud
+                {
+                    Mensaje = new DTOMensajeEntrante { TipoMensaje = "espia" }
+                });
+        }
+    }
+
+    private sealed class EstrategiaEspiaTexto : EstrategiaEspia
+    {
+        public EstrategiaEspiaTexto() : base("TEXT")
+        {
+        }
+    }
+
+    private sealed class EstrategiaEspiaUbicacion : EstrategiaEspia
+    {
+        public EstrategiaEspiaUbicacion() : base("LOCATION")
+        {
+        }
+    }
+
+    private sealed class EstrategiaEspiaDuplicada : EstrategiaEspia
+    {
+        public EstrategiaEspiaDuplicada() : base("TEXT")
+        {
+        }
     }
 }

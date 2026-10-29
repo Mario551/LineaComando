@@ -1,21 +1,35 @@
 namespace PER.Mensajeria.Aplicacion.RegistrarMensajeEntrante;
 
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using PER.Mensajeria.Aplicacion.Notificacion;
+using PER.Mensajeria.Core.Constante;
+using PER.Mensajeria.Core.Notificacion;
 using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.DTO;
 
 public class RegistrarMensajeEntranteAplicacion : IRegistrarMensajeEntranteAplicacion
 {
+    private const string TipoMensajeNoSoportado = "no_soportado";
+    private const string ClaveTipoProveedor = "tipo_proveedor";
+
     private readonly IUnitOfWork unitOfWork;
     private readonly ConfiguracionLineaConversacion configuracionLineaConversacion;
+    private readonly IRegistroNotificacionAdministrador registroNotificacionAdministrador;
+    private readonly ILogger<RegistrarMensajeEntranteAplicacion> logger;
 
     public RegistrarMensajeEntranteAplicacion(
         IUnitOfWork unitOfWork,
-        ConfiguracionLineaConversacion configuracionLineaConversacion)
+        ConfiguracionLineaConversacion configuracionLineaConversacion,
+        IRegistroNotificacionAdministrador registroNotificacionAdministrador,
+        ILogger<RegistrarMensajeEntranteAplicacion> logger)
     {
         this.unitOfWork = unitOfWork;
         this.configuracionLineaConversacion = configuracionLineaConversacion;
+        this.registroNotificacionAdministrador = registroNotificacionAdministrador;
+        this.logger = logger;
     }
 
     public async Task<DTORegistrarMensajeEntranteRespuesta> EjecutarAsync(DTORegistrarMensajeEntranteSolicitud solicitud, CancellationToken cancellationToken)
@@ -78,18 +92,34 @@ public class RegistrarMensajeEntranteAplicacion : IRegistrarMensajeEntranteAplic
                 await unitOfWork.ArchivoMensajeRepositorio.AgregarAsync(archivo, cancellationToken);
             }
 
-            DAOProcesamientoInternoMensaje procesamiento = new()
-            {
-                IDMensaje = mensaje.ID,
-                IDTipoProcesamientoInternoMensaje = "orquestar_entrada",
-                IDEstadoProcesamientoInternoMensaje = "pendiente",
-                Intentos = 0,
-                FechaCreacion = fecha
-            };
-
-            await unitOfWork.ProcesamientoInternoMensajeRepositorio.AgregarAsync(procesamiento, cancellationToken);
             linea.FechaUltimaActividad = fecha;
             conversacion.FechaActualizacion = fecha;
+
+            DAOProcesamientoInternoMensaje? procesamiento = null;
+            long? idNotificacionAdministrador = null;
+
+            if (mensajeSolicitud.TipoMensaje == TipoMensajeNoSoportado)
+            {
+                idNotificacionAdministrador = await RegistrarNotificacionNoSoportadoAsync(
+                    mensajeSolicitud,
+                    mensaje,
+                    conversacion,
+                    linea,
+                    cancellationToken);
+            }
+            else
+            {
+                procesamiento = new DAOProcesamientoInternoMensaje
+                {
+                    IDMensaje = mensaje.ID,
+                    IDTipoProcesamientoInternoMensaje = "orquestar_entrada",
+                    IDEstadoProcesamientoInternoMensaje = "pendiente",
+                    Intentos = 0,
+                    FechaCreacion = fecha
+                };
+
+                await unitOfWork.ProcesamientoInternoMensajeRepositorio.AgregarAsync(procesamiento, cancellationToken);
+            }
 
             await unitOfWork.SaveChangesAsync(cancellationToken);
             await unitOfWork.CommitTransactionAsync(cancellationToken);
@@ -98,7 +128,6 @@ public class RegistrarMensajeEntranteAplicacion : IRegistrarMensajeEntranteAplic
             long idMensaje = mensaje.ID;
             long idConversacion = conversacion.ID;
             long idLineaConversacion = linea.ID;
-            long idProcesamientoInternoMensaje = procesamiento.ID;
 
             foreach (DAOArchivoMensaje archivo in archivos)
             {
@@ -106,7 +135,10 @@ public class RegistrarMensajeEntranteAplicacion : IRegistrarMensajeEntranteAplic
             }
 
             unitOfWork.MensajeRepositorio.LiberarRastreo(mensaje);
-            unitOfWork.ProcesamientoInternoMensajeRepositorio.LiberarRastreo(procesamiento);
+
+            if (procesamiento is not null)
+                unitOfWork.ProcesamientoInternoMensajeRepositorio.LiberarRastreo(procesamiento);
+
             unitOfWork.LineaConversacionRepositorio.LiberarRastreo(linea);
             unitOfWork.ConversacionRepositorio.LiberarRastreo(conversacion);
 
@@ -115,7 +147,8 @@ public class RegistrarMensajeEntranteAplicacion : IRegistrarMensajeEntranteAplic
                 IDMensaje = idMensaje,
                 IDConversacion = idConversacion,
                 IDLineaConversacion = idLineaConversacion,
-                IDProcesamientoInternoMensaje = idProcesamientoInternoMensaje,
+                IDProcesamientoInternoMensaje = procesamiento?.ID,
+                IDNotificacionAdministrador = idNotificacionAdministrador,
                 Registrado = true
             };
         }
@@ -126,6 +159,74 @@ public class RegistrarMensajeEntranteAplicacion : IRegistrarMensajeEntranteAplic
 
             throw;
         }
+    }
+
+    private async Task<long> RegistrarNotificacionNoSoportadoAsync(
+        DTOMensajeEntrante mensajeSolicitud,
+        DAOMensaje mensaje,
+        DAOConversacion conversacion,
+        DAOLineaConversacion linea,
+        CancellationToken cancellationToken)
+    {
+        string remitente = ObtenerRemitente(mensajeSolicitud);
+        string? tipoProveedor = mensajeSolicitud.DatosProveedor
+            .FirstOrDefault(dato => string.Equals(dato.Clave, ClaveTipoProveedor, StringComparison.OrdinalIgnoreCase))
+            ?.Valor;
+        string resumen = string.IsNullOrWhiteSpace(tipoProveedor)
+            ? $"Mensaje no soportado de {remitente} en la conversación {conversacion.ID}"
+            : $"Mensaje no soportado ({tipoProveedor}) de {remitente} en la conversación {conversacion.ID}";
+
+        List<DatoNotificacionAdministrador> datos = [];
+        HashSet<string> claves = new(StringComparer.OrdinalIgnoreCase);
+
+        AgregarDato("id_mensaje", mensaje.ID.ToString(CultureInfo.InvariantCulture));
+        AgregarDato("id_conversacion", conversacion.ID.ToString(CultureInfo.InvariantCulture));
+        AgregarDato("id_linea_conversacion", linea.ID.ToString(CultureInfo.InvariantCulture));
+        AgregarDato("remitente", remitente);
+        AgregarDato("fecha_recepcion", mensaje.FechaMensaje.ToString("O", CultureInfo.InvariantCulture));
+
+        if (!string.IsNullOrWhiteSpace(mensajeSolicitud.IdentificadorExternoMensaje))
+            AgregarDato("identificador_externo_mensaje", mensajeSolicitud.IdentificadorExternoMensaje);
+
+        AgregarDato("aviso", mensaje.Contenido ?? string.Empty);
+
+        foreach (DTODatoProveedor datoProveedor in mensajeSolicitud.DatosProveedor)
+        {
+            AgregarDato(datoProveedor.Clave, datoProveedor.Valor);
+        }
+
+        return await registroNotificacionAdministrador.RegistrarAsync(
+            new SolicitudRegistroNotificacionAdministrador
+            {
+                Tipo = TipoNotificacionAdministradorConstante.MensajeNoSoportado,
+                Resumen = resumen,
+                IDConversacion = conversacion.ID,
+                IDMensaje = mensaje.ID,
+                Datos = datos
+            },
+            cancellationToken);
+
+        void AgregarDato(string clave, string valor)
+        {
+            if (!claves.Add(clave))
+            {
+                logger.LogWarning(
+                    "Se omite el dato '{Clave}' de la notificacion del mensaje {IDMensaje} porque ya existe una clave con ese nombre.",
+                    clave,
+                    mensaje.ID);
+                return;
+            }
+
+            datos.Add(new DatoNotificacionAdministrador(clave, valor ?? string.Empty));
+        }
+    }
+
+    private static string ObtenerRemitente(DTOMensajeEntrante mensajeSolicitud)
+    {
+        if (!string.IsNullOrWhiteSpace(mensajeSolicitud.TelefonoOrigen))
+            return mensajeSolicitud.TelefonoOrigen;
+
+        return mensajeSolicitud.IdentificadorParticipante;
     }
 
     private async Task<DAOCuentaCanal> ObtenerCuentaCanalAsync(
@@ -179,18 +280,18 @@ public class RegistrarMensajeEntranteAplicacion : IRegistrarMensajeEntranteAplic
             return null;
         }
 
-        DAOProcesamientoInternoMensaje procesamiento = await unitOfWork.ProcesamientoInternoMensajeRepositorio.GetNoTracking()
-            .SingleAsync(
-                procesamientoActual => procesamientoActual.IDMensaje == mensajeExistente.Mensaje.ID
-                    && procesamientoActual.IDTipoProcesamientoInternoMensaje == "orquestar_entrada",
-                cancellationToken);
+        long? idProcesamientoInternoMensaje = await unitOfWork.ProcesamientoInternoMensajeRepositorio.GetNoTracking()
+            .Where(procesamientoActual => procesamientoActual.IDMensaje == mensajeExistente.Mensaje.ID
+                && procesamientoActual.IDTipoProcesamientoInternoMensaje == "orquestar_entrada")
+            .Select(procesamientoActual => (long?)procesamientoActual.ID)
+            .SingleOrDefaultAsync(cancellationToken);
 
         return new DTORegistrarMensajeEntranteRespuesta
         {
             IDMensaje = mensajeExistente.Mensaje.ID,
             IDConversacion = mensajeExistente.Conversacion.ID,
             IDLineaConversacion = mensajeExistente.Linea.ID,
-            IDProcesamientoInternoMensaje = procesamiento.ID,
+            IDProcesamientoInternoMensaje = idProcesamientoInternoMensaje,
             Registrado = false
         };
     }

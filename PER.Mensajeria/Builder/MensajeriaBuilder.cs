@@ -16,8 +16,10 @@ using PER.Mensajeria.Aplicacion.Infobip.Cola;
 using PER.Mensajeria.Aplicacion.Infobip.ConfirmarMensajeEntrante;
 using PER.Mensajeria.Aplicacion.Infobip.Envio;
 using PER.Mensajeria.Aplicacion.Infobip.Mapeo;
+using PER.Mensajeria.Aplicacion.Infobip.Mapeo.Estrategias;
 using PER.Mensajeria.Aplicacion.Infobip.ObtenerMensajeEntrante;
 using PER.Mensajeria.Aplicacion.Infobip.RegistrarWebhook;
+using PER.Mensajeria.Aplicacion.Notificacion;
 using PER.Mensajeria.Aplicacion.ObtenerMensajeSalidaPendiente;
 using PER.Mensajeria.Aplicacion.OrquestarMensajeContexto;
 using PER.Mensajeria.Aplicacion.RegistrarMensajeEntrante;
@@ -26,6 +28,7 @@ using PER.Mensajeria.Aplicacion.RegistrarResultadoEnvioMensaje;
 using PER.Mensajeria.Aplicacion.RenovarLineaContexto;
 using PER.Mensajeria.Builder.Persistencia;
 using PER.Mensajeria.Builder.Worker;
+using PER.Mensajeria.Core.Notificacion;
 using PER.Mensajeria.Datos.Contexto;
 using PER.Mensajeria.Datos.Esquema;
 using PER.Mensajeria.Datos.Infobip.Esquema;
@@ -143,6 +146,24 @@ public class MensajeriaBuilder : IMensajeriaBuilder
     public IMensajeriaBuilder AgregarWorkerOrquestador()
     {
         AgregarHostedServiceSiNoExiste<OrquestadorContextoWorker>();
+        AgregarHostedServiceSiNoExiste<NotificacionAdministradorWorker>();
+        return this;
+    }
+
+    public IMensajeriaBuilder AgregarPasarelaNotificacionAdministrador<TPasarela>()
+        where TPasarela : class, IPasarelaNotificacionAdministrador
+    {
+        RemoverServicios<IPasarelaNotificacionAdministrador>();
+        servicios.AddSingleton<IPasarelaNotificacionAdministrador, TPasarela>();
+        return this;
+    }
+
+    public IMensajeriaBuilder ConfigurarNotificacionAdministrador(
+        ConfiguracionNotificacionAdministrador configuracion)
+    {
+        ArgumentNullException.ThrowIfNull(configuracion);
+        configuracion.Validar();
+        ReemplazarSingleton(configuracion);
         return this;
     }
 
@@ -187,6 +208,10 @@ public class MensajeriaBuilder : IMensajeriaBuilder
 
         AgregarSiNoExisteSingleton<IColaRecepcionesInfobipServicio, ColaRecepcionesInfobipServicio>();
         AgregarSiNoExisteScoped<IMapeadorWebhookInfobipServicio, MapeadorWebhookInfobipServicio>();
+        AgregarEstrategiaConversion<ConversionTextoInfobip>();
+        AgregarEstrategiaConversion<ConversionUbicacionInfobip>();
+        AgregarEstrategiaConversion<ConversionMedioInfobip>();
+        AgregarEstrategiaConversion<ConversionNoSoportadoInfobip>();
         AgregarSiNoExisteScoped<IConvertidorMensajeEntranteInfobipServicio, ConvertidorMensajeEntranteInfobipServicio>();
         AgregarSiNoExisteScoped<IRegistrarWebhookInfobipAplicacion, RegistrarWebhookInfobipAplicacion>();
         AgregarSiNoExisteScoped<IObtenerMensajeEntranteInfobipAplicacion, ObtenerMensajeEntranteInfobipAplicacion>();
@@ -269,6 +294,7 @@ public class MensajeriaBuilder : IMensajeriaBuilder
 
     private void RegistrarServiciosBase()
     {
+        servicios.AddLogging();
         AgregarSiNoExisteSingleton<IColaEventosMensajeriaEntradaServicio, ColaEventosMensajeriaEntradaServicio>();
         AgregarSiNoExisteSingleton<IColaEventosMensajeriaSalidaServicio, ColaEventosMensajeriaSalidaServicio>();
         AgregarSiNoExisteScoped<IUnitOfWork, UnitOfWork>();
@@ -288,6 +314,9 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         AgregarSiNoExisteSingleton<IMensajeServicio, MensajeServicio>();
         AgregarSiNoExisteSingleton<IOrquestadorContextoServicio, OrquestadorContextoServicio>();
         AgregarSiNoExisteScoped<IContextoConversacionServicio, ContextoConversacionServicio>();
+        AgregarSiNoExisteScoped<IRegistroNotificacionAdministrador, RegistroNotificacionAdministrador>();
+        AgregarSiNoExisteSingleton<IPasarelaNotificacionAdministrador, PasarelaNotificacionAdministradorLog>();
+        AgregarSiNoExisteSingleton<TimeProvider>(TimeProvider.System);
         AgregarSiNoExisteSingleton<IInicializadorEsquemaMensajeria,
             InicializadorEsquemaMensajeriaCompuesto>();
 
@@ -302,6 +331,7 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         AgregarSiNoExisteSingleton(new ConfiguracionContextoConversacion());
         AgregarSiNoExisteSingleton(new ConfiguracionOrquestadorContexto());
         AgregarSiNoExisteSingleton(new ConfiguracionAgrupacionMensajesEntrada());
+        AgregarSiNoExisteSingleton(new ConfiguracionNotificacionAdministrador());
     }
 
     private void AgregarSiNoExisteScoped<TServicio, TImplementacion>()
@@ -311,6 +341,25 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         if (!ExisteServicio<TServicio>())
         {
             servicios.AddScoped<TServicio, TImplementacion>();
+        }
+    }
+
+    /// <summary>
+    /// Registra una estrategia de conversion como un servicio mas de
+    /// <see cref="IEstrategiaConversionMensajeInfobip"/>. No usa
+    /// <see cref="ExisteServicio{TServicio}"/> porque varias estrategias comparten el
+    /// mismo tipo de servicio; en su lugar evita duplicar la misma implementacion.
+    /// </summary>
+    private void AgregarEstrategiaConversion<TImplementacion>()
+        where TImplementacion : class, IEstrategiaConversionMensajeInfobip
+    {
+        Type implementacion = typeof(TImplementacion);
+        bool registrada = servicios.Any(descriptor =>
+            descriptor.ServiceType == typeof(IEstrategiaConversionMensajeInfobip)
+            && descriptor.ImplementationType == implementacion);
+        if (!registrada)
+        {
+            servicios.AddScoped<IEstrategiaConversionMensajeInfobip, TImplementacion>();
         }
     }
 

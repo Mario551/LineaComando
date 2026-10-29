@@ -129,7 +129,7 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenRouteTest
                 serviceProvider,
                 identificadorExternoMensaje,
                 timeoutFlujo.Token);
-            idProcesamientoInternoMensaje = respuestaEntrada.IDProcesamientoInternoMensaje;
+            idProcesamientoInternoMensaje = respuestaEntrada.IDProcesamientoInternoMensaje!.Value;
 
             ILogger<IntegracionCompletaMensajeriaLineaComandoOpenRouteTest> logger = serviceProvider
                 .GetRequiredService<ILogger<IntegracionCompletaMensajeriaLineaComandoOpenRouteTest>>();
@@ -142,7 +142,7 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenRouteTest
 
             ResultadoFlujoCompletoPrueba resultado = await EsperarProcesamientoAsync(
                 serviceProvider,
-                respuestaEntrada.IDProcesamientoInternoMensaje,
+                respuestaEntrada.IDProcesamientoInternoMensaje!.Value,
                 logger,
                 timeoutFlujo.Token);
             await GuardarInformacionTecnicaOpenRouterAsync(

@@ -48,6 +48,10 @@ public class MensajeriaContextoDB : DbContext, IContextoConEsquema
     public DbSet<DAOEjecucionComandoContexto> EjecucionesComandoContexto { get; set; }
     public DbSet<DAOEnvioMensaje> EnviosMensaje { get; set; }
     public DbSet<DAOEstadoEnvioMensaje> EstadosEnvioMensaje { get; set; }
+    public DbSet<DAOTipoNotificacionAdministrador> TiposNotificacionAdministrador { get; set; }
+    public DbSet<DAOEstadoNotificacionAdministrador> EstadosNotificacionAdministrador { get; set; }
+    public DbSet<DAONotificacionAdministrador> NotificacionesAdministrador { get; set; }
+    public DbSet<DAODatoNotificacionAdministrador> DatosNotificacionAdministrador { get; set; }
     public DbSet<WebhookReceiptInfobip> WebhookReceiptsInfobip { get; set; }
     public DbSet<MessageTypeInfobip> MessageTypesInfobip { get; set; }
     public DbSet<InboundMessageInfobip> InboundMessagesInfobip { get; set; }

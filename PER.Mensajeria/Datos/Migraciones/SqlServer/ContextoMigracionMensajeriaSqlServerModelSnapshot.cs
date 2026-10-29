@@ -286,6 +286,43 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                     b.ToTable("per_cuentas_canal", (string)null);
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAODatoNotificacionAdministrador", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("ID"));
+
+                    b.Property<string>("Clave")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("clave");
+
+                    b.Property<long>("IDNotificacionAdministrador")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_notificacion_administrador");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("int")
+                        .HasColumnName("orden");
+
+                    b.Property<string>("Valor")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("valor");
+
+                    b.HasKey("ID");
+
+                    b.HasIndex("IDNotificacionAdministrador", "Clave")
+                        .IsUnique()
+                        .HasDatabaseName("ux_datos_notificacion_administrador_clave");
+
+                    b.ToTable("per_datos_notificacion_administrador", (string)null);
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAODireccionMensaje", b =>
                 {
                     b.Property<string>("ID")
@@ -580,6 +617,45 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         {
                             ID = "fallido",
                             Descripcion = "Fallido"
+                        });
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOEstadoNotificacionAdministrador", b =>
+                {
+                    b.Property<string>("ID")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("descripcion");
+
+                    b.HasKey("ID");
+
+                    b.ToTable("per_estados_notificacion_administrador", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            ID = "pendiente",
+                            Descripcion = "Pendiente"
+                        },
+                        new
+                        {
+                            ID = "en_proceso",
+                            Descripcion = "En proceso"
+                        },
+                        new
+                        {
+                            ID = "enviada",
+                            Descripcion = "Enviada"
+                        },
+                        new
+                        {
+                            ID = "fallida",
+                            Descripcion = "Fallida"
                         });
                 });
 
@@ -931,6 +1007,69 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .HasDatabaseName("ix_metadata_entradas_ia_procesamiento_orden");
 
                     b.ToTable("per_metadata_entradas_contexto_ia", (string)null);
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAONotificacionAdministrador", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("ID"));
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fecha_creacion")
+                        .HasDefaultValueSql("GETDATE()");
+
+                    b.Property<DateTime?>("FechaEnvio")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fecha_envio");
+
+                    b.Property<long?>("IDConversacion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_conversacion");
+
+                    b.Property<string>("IDEstadoNotificacionAdministrador")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("id_estado_notificacion_administrador");
+
+                    b.Property<long?>("IDMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_mensaje");
+
+                    b.Property<string>("IDTipoNotificacionAdministrador")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("id_tipo_notificacion_administrador");
+
+                    b.Property<int>("Intentos")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("intentos");
+
+                    b.Property<string>("Resumen")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("resumen");
+
+                    b.Property<string>("UltimoError")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("ultimo_error");
+
+                    b.HasKey("ID");
+
+                    b.HasIndex("IDEstadoNotificacionAdministrador", "FechaCreacion")
+                        .HasDatabaseName("ix_notificaciones_administrador_estado_fecha");
+
+                    b.ToTable("per_notificaciones_administrador", (string)null);
                 });
 
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOParticipanteConversacion", b =>
@@ -1302,6 +1441,35 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         {
                             ID = "ubicacion",
                             Descripcion = "Ubicacion"
+                        },
+                        new
+                        {
+                            ID = "no_soportado",
+                            Descripcion = "No soportado"
+                        });
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOTipoNotificacionAdministrador", b =>
+                {
+                    b.Property<string>("ID")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("descripcion");
+
+                    b.HasKey("ID");
+
+                    b.ToTable("per_tipos_notificacion_administrador", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            ID = "mensaje_no_soportado",
+                            Descripcion = "Mensaje no soportado"
                         });
                 });
 
@@ -1450,6 +1618,16 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_cuentas_canal_canal_comunicacion");
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAODatoNotificacionAdministrador", b =>
+                {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAONotificacionAdministrador", null)
+                        .WithMany("Datos")
+                        .HasForeignKey("IDNotificacionAdministrador")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_datos_notificacion_administrador_notificacion");
                 });
 
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOEjecucionComandoContexto", b =>
@@ -1623,6 +1801,35 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .HasConstraintName("fk_metadata_entradas_contexto_ia_tipo");
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAONotificacionAdministrador", b =>
+                {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOConversacion", null)
+                        .WithMany()
+                        .HasForeignKey("IDConversacion")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_notificaciones_administrador_conversacion");
+
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOEstadoNotificacionAdministrador", null)
+                        .WithMany()
+                        .HasForeignKey("IDEstadoNotificacionAdministrador")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_notificaciones_administrador_estado");
+
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDMensaje")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_notificaciones_administrador_mensaje");
+
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOTipoNotificacionAdministrador", null)
+                        .WithMany()
+                        .HasForeignKey("IDTipoNotificacionAdministrador")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_notificaciones_administrador_tipo");
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOParticipanteConversacion", b =>
                 {
                     b.HasOne("PER.Mensajeria.Entidad.DAO.DAOTipoParticipanteConversacion", null)
@@ -1655,6 +1862,11 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_procesamientos_internos_mensaje_tipo");
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAONotificacionAdministrador", b =>
+                {
+                    b.Navigation("Datos");
                 });
 #pragma warning restore 612, 618
         }

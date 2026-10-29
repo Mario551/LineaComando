@@ -40,6 +40,10 @@ internal static class ConfiguracionModeloMensajeria
         modelBuilder.ApplyConfiguration(new EjecucionComandoContextoConfiguracion(esSqlServer));
         modelBuilder.ApplyConfiguration(new EnvioMensajeConfiguracion());
         modelBuilder.ApplyConfiguration(new EstadoEnvioMensajeConfiguracion(incluirCatalogos));
+        modelBuilder.ApplyConfiguration(new TipoNotificacionAdministradorConfiguracion(incluirCatalogos));
+        modelBuilder.ApplyConfiguration(new EstadoNotificacionAdministradorConfiguracion(incluirCatalogos));
+        modelBuilder.ApplyConfiguration(new NotificacionAdministradorConfiguracion());
+        modelBuilder.ApplyConfiguration(new DatoNotificacionAdministradorConfiguracion());
     }
 
     public static void AplicarFechas(

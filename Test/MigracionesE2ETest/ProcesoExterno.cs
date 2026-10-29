@@ -22,6 +22,7 @@ internal static class ProcesoExterno
             FileName = archivo,
             WorkingDirectory = directorioTrabajo,
             UseShellExecute = false,
+            RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             CreateNoWindow = true
@@ -32,6 +33,19 @@ internal static class ProcesoExterno
             inicio.ArgumentList.Add(argumento);
         }
 
+        // El proceso hijo (generar-migradores.sh -> dotnet ef bundle) no debe heredar las
+        // variables de MSBuild que pone `dotnet test`: con ellas la compilacion anidada se
+        // queda esperando indefinidamente. Tampoco debe reutilizar nodos de MSBuild.
+        foreach (string variable in inicio.Environment.Keys
+            .Where(clave => clave.StartsWith("MSBuild", StringComparison.OrdinalIgnoreCase))
+            .ToList())
+        {
+            inicio.Environment.Remove(variable);
+        }
+
+        inicio.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        inicio.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
+
         using Process proceso = new() { StartInfo = inicio };
 
         if (!proceso.Start())
@@ -39,6 +53,7 @@ internal static class ProcesoExterno
             throw new InvalidOperationException($"No se pudo iniciar el proceso '{archivo}'.");
         }
 
+        proceso.StandardInput.Close();
         Task<string> salidaTask = proceso.StandardOutput.ReadToEndAsync();
         Task<string> errorTask = proceso.StandardError.ReadToEndAsync();
 

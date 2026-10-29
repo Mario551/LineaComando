@@ -1,6 +1,8 @@
 using PER.Mensajeria.API.Comunicacion;
 using PER.Mensajeria.API.Infobip;
 using PER.Mensajeria.Aplicacion.Contexto;
+using PER.Mensajeria.Aplicacion.Notificacion;
+using PER.Mensajeria.Core.Notificacion;
 using PER.Mensajeria.Servicio.Orquestador;
 
 namespace PER.Mensajeria.Builder;
@@ -18,6 +20,10 @@ public interface IMensajeriaBuilder
     IMensajeriaBuilder ConfigurarAgrupacionMensajesEntrada(
         ConfiguracionAgrupacionMensajesEntrada configuracion);
     IMensajeriaBuilder AgregarWorkerOrquestador();
+    IMensajeriaBuilder AgregarPasarelaNotificacionAdministrador<TPasarela>()
+        where TPasarela : class, IPasarelaNotificacionAdministrador;
+    IMensajeriaBuilder ConfigurarNotificacionAdministrador(
+        ConfiguracionNotificacionAdministrador configuracion);
     IMensajeriaBuilder AgregarWorkerMensajeria<TComunicacion>()
         where TComunicacion : class, IComunicacionMensajeriaAPI;
     IMensajeriaBuilder AgregarWorkerMensajeriaEntradaInfobip();

@@ -28,7 +28,8 @@ public class TipoMensajeConfiguracion : IEntityTypeConfiguration<DAOTipoMensaje>
                 new DAOTipoMensaje { ID = "audio", Descripcion = "Audio" },
                 new DAOTipoMensaje { ID = "video", Descripcion = "Video" },
                 new DAOTipoMensaje { ID = "documento", Descripcion = "Documento" },
-                new DAOTipoMensaje { ID = "ubicacion", Descripcion = "Ubicacion" });
+                new DAOTipoMensaje { ID = "ubicacion", Descripcion = "Ubicacion" },
+                new DAOTipoMensaje { ID = "no_soportado", Descripcion = "No soportado" });
         }
     }
 }

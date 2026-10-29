@@ -22,6 +22,9 @@ using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 using PER.Mensajeria.Aplicacion.Contexto.IntencionOpenCode;
 using PER.Mensajeria.Aplicacion.Contexto.IntencionOpenRouter;
 using PER.Mensajeria.Aplicacion.Infobip.Envio;
+using PER.Mensajeria.Aplicacion.Infobip.Mapeo;
+using PER.Mensajeria.Aplicacion.Infobip.Mapeo.Estrategias;
+using PER.Mensajeria.Aplicacion.Notificacion;
 using PER.Mensajeria.Aplicacion.ObtenerMensajeSalidaPendiente;
 using PER.Mensajeria.Aplicacion.OrquestarMensajeContexto;
 using PER.Mensajeria.Aplicacion.RegistrarMensajeEntrante;
@@ -30,9 +33,11 @@ using PER.Mensajeria.Aplicacion.RegistrarResultadoEnvioMensaje;
 using PER.Mensajeria.Aplicacion.RenovarLineaContexto;
 using PER.Mensajeria.Builder.Contexto.EjecutorComandos.LineaComando;
 using PER.Mensajeria.Builder.Worker;
+using PER.Mensajeria.Core.Notificacion;
 using PER.Mensajeria.Datos.Contexto;
 using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DTO;
+using PER.Mensajeria.Entidad.Infobip.DAO;
 using PER.Mensajeria.Servicio.Infobip;
 using PER.Mensajeria.Servicio.Mensaje;
 using PER.Mensajeria.Servicio.Orquestador;
@@ -289,6 +294,90 @@ public class MensajeriaBuilderTest
     }
 
     [Fact]
+    public void AgregarWorkerOrquestador_DebeRegistrarWorkerNotificaciones()
+    {
+        ServiceCollection servicios = new();
+
+        servicios.AgregarMensajeria(builder => builder.AgregarWorkerOrquestador());
+
+        Assert.Contains(
+            servicios,
+            descriptor => descriptor.ServiceType == typeof(IHostedService)
+                && descriptor.ImplementationType == typeof(NotificacionAdministradorWorker));
+    }
+
+    [Fact]
+    public void MensajeriaBuilder_SinPasarela_DebeUsarPasarelaLog()
+    {
+        ServiceCollection servicios = new();
+        servicios.AddLogging();
+
+        servicios.AgregarMensajeria(_ => { });
+
+        using ServiceProvider proveedor = servicios.BuildServiceProvider();
+        Assert.IsType<PasarelaNotificacionAdministradorLog>(
+            proveedor.GetRequiredService<IPasarelaNotificacionAdministrador>());
+    }
+
+    [Fact]
+    public void AgregarPasarelaNotificacionAdministrador_DebeSustituirLaDeLog()
+    {
+        ServiceCollection servicios = new();
+        servicios.AddLogging();
+
+        servicios.AgregarMensajeria(builder =>
+            builder.AgregarPasarelaNotificacionAdministrador<PasarelaPrueba>());
+
+        Assert.Single(
+            servicios,
+            descriptor => descriptor.ServiceType == typeof(IPasarelaNotificacionAdministrador));
+
+        using ServiceProvider proveedor = servicios.BuildServiceProvider();
+        Assert.IsType<PasarelaPrueba>(
+            proveedor.GetRequiredService<IPasarelaNotificacionAdministrador>());
+    }
+
+    [Theory]
+    [InlineData("MaximoIntentos", 0)]
+    [InlineData("MaximoIntentos", -1)]
+    [InlineData("EsperaReintento", 0)]
+    [InlineData("EsperaReintento", -1)]
+    [InlineData("IntervaloSondeo", 0)]
+    [InlineData("IntervaloSondeo", -1)]
+    [InlineData("TamanoLote", 0)]
+    [InlineData("TamanoLote", -1)]
+    public void ConfigurarNotificacionAdministrador_ValoresInvalidos_DebeFallar(
+        string propiedad,
+        int valor)
+    {
+        ConfiguracionNotificacionAdministrador configuracion = new();
+
+        switch (propiedad)
+        {
+            case nameof(ConfiguracionNotificacionAdministrador.MaximoIntentos):
+                configuracion.MaximoIntentos = valor;
+                break;
+            case nameof(ConfiguracionNotificacionAdministrador.EsperaReintento):
+                configuracion.EsperaReintento = TimeSpan.FromSeconds(valor);
+                break;
+            case nameof(ConfiguracionNotificacionAdministrador.IntervaloSondeo):
+                configuracion.IntervaloSondeo = TimeSpan.FromSeconds(valor);
+                break;
+            case nameof(ConfiguracionNotificacionAdministrador.TamanoLote):
+                configuracion.TamanoLote = valor;
+                break;
+            default:
+                throw new InvalidOperationException($"Propiedad no soportada: {propiedad}.");
+        }
+
+        ServiceCollection servicios = new();
+        MensajeriaBuilder builder = new(servicios);
+
+        Assert.ThrowsAny<ArgumentException>(() =>
+            builder.ConfigurarNotificacionAdministrador(configuracion));
+    }
+
+    [Fact]
     public void AgregarWorkerMensajeria_DebeRegistrarComunicacionSingletonYWorkerUnaVez()
     {
         ServiceCollection servicios = new();
@@ -341,6 +430,71 @@ public class MensajeriaBuilderTest
         Assert.Single(
             proveedor.GetServices<IHostedService>(),
             servicio => servicio is MensajeriaWorker);
+    }
+
+    [Fact]
+    public void MensajeriaBuilder_DebeRegistrarEstrategias()
+    {
+        ServiceCollection servicios = new();
+        servicios.AddLogging();
+
+        servicios.AgregarMensajeria(builder =>
+            builder.AgregarWorkerMensajeriaEntradaInfobip());
+
+        using ServiceProvider proveedor = servicios.BuildServiceProvider();
+        using IServiceScope alcance = proveedor.CreateScope();
+        List<IEstrategiaConversionMensajeInfobip> estrategias = alcance.ServiceProvider
+            .GetServices<IEstrategiaConversionMensajeInfobip>()
+            .ToList();
+
+        Assert.Collection(
+            estrategias,
+            estrategia => Assert.IsType<ConversionTextoInfobip>(estrategia),
+            estrategia => Assert.IsType<ConversionUbicacionInfobip>(estrategia),
+            estrategia => Assert.IsType<ConversionMedioInfobip>(estrategia),
+            estrategia => Assert.IsType<ConversionNoSoportadoInfobip>(estrategia));
+        Assert.IsType<ConvertidorMensajeEntranteInfobipServicio>(
+            alcance.ServiceProvider
+                .GetRequiredService<IConvertidorMensajeEntranteInfobipServicio>());
+    }
+
+    [Fact]
+    public void EstrategiaDelHost_DebeAtenderSuTipo()
+    {
+        ServiceCollection servicios = new();
+        servicios.AddLogging();
+        servicios.AddScoped<IEstrategiaConversionMensajeInfobip, EstrategiaTipoNuevoPrueba>();
+
+        servicios.AgregarMensajeria(builder =>
+            builder.AgregarWorkerMensajeriaEntradaInfobip());
+
+        using ServiceProvider proveedor = servicios.BuildServiceProvider();
+        using IServiceScope alcance = proveedor.CreateScope();
+        IConvertidorMensajeEntranteInfobipServicio convertidor = alcance.ServiceProvider
+            .GetRequiredService<IConvertidorMensajeEntranteInfobipServicio>();
+
+        WebhookReceiptInfobip recepcion = new()
+        {
+            From = "573163432479",
+            To = "573213155912",
+            IntegrationType = "WHATSAPP",
+            ReceivedAt = new DateTime(2026, 8, 4, 22, 17, 49, DateTimeKind.Unspecified),
+            MessageId = "message-new-type",
+            RecordCreatedAt = new DateTime(2026, 8, 4, 22, 17, 49, DateTimeKind.Unspecified)
+        };
+        recepcion.InboundMessageInfobip = new InboundMessageInfobip
+        {
+            Type = "NEW_TYPE",
+            RecordCreatedAt = recepcion.RecordCreatedAt,
+            WebhookReceiptInfobip = recepcion
+        };
+
+        ResultadoConversionMensajeEntranteInfobip resultado =
+            convertidor.Convertir(recepcion);
+
+        Assert.True(resultado.Convertido, resultado.Error);
+        Assert.Equal("pedido", resultado.Solicitud!.Mensaje.TipoMensaje);
+        Assert.Empty(resultado.Solicitud.Mensaje.DatosProveedor);
     }
 
     [Fact]
@@ -841,6 +995,21 @@ public class MensajeriaBuilderTest
         }
     }
 
+    private sealed class EstrategiaTipoNuevoPrueba : IEstrategiaConversionMensajeInfobip
+    {
+        public IReadOnlyCollection<string> TiposInfobip { get; } = ["NEW_TYPE"];
+
+        public ResultadoConversionMensajeEntranteInfobip Convertir(
+            WebhookReceiptInfobip recepcion)
+        {
+            return ResultadoConversionMensajeEntranteInfobip.Exito(
+                new DTORegistrarMensajeEntranteSolicitud
+                {
+                    Mensaje = new DTOMensajeEntrante { TipoMensaje = "pedido" }
+                });
+        }
+    }
+
     private sealed class ComunicacionMensajeriaPrueba : IComunicacionMensajeriaAPI
     {
         public Task<DTORegistrarMensajeEntranteSolicitud> EsperarMensajeEntranteAsync(
@@ -854,6 +1023,16 @@ public class MensajeriaBuilderTest
             CancellationToken cancellationToken)
         {
             throw new NotSupportedException();
+        }
+    }
+
+    private sealed class PasarelaPrueba : IPasarelaNotificacionAdministrador
+    {
+        public Task EnviarAsync(
+            NotificacionAdministrador notificacion,
+            CancellationToken ct)
+        {
+            return Task.CompletedTask;
         }
     }
 }

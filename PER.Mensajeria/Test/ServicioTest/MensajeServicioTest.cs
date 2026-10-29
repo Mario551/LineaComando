@@ -83,6 +83,44 @@ public class MensajeServicioTest
     }
 
     [Fact]
+    public async Task RecibirAsync_NoSoportadoSinProcesamiento_NoDebePublicarEvento()
+    {
+        FakeRegistrarMensajeEntranteAplicacion registrar = new()
+        {
+            Respuesta = new DTORegistrarMensajeEntranteRespuesta
+            {
+                IDMensaje = 1,
+                IDConversacion = 2,
+                IDLineaConversacion = 3,
+                IDProcesamientoInternoMensaje = null,
+                IDNotificacionAdministrador = 5,
+                Registrado = true
+            }
+        };
+        ColaEventosMensajeriaEntradaServicio colaEntrada = new();
+        using ServiceProvider proveedor = CrearProveedor(
+            registrar,
+            new FakeRenovarLineaContextoAplicacion(),
+            new FakeObtenerMensajeSalidaPendienteAplicacion(),
+            new FakeRegistrarResultadoEnvioMensajeAplicacion());
+        IMensajeServicio servicio = CrearServicio(
+            proveedor,
+            colaEntrada,
+            new ColaEventosMensajeriaSalidaServicio());
+
+        DTORegistrarMensajeEntranteRespuesta respuesta = await servicio.RecibirAsync(
+            CrearSolicitudEntrada(),
+            CancellationToken.None);
+
+        Assert.True(respuesta.Registrado);
+        Assert.Null(respuesta.IDProcesamientoInternoMensaje);
+        using CancellationTokenSource cancellationTokenSource =
+            new(TimeSpan.FromMilliseconds(200));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            colaEntrada.ConsumirAsync(cancellationTokenSource.Token));
+    }
+
+    [Fact]
     public async Task RenovarLineaContextoAsync_DebePublicarEventoConLineaNueva()
     {
         FakeRegistrarMensajeEntranteAplicacion registrar = new();

@@ -36,12 +36,12 @@ public class MensajeServicio : IMensajeServicio
             .GetRequiredService<IRegistrarMensajeEntranteAplicacion>();
         DTORegistrarMensajeEntranteRespuesta respuesta = await registrarMensajeEntranteAplicacion.EjecutarAsync(solicitud, cancellationToken);
 
-        if (respuesta.Registrado)
+        if (respuesta.Registrado && respuesta.IDProcesamientoInternoMensaje.HasValue)
         {
             colaEventosMensajeriaEntradaServicio.Publicar(new EventoMensajeriaEntrada
             {
                 IDMensaje = respuesta.IDMensaje,
-                IDProcesamientoInternoMensaje = respuesta.IDProcesamientoInternoMensaje,
+                IDProcesamientoInternoMensaje = respuesta.IDProcesamientoInternoMensaje.Value,
                 IDEstadoProcesamientoInternoMensaje = EstadoPendiente,
                 IDConversacion = respuesta.IDConversacion,
                 IDLineaConversacion = respuesta.IDLineaConversacion,

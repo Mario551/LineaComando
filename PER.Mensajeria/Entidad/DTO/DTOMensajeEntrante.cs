@@ -13,4 +13,10 @@ public class DTOMensajeEntrante
     public string? IdentificadorExternoMensaje { get; set; }
     public DateTime FechaMensaje { get; set; }
     public List<DTOArchivoMensaje> Archivos { get; set; } = [];
+
+    /// <summary>
+    /// Datos del proveedor en orden de aparicion. Solo los rellena la conversion de
+    /// mensajes no soportados.
+    /// </summary>
+    public List<DTODatoProveedor> DatosProveedor { get; set; } = [];
 }

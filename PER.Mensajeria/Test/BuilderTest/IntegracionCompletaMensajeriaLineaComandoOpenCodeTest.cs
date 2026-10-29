@@ -205,7 +205,7 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenCodeTest
                     identificadorExternoMensaje,
                     timeoutFlujo.Token);
             idProcesamientoInternoMensaje =
-                respuestaEntrada.IDProcesamientoInternoMensaje;
+                respuestaEntrada.IDProcesamientoInternoMensaje!.Value;
 
             ILogger<IntegracionCompletaMensajeriaLineaComandoOpenCodeTest>
                 logger = serviceProvider.GetRequiredService<
@@ -214,7 +214,7 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenCodeTest
             ResultadoFlujoCompletoPrueba resultado =
                 await EsperarProcesamientoAsync(
                     serviceProvider,
-                    respuestaEntrada.IDProcesamientoInternoMensaje,
+                    respuestaEntrada.IDProcesamientoInternoMensaje!.Value,
                     logger,
                     timeoutFlujo.Token);
 

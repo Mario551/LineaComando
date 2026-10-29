@@ -7,6 +7,7 @@ using PER.Mensajeria.Datos.Repositorio.EnvioMensaje;
 using PER.Mensajeria.Datos.Repositorio.Infobip;
 using PER.Mensajeria.Datos.Repositorio.LineaConversacion;
 using PER.Mensajeria.Datos.Repositorio.Mensaje;
+using PER.Mensajeria.Datos.Repositorio.NotificacionAdministrador;
 using PER.Mensajeria.Datos.Repositorio.ParticipanteConversacion;
 using PER.Mensajeria.Datos.Repositorio.ProcesamientoInternoMensaje;
 using PER.Mensajeria.Datos.Repositorio;
@@ -32,6 +33,7 @@ public interface IUnitOfWork
     IWebhookReceiptInfobipRepositorio WebhookReceiptInfobipRepositorio => throw new NotImplementedException();
     IProcesamientoMensajeEntranteInfobipRepositorio ProcesamientoMensajeEntranteInfobipRepositorio => throw new NotImplementedException();
     IIntentoEnvioMensajeInfobipRepositorio IntentoEnvioMensajeInfobipRepositorio => throw new NotImplementedException();
+    INotificacionAdministradorRepositorio NotificacionAdministradorRepositorio => throw new NotImplementedException();
 
     Task<int> SaveChangesAsync();
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);

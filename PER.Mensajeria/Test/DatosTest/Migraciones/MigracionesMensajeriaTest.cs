@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using PER.Mensajeria.Datos.Infobip.Migraciones;
 using PER.Mensajeria.Datos.Migraciones;
@@ -8,21 +9,6 @@ namespace DatosTest.Migraciones;
 
 public class MigracionesMensajeriaTest
 {
-    private static readonly IReadOnlyDictionary<string, long> FilasEsperadas = new Dictionary<string, long>
-    {
-        ["per_canales_comunicacion"] = 3,
-        ["per_tipos_participante_conversacion"] = 4,
-        ["per_tipos_mensaje"] = 6,
-        ["per_direcciones_mensaje"] = 2,
-        ["per_tipos_contenido_archivo"] = 24,
-        ["per_tipos_procesamiento_interno_mensaje"] = 1,
-        ["per_estados_procesamiento_interno_mensaje"] = 4,
-        ["per_estados_envio_mensaje"] = 5,
-        ["per_roles_contexto_ia"] = 4,
-        ["per_tipos_entrada_contexto_ia"] = 9,
-        ["per_estados_ejecucion_comando_contexto"] = 8
-    };
-
     public static TheoryData<MotorBaseDatosMigracion> Motores => new()
     {
         MotorBaseDatosMigracion.PostgreSql,
@@ -48,7 +34,7 @@ public class MigracionesMensajeriaTest
                 ContarMigracionesEsperadas(motor, ComponenteMigracion.Mensajeria),
                 await ContarHistorialAsync(motor, cadena, esquema));
 
-            foreach ((string tabla, long filas) in FilasEsperadas)
+            foreach ((string tabla, long filas) in FilasSembradasEsperadas(motor))
             {
                 Assert.Equal(
                     filas,
@@ -387,6 +373,62 @@ public class MigracionesMensajeriaTest
             await AyudasMigracionesTest.EliminarEsquemaAsync(motor, esquemaMigrado);
             await AyudasMigracionesTest.EliminarEsquemaAsync(motor, esquemaV0);
         }
+    }
+
+    /// <summary>
+    /// Filas sembradas de cada catalogo segun el modelo de diseno del contexto de migracion.
+    /// Se derivan de <c>HasData</c> para que la prueba cubra tambien las tablas que se
+    /// añadan en fases futuras.
+    /// </summary>
+    private static IReadOnlyDictionary<string, long> FilasSembradasEsperadas(
+        MotorBaseDatosMigracion motor)
+    {
+        using DbContext contexto = CrearContexto(motor);
+        IModel modelo = contexto.GetService<IDesignTimeModel>().Model;
+        Dictionary<string, long> filas = new(StringComparer.Ordinal);
+
+        foreach (IEntityType entidad in modelo.GetEntityTypes())
+        {
+            string? tabla = entidad.GetTableName();
+            long sembradas = entidad.GetSeedData().LongCount();
+
+            if (string.IsNullOrWhiteSpace(tabla) || sembradas == 0)
+            {
+                continue;
+            }
+
+            filas[tabla] = sembradas;
+        }
+
+        // El calculo no debe quedar vacio en silencio si falla la lectura del modelo.
+        Assert.Contains("per_tipos_mensaje", filas.Keys);
+        Assert.Contains("per_tipos_contenido_archivo", filas.Keys);
+
+        return filas;
+    }
+
+    private static DbContext CrearContexto(MotorBaseDatosMigracion motor)
+    {
+        if (motor == MotorBaseDatosMigracion.PostgreSql)
+        {
+            DbContextOptionsBuilder<ContextoMigracionMensajeriaPostgreSql> builder = new();
+            OpcionesContextoMigracion.Configurar(
+                builder,
+                motor,
+                "Host=localhost;Database=per_mensajeria_migraciones",
+                null,
+                OpcionesContextoMigracion.TablaHistorialMensajeria);
+            return new ContextoMigracionMensajeriaPostgreSql(builder.Options, null);
+        }
+
+        DbContextOptionsBuilder<ContextoMigracionMensajeriaSqlServer> builderSqlServer = new();
+        OpcionesContextoMigracion.Configurar(
+            builderSqlServer,
+            motor,
+            "Server=localhost",
+            null,
+            OpcionesContextoMigracion.TablaHistorialMensajeria);
+        return new ContextoMigracionMensajeriaSqlServer(builderSqlServer.Options, null);
     }
 
     private static void SaltarSiNoDisponible(MotorBaseDatosMigracion motor)

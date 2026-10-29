@@ -1,0 +1,34 @@
+using PER.Mensajeria.Entidad.DAO;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace PER.Mensajeria.Datos.Configuracion;
+
+public class TipoNotificacionAdministradorConfiguracion
+    : IEntityTypeConfiguration<DAOTipoNotificacionAdministrador>
+{
+    private readonly bool incluirDatos;
+
+    public TipoNotificacionAdministradorConfiguracion(bool incluirDatos = true)
+    {
+        this.incluirDatos = incluirDatos;
+    }
+
+    public void Configure(EntityTypeBuilder<DAOTipoNotificacionAdministrador> builder)
+    {
+        builder.ToTable("per_tipos_notificacion_administrador");
+        builder.HasKey(tipoNotificacion => tipoNotificacion.ID);
+        builder.Property(tipoNotificacion => tipoNotificacion.ID).HasColumnName("id").HasMaxLength(64);
+        builder.Property(tipoNotificacion => tipoNotificacion.Descripcion).HasColumnName("descripcion");
+
+        if (incluirDatos)
+        {
+            builder.HasData(
+                new DAOTipoNotificacionAdministrador
+                {
+                    ID = "mensaje_no_soportado",
+                    Descripcion = "Mensaje no soportado"
+                });
+        }
+    }
+}
