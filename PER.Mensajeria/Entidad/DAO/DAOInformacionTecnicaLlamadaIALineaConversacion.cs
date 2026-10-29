@@ -14,6 +14,7 @@ public class DAOInformacionTecnicaLlamadaIALineaConversacion
     public string? FinishReason { get; set; }
     public string? NativeFinishReason { get; set; }
     public int? PromptTokens { get; set; }
+    public int? CachedTokens { get; set; }
     public int? CompletionTokens { get; set; }
     public int? ReasoningTokens { get; set; }
     public int? TotalTokens { get; set; }

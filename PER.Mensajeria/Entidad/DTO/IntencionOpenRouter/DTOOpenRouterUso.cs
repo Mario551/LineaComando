@@ -17,6 +17,9 @@ public class DTOOpenRouterUso
     [JsonPropertyName("reasoning_tokens")]
     public int? TokensRazonamiento { get; set; }
 
+    [JsonPropertyName("prompt_tokens_details")]
+    public JsonElement? DetallesTokensPrompt { get; set; }
+
     [JsonPropertyName("completion_tokens_details")]
     public JsonElement? DetallesTokensRespuesta { get; set; }
 

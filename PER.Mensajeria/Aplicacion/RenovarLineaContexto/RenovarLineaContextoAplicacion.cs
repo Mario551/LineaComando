@@ -352,6 +352,7 @@ public class RenovarLineaContextoAplicacion : IRenovarLineaContextoAplicacion
             FinishReason = metadata.FinishReason,
             NativeFinishReason = metadata.NativeFinishReason,
             PromptTokens = metadata.PromptTokens,
+            CachedTokens = metadata.CachedTokens,
             CompletionTokens = metadata.CompletionTokens,
             ReasoningTokens = metadata.ReasoningTokens,
             TotalTokens = metadata.TotalTokens,

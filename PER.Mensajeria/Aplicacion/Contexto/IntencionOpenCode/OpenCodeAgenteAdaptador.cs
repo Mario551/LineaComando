@@ -570,6 +570,7 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
             NativeFinishReason = ObtenerFinalizacionNativa(
                 respuesta?.Partes),
             PromptTokens = tokens?.Entrada,
+            CachedTokens = tokens?.Cache?.Lectura,
             CompletionTokens = tokens?.Salida,
             ReasoningTokens = tokens?.Razonamiento,
             TotalTokens = tokens is null

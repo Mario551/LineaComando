@@ -620,6 +620,7 @@ public class MiniMaxOpenRouterAdaptador : IOpenRouterModeloAdaptador
             FinishReason = eleccion?.RazonFinalizacion,
             NativeFinishReason = eleccion?.RazonFinalizacionNativa,
             PromptTokens = uso?.TokensPrompt,
+            CachedTokens = ObtenerTokensCache(uso),
             CompletionTokens = uso?.TokensRespuesta,
             ReasoningTokens = ObtenerTokensRazonamiento(uso),
             TotalTokens = uso?.TokensTotales,
@@ -783,6 +784,19 @@ public class MiniMaxOpenRouterAdaptador : IOpenRouterModeloAdaptador
         if (uso?.DetallesTokensRespuesta is JsonElement detalles
             && detalles.ValueKind == JsonValueKind.Object
             && detalles.TryGetProperty("reasoning_tokens", out JsonElement tokens)
+            && tokens.ValueKind == JsonValueKind.Number)
+        {
+            return tokens.GetInt32();
+        }
+
+        return null;
+    }
+
+    private static int? ObtenerTokensCache(DTOOpenRouterUso? uso)
+    {
+        if (uso?.DetallesTokensPrompt is JsonElement detalles
+            && detalles.ValueKind == JsonValueKind.Object
+            && detalles.TryGetProperty("cached_tokens", out JsonElement tokens)
             && tokens.ValueKind == JsonValueKind.Number)
         {
             return tokens.GetInt32();

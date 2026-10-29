@@ -297,6 +297,7 @@ CREATE TABLE {nombres.InformacionTecnicaLlamadasIALineaConversacion} (
     finish_reason NVARCHAR(128) NULL,
     native_finish_reason NVARCHAR(128) NULL,
     prompt_tokens INT NULL,
+    cached_tokens INT NULL,
     completion_tokens INT NULL,
     reasoning_tokens INT NULL,
     total_tokens INT NULL,

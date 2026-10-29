@@ -22,6 +22,7 @@ public class InformacionTecnicaLlamadaIALineaConversacionConfiguracion : IEntity
         builder.Property(metadata => metadata.FinishReason).HasColumnName("finish_reason").HasMaxLength(128);
         builder.Property(metadata => metadata.NativeFinishReason).HasColumnName("native_finish_reason").HasMaxLength(128);
         builder.Property(metadata => metadata.PromptTokens).HasColumnName("prompt_tokens");
+        builder.Property(metadata => metadata.CachedTokens).HasColumnName("cached_tokens");
         builder.Property(metadata => metadata.CompletionTokens).HasColumnName("completion_tokens");
         builder.Property(metadata => metadata.ReasoningTokens).HasColumnName("reasoning_tokens");
         builder.Property(metadata => metadata.TotalTokens).HasColumnName("total_tokens");

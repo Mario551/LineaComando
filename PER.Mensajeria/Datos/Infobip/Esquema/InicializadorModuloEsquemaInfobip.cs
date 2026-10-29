@@ -142,6 +142,7 @@ public class InicializadorModuloEsquemaInfobip :
                 $"El proveedor '{configuracion.Proveedor}' no esta soportado por Infobip.");
         }
 
+        opciones.ReplaceService<IModelCacheKeyFactory, ModeloCachePorEsquemaInfobip>();
         return new ContextoInfobipInicializacionDB(opciones.Options, esquema);
     }
 

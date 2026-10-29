@@ -103,6 +103,7 @@ public class IntencionOpenRouterMiniMaxTest
         Assert.Contains("toolCallID", resultado.ContenidoDecision);
         Assert.Equal("razonamiento", resultado.InformacionTecnicaLlamadaIA.Reasoning);
         Assert.Equal(9, resultado.InformacionTecnicaLlamadaIA.ReasoningTokens);
+        Assert.Equal(6, resultado.InformacionTecnicaLlamadaIA.CachedTokens);
     }
 
     [Fact]
@@ -861,6 +862,7 @@ public class IntencionOpenRouterMiniMaxTest
                 TokensPrompt = 10,
                 TokensRespuesta = 20,
                 TokensTotales = 30,
+                DetallesTokensPrompt = JsonSerializer.SerializeToElement(new { cached_tokens = 6 }),
                 DetallesTokensRespuesta = JsonSerializer.SerializeToElement(new { reasoning_tokens = 9 })
             }
         };

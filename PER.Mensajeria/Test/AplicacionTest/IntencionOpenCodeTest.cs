@@ -173,6 +173,9 @@ public class IntencionOpenCodeTest
             7,
             resultado.InformacionTecnicaLlamadaIA.ReasoningTokens);
         Assert.Equal(
+            4,
+            resultado.InformacionTecnicaLlamadaIA.CachedTokens);
+        Assert.Equal(
             37,
             resultado.InformacionTecnicaLlamadaIA.TotalTokens);
         Assert.Contains(
@@ -973,7 +976,12 @@ public class IntencionOpenCodeTest
                 {
                     Entrada = 10,
                     Salida = 20,
-                    Razonamiento = 7
+                    Razonamiento = 7,
+                    Cache = new DTOOpenCodeTokensCache
+                    {
+                        Lectura = 4,
+                        Escritura = 2
+                    }
                 }
             },
             Partes =

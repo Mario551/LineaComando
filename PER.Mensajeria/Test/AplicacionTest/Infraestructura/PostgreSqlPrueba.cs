@@ -118,13 +118,7 @@ public abstract class BaseDatosPrueba : IAsyncDisposable
         (DAOCuentaCanal cuenta, DAOConversacion conversacion, DAOLineaConversacion linea) = await CrearConversacionAsync($"cuenta_{Guid.NewGuid():N}");
         await using MensajeriaContextoDB contexto = CrearContexto();
         DateTime fecha = DateTime.Now;
-        DAOParticipanteConversacion participante = new()
-        {
-            IDTipoParticipanteConversacion = "telefono",
-            IdentificadorParticipante = "3001234567"
-        };
-        contexto.ParticipantesConversacion.Add(participante);
-        await contexto.SaveChangesAsync();
+        DAOParticipanteConversacion participante = await ObtenerOCrearParticipanteAsync(contexto, "3001234567");
 
         DAOConversacionParticipante conversacionParticipante = new()
         {
@@ -167,18 +161,34 @@ public abstract class BaseDatosPrueba : IAsyncDisposable
         return (mensaje, procesamiento);
     }
 
+    private static async Task<DAOParticipanteConversacion> ObtenerOCrearParticipanteAsync(
+        MensajeriaContextoDB contexto,
+        string identificador)
+    {
+        DAOParticipanteConversacion? existente = await contexto.ParticipantesConversacion.SingleOrDefaultAsync(participante =>
+            participante.IDTipoParticipanteConversacion == "telefono"
+            && participante.IdentificadorParticipante == identificador);
+        if (existente is not null)
+        {
+            return existente;
+        }
+
+        DAOParticipanteConversacion participante = new()
+        {
+            IDTipoParticipanteConversacion = "telefono",
+            IdentificadorParticipante = identificador
+        };
+        contexto.ParticipantesConversacion.Add(participante);
+        await contexto.SaveChangesAsync();
+        return participante;
+    }
+
     public async Task<(DAOConversacion Conversacion, DAOLineaConversacion Linea, DAOMensaje Mensaje, DAOEnvioMensaje Envio)> CrearEnvioPendienteAsync()
     {
         (DAOCuentaCanal cuenta, DAOConversacion conversacion, DAOLineaConversacion linea) = await CrearConversacionAsync($"cuenta_{Guid.NewGuid():N}");
         await using MensajeriaContextoDB contexto = CrearContexto();
         DateTime fecha = DateTime.Now;
-        DAOParticipanteConversacion participante = new()
-        {
-            IDTipoParticipanteConversacion = "telefono",
-            IdentificadorParticipante = "3001234567"
-        };
-        contexto.ParticipantesConversacion.Add(participante);
-        await contexto.SaveChangesAsync();
+        DAOParticipanteConversacion participante = await ObtenerOCrearParticipanteAsync(contexto, "3001234567");
 
         contexto.ConversacionesParticipantes.Add(new DAOConversacionParticipante
         {

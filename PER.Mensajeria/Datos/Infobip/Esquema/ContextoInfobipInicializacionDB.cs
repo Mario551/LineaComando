@@ -6,19 +6,19 @@ namespace PER.Mensajeria.Datos.Infobip.Esquema;
 
 internal sealed class ContextoInfobipInicializacionDB : DbContext
 {
-    private readonly string esquema;
-
     public ContextoInfobipInicializacionDB(
         DbContextOptions<ContextoInfobipInicializacionDB> options,
         string esquema)
         : base(options)
     {
-        this.esquema = esquema;
+        Esquema = esquema;
     }
+
+    public string Esquema { get; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.HasDefaultSchema(esquema);
+        modelBuilder.HasDefaultSchema(Esquema);
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(WebhookReceiptInfobipConfiguracion).Assembly,
             tipo => tipo.Namespace == typeof(WebhookReceiptInfobipConfiguracion).Namespace
