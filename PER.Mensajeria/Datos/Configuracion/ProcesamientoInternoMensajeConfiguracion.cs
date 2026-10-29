@@ -22,18 +22,22 @@ public class ProcesamientoInternoMensajeConfiguracion : IEntityTypeConfiguration
         builder.HasOne<DAOMensaje>()
             .WithMany()
             .HasForeignKey(procesamientoInternoMensaje => procesamientoInternoMensaje.IDMensaje)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_procesamientos_internos_mensaje_mensaje");
 
         builder.HasOne<DAOTipoProcesamientoInternoMensaje>()
             .WithMany()
             .HasForeignKey(procesamientoInternoMensaje => procesamientoInternoMensaje.IDTipoProcesamientoInternoMensaje)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_procesamientos_internos_mensaje_tipo");
 
         builder.HasOne<DAOEstadoProcesamientoInternoMensaje>()
             .WithMany()
             .HasForeignKey(procesamientoInternoMensaje => procesamientoInternoMensaje.IDEstadoProcesamientoInternoMensaje)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_procesamientos_internos_mensaje_estado");
 
-        builder.HasIndex(procesamientoInternoMensaje => new { procesamientoInternoMensaje.IDEstadoProcesamientoInternoMensaje, procesamientoInternoMensaje.FechaCreacion });
+        builder.HasIndex(procesamientoInternoMensaje => new { procesamientoInternoMensaje.IDEstadoProcesamientoInternoMensaje, procesamientoInternoMensaje.FechaCreacion })
+            .HasDatabaseName("ix_procesamientos_internos_mensaje_estado_fecha");
     }
 }

@@ -19,8 +19,11 @@ public class CuentaCanalConfiguracion : IEntityTypeConfiguration<DAOCuentaCanal>
         builder.HasOne<DAOCanalComunicacion>()
             .WithMany()
             .HasForeignKey(cuentaCanal => cuentaCanal.IDCanalComunicacion)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_cuentas_canal_canal_comunicacion");
 
-        builder.HasIndex(cuentaCanal => new { cuentaCanal.IDCanalComunicacion, cuentaCanal.Cuenta }).IsUnique();
+        builder.HasIndex(cuentaCanal => new { cuentaCanal.IDCanalComunicacion, cuentaCanal.Cuenta })
+            .IsUnique()
+            .HasDatabaseName("uq_cuentas_canal_canal_cuenta");
     }
 }

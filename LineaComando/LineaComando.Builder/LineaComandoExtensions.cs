@@ -3,10 +3,9 @@ using Microsoft.Extensions.Hosting;
 using PER.Comandos.LineaComandos.BuilderComando;
 using PER.Comandos.LineaComandos.BuilderInicializador;
 using PER.Comandos.LineaComandos.Cola.Almacen;
-using PER.Comandos.LineaComandos.Cola.Esquema;
-using PER.Comandos.LineaComandos.EventDriven.Esquema;
 using PER.Comandos.LineaComandos.EventDriven.Registro;
 using PER.Comandos.LineaComandos.FactoriaComandos;
+using PER.Comandos.LineaComandos.Migraciones;
 using PER.Comandos.LineaComandos.Registro;
 
 namespace PER.Comandos.LineaComandos.Builder
@@ -39,27 +38,7 @@ namespace PER.Comandos.LineaComandos.Builder
         {
             var builder = services.GetRequiredService<LineaComandoBuilder>();
 
-            if (builder.TipoBaseDatos == LineaComandoBuilder.POSTGRESQL)
-            {
-                var inicializadorCola = new InicializadorEsquemaPostgres(builder.ConnectionString, builder.EsquemaBaseDatos);
-                await inicializadorCola.InicializarAsync(token);
-            }
-            else if (builder.TipoBaseDatos == LineaComandoBuilder.SQLSERVER)
-            {
-                var inicializadorCola = new InicializadorEsquemaSqlServer(builder.ConnectionString, builder.EsquemaBaseDatos);
-                await inicializadorCola.InicializarAsync(token);
-            }
-
-            if (builder.TipoBaseDatos == LineaComandoBuilder.POSTGRESQL)
-            {
-                var inicializadorEventDriven = new InicializadorEsquemaEventDrivenPostgres(builder.ConnectionString, builder.EsquemaBaseDatos);
-                await inicializadorEventDriven.InicializarAsync(token);
-            }
-            else if (builder.TipoBaseDatos == LineaComandoBuilder.SQLSERVER)
-            {
-                var inicializadorEventDriven = new InicializadorEsquemaEventDrivenSqlServer(builder.ConnectionString, builder.EsquemaBaseDatos);
-                await inicializadorEventDriven.InicializarAsync(token);
-            }
+            await VerificarMigracionesAsync(builder, token);
 
             foreach (Func<IServiceProvider, LineaComandoBuilder, CancellationToken, Task> inicializadorExterno in builder.InicializadoresExternos)
             {
@@ -80,6 +59,45 @@ namespace PER.Comandos.LineaComandos.Builder
             }
 
             await registroComandos.ConstruirFactoriaAsync(factoriaComandos, token);
+        }
+
+        private static async Task VerificarMigracionesAsync(
+            LineaComandoBuilder builder,
+            CancellationToken token)
+        {
+            MotorBaseDatosLineaComando? motor = builder.TipoBaseDatos switch
+            {
+                LineaComandoBuilder.POSTGRESQL => MotorBaseDatosLineaComando.PostgreSql,
+                LineaComandoBuilder.SQLSERVER => MotorBaseDatosLineaComando.SqlServer,
+                _ => null
+            };
+
+            if (motor is null)
+                return;
+
+            var migrador = new MigradorLineaComando(
+                motor.Value,
+                builder.ConnectionString,
+                builder.EsquemaBaseDatos);
+
+            IReadOnlyList<string> pendientes = await migrador.ObtenerPendientesAsync(token);
+
+            if (pendientes.Count == 0)
+                return;
+
+            string nombres = string.Join(", ", pendientes.Select(ObtenerNombreScript));
+            string proveedor = motor == MotorBaseDatosLineaComando.PostgreSql ? "postgresql" : "sqlserver";
+
+            throw new InvalidOperationException(
+                $"Faltan migraciones en el esquema '{builder.EsquemaBaseDatos}' (lineacomando: {nombres})." +
+                Environment.NewLine +
+                $"Aplícalas antes de arrancar: ./migrar.sh --proveedor {proveedor} --conexion \"...\" --esquema-lineacomando {builder.EsquemaBaseDatos}");
+        }
+
+        private static string ObtenerNombreScript(string recurso)
+        {
+            string[] partes = recurso.Split('.');
+            return partes.Length >= 2 ? partes[^2] : recurso;
         }
     }
 }

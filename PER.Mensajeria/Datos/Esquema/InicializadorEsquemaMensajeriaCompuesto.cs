@@ -1,7 +1,17 @@
+using PER.Mensajeria.Datos.Migraciones;
+
 namespace PER.Mensajeria.Datos.Esquema;
 
+/// <summary>
+/// Verificacion del arranque: no crea tablas. Comprueba que el esquema ya tenga
+/// aplicadas todas las migraciones del nucleo y de cada modulo registrado; si falta
+/// alguna, aborta indicando como aplicar las migraciones.
+/// </summary>
 public class InicializadorEsquemaMensajeriaCompuesto : IInicializadorEsquemaMensajeria
 {
+    private const string NombreComponenteMensajeria = "mensajeria";
+    private const string CadenaConexionOculta = "\"...\"";
+
     private readonly ConfiguracionInicializacionEsquemaMensajeria configuracion;
     private readonly IEnumerable<IInicializadorModuloEsquemaMensajeria> inicializadoresModulos;
 
@@ -17,30 +27,62 @@ public class InicializadorEsquemaMensajeriaCompuesto : IInicializadorEsquemaMens
     {
         configuracion.Validar();
         string esquema = configuracion.ObtenerEsquema();
+        MotorBaseDatosMigracion motor = configuracion.ObtenerMotorMigracion();
+        MigradorMensajeria migrador = new();
 
-        if (configuracion.Proveedor == ProveedorBaseDatosMensajeria.PostgreSql)
+        List<(string Nombre, IReadOnlyList<string> Pendientes)> pendientesPorComponente = [];
+        IReadOnlyList<string> pendientesNucleo = await migrador.ObtenerPendientesAsync(
+            motor,
+            configuracion.CadenaConexion,
+            esquema,
+            ComponenteMigracion.Mensajeria,
+            cancellationToken);
+        if (pendientesNucleo.Count > 0)
         {
-            await new InicializadorEsquemaMensajeriaPostgres(
-                configuracion.CadenaConexion,
-                esquema)
-                .InicializarAsync(cancellationToken);
-        }
-        else if (configuracion.Proveedor == ProveedorBaseDatosMensajeria.SqlServer)
-        {
-            await new InicializadorEsquemaMensajeriaSqlServer(
-                configuracion.CadenaConexion,
-                esquema)
-                .InicializarAsync(cancellationToken);
-        }
-        else
-        {
-            throw new NotSupportedException(
-                $"El proveedor '{configuracion.Proveedor}' no esta soportado.");
+            pendientesPorComponente.Add((NombreComponenteMensajeria, pendientesNucleo));
         }
 
+        List<string> modulos = [];
         foreach (IInicializadorModuloEsquemaMensajeria inicializador in inicializadoresModulos)
         {
-            await inicializador.InicializarAsync(configuracion, cancellationToken);
+            modulos.Add(inicializador.Nombre);
+            IReadOnlyList<string> pendientes = await inicializador.ObtenerPendientesAsync(
+                configuracion,
+                cancellationToken);
+            if (pendientes.Count > 0)
+            {
+                pendientesPorComponente.Add((inicializador.Nombre, pendientes));
+            }
         }
+
+        if (pendientesPorComponente.Count == 0)
+        {
+            return;
+        }
+
+        throw new InvalidOperationException(
+            CrearMensajePendientes(esquema, motor, modulos, pendientesPorComponente));
+    }
+
+    private static string CrearMensajePendientes(
+        string esquema,
+        MotorBaseDatosMigracion motor,
+        IReadOnlyList<string> modulos,
+        IReadOnlyList<(string Nombre, IReadOnlyList<string> Pendientes)> pendientes)
+    {
+        string detalle = string.Join(
+            "; ",
+            pendientes.Select(componente =>
+                $"{componente.Nombre}: {string.Join(", ", componente.Pendientes)}"));
+        string proveedor = motor == MotorBaseDatosMigracion.PostgreSql
+            ? "postgresql"
+            : "sqlserver";
+        string listaModulos = modulos.Count == 0 ? "-" : string.Join(" ", modulos);
+
+        return
+            $"Faltan migraciones en el esquema '{esquema}' ({detalle}).\n" +
+            $"Aplícalas antes de arrancar: ./migrar.sh --proveedor {proveedor} " +
+            $"--conexion {CadenaConexionOculta} --esquema-mensajeria {esquema} " +
+            $"--modulos-mensajeria {listaModulos}";
     }
 }

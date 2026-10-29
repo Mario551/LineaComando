@@ -27,40 +27,50 @@ public class MetadataEntradaContextoIAConfiguracion : IEntityTypeConfiguration<D
         builder.HasOne<DAOLineaConversacion>()
             .WithMany()
             .HasForeignKey(entrada => entrada.IDLineaConversacion)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_metadata_entradas_contexto_ia_linea");
 
         builder.HasOne<DAOMensaje>()
             .WithMany()
             .HasForeignKey(entrada => entrada.IDMensaje)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_metadata_entradas_contexto_ia_mensaje");
 
         builder.HasOne<DAOProcesamientoInternoMensaje>()
             .WithMany()
             .HasForeignKey(entrada => entrada.IDProcesamientoInternoMensaje)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_metadata_entradas_contexto_ia_procesamiento");
 
         builder.HasOne<DAOInformacionTecnicaLlamadaIALineaConversacion>()
             .WithMany()
             .HasForeignKey(entrada => entrada.IDInformacionTecnicaLlamadaIA)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_metadata_entradas_contexto_ia_informacion");
 
         builder.HasOne<DAOCompactacionContextoConversacion>()
             .WithMany()
             .HasForeignKey(entrada => entrada.IDCompactacionContextoIncorporada)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_metadata_entradas_contexto_ia_compactacion");
 
         builder.HasOne<DAORolContextoIA>()
             .WithMany()
             .HasForeignKey(entrada => entrada.IDRolContextoIA)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_metadata_entradas_contexto_ia_rol");
 
         builder.HasOne<DAOTipoEntradaContextoIA>()
             .WithMany()
             .HasForeignKey(entrada => entrada.IDTipoEntradaContextoIA)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_metadata_entradas_contexto_ia_tipo");
 
-        builder.HasIndex(entrada => new { entrada.IDLineaConversacion, entrada.Orden });
-        builder.HasIndex(entrada => new { entrada.IDProcesamientoInternoMensaje, entrada.Orden });
-        builder.HasIndex(entrada => entrada.IDCompactacionContextoIncorporada);
+        builder.HasIndex(entrada => new { entrada.IDLineaConversacion, entrada.Orden })
+            .HasDatabaseName("ix_metadata_entradas_ia_linea_orden");
+        builder.HasIndex(entrada => new { entrada.IDProcesamientoInternoMensaje, entrada.Orden })
+            .HasDatabaseName("ix_metadata_entradas_ia_procesamiento_orden");
+        builder.HasIndex(entrada => entrada.IDCompactacionContextoIncorporada)
+            .HasDatabaseName("ix_metadata_entradas_ia_compactacion");
     }
 }

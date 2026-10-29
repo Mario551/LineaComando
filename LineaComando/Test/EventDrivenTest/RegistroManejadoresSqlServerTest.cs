@@ -7,17 +7,17 @@ using PER.Comandos.LineaComandos.Registro;
 
 namespace EventDrivenTest
 {
-    [Collection("DatabaseEventDrivenSqlServer")]
     public class RegistroManejadoresSqlServerTest : BaseIntegracionTestEventDrivenSqlServer
     {
-        private readonly RegistroManejadoresSqlServer _registroManejadores;
-        private readonly RegistroTiposEventoSqlServer _registroTipos;
-        private readonly RegistroComandosSqlServer<string, object> _registroComandos;
+        private RegistroManejadoresSqlServer _registroManejadores = null!;
+        private RegistroTiposEventoSqlServer _registroTipos = null!;
+        private RegistroComandosSqlServer<string, object> _registroComandos = null!;
 
         protected override string PrefijoTest => "registro_manejadores_sql_";
 
-        public RegistroManejadoresSqlServerTest(DatabaseFixtureEventDrivenSqlServer fixture) : base(fixture)
+        public override async ValueTask InitializeAsync()
         {
+            await base.InitializeAsync();
             _registroManejadores = new RegistroManejadoresSqlServer(ConnectionString, Esquema);
             _registroTipos = new RegistroTiposEventoSqlServer(ConnectionString, Esquema);
             _registroComandos = new RegistroComandosSqlServer<string, object>(ConnectionString, Esquema);

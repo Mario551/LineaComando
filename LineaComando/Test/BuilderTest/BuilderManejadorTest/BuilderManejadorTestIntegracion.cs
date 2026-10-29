@@ -13,16 +13,17 @@ using ComandosColaTest.Helpers;
 
 namespace BuilderTest.BuilderManejadorTest;
 
-[Collection("Database")]
 public class BuilderManejadorTestIntegracion : BaseIntegracionTestBuilder
 {
     protected override string PrefijoTest => "builder_manejador_";
     private string NombreFactoria => PrefijoTest + "factoria";
 
-    private readonly ServiceProvider _serviceProvider;
+    private ServiceProvider _serviceProvider = null!;
 
-    public BuilderManejadorTestIntegracion(DatabaseFixture fixture) : base(fixture)
+    public override async ValueTask InitializeAsync()
     {
+        await base.InitializeAsync();
+
         var services = new ServiceCollection();
         services.AddSingleton<IRegistroComandos<string, ResultadoComando>>(
             new RegistroComandosPostgres<string, ResultadoComando>(ConnectionString, Esquema));
@@ -96,24 +97,6 @@ public class BuilderManejadorTestIntegracion : BaseIntegracionTestBuilder
             Activo = (bool)comandoDb.activo,
             CreadoEn = (DateTime)comandoDb.creado_en
         };
-    }
-
-    protected override async Task LimpiarDatosDelTestAsync()
-    {
-        using var connection = new NpgsqlConnection(ConnectionString);
-        await connection.OpenAsync();
-
-        await connection.ExecuteAsync(
-            $@"DELETE FROM {Nombres.ManejadoresEvento}
-            WHERE codigo LIKE @Prefijo OR ruta_comando LIKE @PrefijoCmd",
-            new { 
-                Prefijo = PrefijoTest + "%",
-                PrefijoCmd = PrefijoTest + "%"
-            });
-
-        await connection.ExecuteAsync(
-            $"DELETE FROM {Nombres.ComandosRegistrados} WHERE ruta_comando LIKE @Prefijo;",
-            new { Prefijo = PrefijoTest + "%" });
     }
 
     [Fact]

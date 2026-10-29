@@ -1,46 +1,36 @@
-using Dapper;
+using Comun;
 using Npgsql;
 using PER.Comandos.LineaComandos.Cola.BaseDatos;
+using PER.Comandos.LineaComandos.Migraciones;
 
 namespace ComandosColaTest
 {
     public abstract class BaseIntegracionPostgresTest : IAsyncLifetime
     {
-        protected readonly string ConnectionString;
-        protected readonly string Esquema;
-        protected readonly NombresBaseDatos Nombres;
+        private EsquemaPrueba? _entorno;
+
+        private EsquemaPrueba ObtenerEntorno() =>
+            _entorno ?? throw new InvalidOperationException(
+                "El esquema de prueba no se ha inicializado.");
+
+        protected string ConnectionString => ObtenerEntorno().ConnectionString;
+        protected string Esquema => ObtenerEntorno().Esquema;
+        protected NombresBaseDatos Nombres => ObtenerEntorno().Nombres;
 
         protected abstract string PrefijoTest { get; }
 
-        protected BaseIntegracionPostgresTest(DatabaseFixture fixture)
-        {
-            ConnectionString = fixture.ConnectionString;
-            Esquema = fixture.Esquema;
-            Nombres = NombresBaseDatos.Postgres(Esquema);
-            Dapper.DefaultTypeMap.MatchNamesWithUnderscores = true;
-        }
-
         public virtual async ValueTask InitializeAsync()
         {
-            await LimpiarDatosDelTestAsync();
+            Dapper.DefaultTypeMap.MatchNamesWithUnderscores = true;
+            _entorno = await MigracionesPrueba.CrearAsync(
+                MotorBaseDatosLineaComando.PostgreSql,
+                "cola");
         }
 
         public virtual async ValueTask DisposeAsync()
         {
-            await LimpiarDatosDelTestAsync();
-        }
-
-        private async Task LimpiarDatosDelTestAsync()
-        {
-            using var connection = new NpgsqlConnection(ConnectionString);
-            await connection.OpenAsync();
-
-            await connection.ExecuteAsync(
-                $"DELETE FROM {Nombres.ColaComandos} WHERE ruta_comando LIKE @Prefijo;",
-                new { Prefijo = PrefijoTest + "%" });
-            await connection.ExecuteAsync(
-                $"DELETE FROM {Nombres.ComandosRegistrados} WHERE ruta_comando LIKE @Prefijo;",
-                new { Prefijo = PrefijoTest + "%" });
+            if (_entorno is not null)
+                await _entorno.DisposeAsync();
         }
 
         protected NpgsqlConnection CrearConexion()

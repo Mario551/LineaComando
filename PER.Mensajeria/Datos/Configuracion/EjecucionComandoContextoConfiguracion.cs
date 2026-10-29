@@ -39,32 +39,38 @@ public class EjecucionComandoContextoConfiguracion : IEntityTypeConfiguration<DA
         builder.HasOne<DAOEjecucionComandoContexto>()
             .WithMany()
             .HasForeignKey(ejecucion => ejecucion.IDEjecucionAnterior)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_ejecuciones_comando_contexto_anterior");
 
         builder.HasOne<DAOLineaConversacion>()
             .WithMany()
             .HasForeignKey(ejecucion => ejecucion.IDLineaConversacion)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_ejecuciones_comando_contexto_linea");
 
         builder.HasOne<DAOProcesamientoInternoMensaje>()
             .WithMany()
             .HasForeignKey(ejecucion => ejecucion.IDProcesamientoInternoMensaje)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_ejecuciones_comando_contexto_procesamiento");
 
         builder.HasOne<DAOMetadataEntradaContextoIA>()
             .WithMany()
             .HasForeignKey(ejecucion => ejecucion.IDMetadataEntradaDecisionContextoIA)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_ejecuciones_comando_contexto_decision");
 
         builder.HasOne<DAOMetadataEntradaContextoIA>()
             .WithMany()
             .HasForeignKey(ejecucion => ejecucion.IDMetadataEntradaResultadoContextoIA)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_ejecuciones_comando_contexto_resultado");
 
         builder.HasOne<DAOEstadoEjecucionComandoContexto>()
             .WithMany()
             .HasForeignKey(ejecucion => ejecucion.IDEstadoEjecucionComandoContexto)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_ejecuciones_comando_contexto_estado");
 
         string filtroActivo = esSqlServer ? "[activa] = 1" : "\"activa\" = TRUE";
         string filtroIdentificador = esSqlServer
@@ -79,17 +85,22 @@ public class EjecucionComandoContextoConfiguracion : IEntityTypeConfiguration<DA
 
         builder.HasIndex(ejecucion => ejecucion.IDProcesamientoInternoMensaje)
             .IsUnique()
-            .HasFilter(filtroActivo);
+            .HasFilter(filtroActivo)
+            .HasDatabaseName("ux_ejecuciones_comando_contexto_activa_procesamiento");
         builder.HasIndex(ejecucion => new { ejecucion.IDMetadataEntradaDecisionContextoIA, ejecucion.NumeroIntento })
-            .IsUnique();
+            .IsUnique()
+            .HasDatabaseName("ux_ejecuciones_comando_contexto_decision_intento");
         builder.HasIndex(ejecucion => new { ejecucion.ProveedorEjecucion, ejecucion.IdentificadorExterno })
             .IsUnique()
-            .HasFilter(filtroIdentificador);
+            .HasFilter(filtroIdentificador)
+            .HasDatabaseName("ux_ejecuciones_comando_contexto_externa");
         builder.HasIndex(ejecucion => ejecucion.IDEjecucionAnterior)
             .IsUnique()
-            .HasFilter(filtroAnterior);
+            .HasFilter(filtroAnterior)
+            .HasDatabaseName("ux_ejecuciones_comando_contexto_anterior");
         builder.HasIndex(ejecucion => ejecucion.IDMetadataEntradaResultadoContextoIA)
             .IsUnique()
-            .HasFilter(filtroResultado);
+            .HasFilter(filtroResultado)
+            .HasDatabaseName("ux_ejecuciones_comando_contexto_resultado");
     }
 }

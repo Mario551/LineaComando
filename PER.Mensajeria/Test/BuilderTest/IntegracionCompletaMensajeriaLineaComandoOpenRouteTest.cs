@@ -17,6 +17,7 @@ using PER.Comandos.LineaComandos.Cola.Almacen;
 using PER.Comandos.LineaComandos.Cola.Colas;
 using PER.Comandos.LineaComandos.Cola.Resultados;
 using PER.Comandos.LineaComandos.Comando;
+using PER.Comandos.LineaComandos.Migraciones;
 using PER.Comandos.LineaComandos.Registro;
 using PER.Mensajeria.API.Comunicacion;
 using PER.Mensajeria.Aplicacion.Contexto;
@@ -24,6 +25,7 @@ using PER.Mensajeria.Aplicacion.Contexto.IntencionOpenRouter;
 using PER.Mensajeria.Builder;
 using PER.Mensajeria.Datos.Configuracion;
 using PER.Mensajeria.Datos.Contexto;
+using PER.Mensajeria.Datos.Migraciones;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.DTO;
 using PER.Mensajeria.Servicio.Mensaje;
@@ -104,6 +106,19 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenRouteTest
         lineaComandoBuilder.Build();
 
         await using ServiceProvider serviceProvider = servicios.BuildServiceProvider();
+        await new MigradorLineaComando(
+            baseDatos.Motor == MotorIntegracionCompletaPrueba.PostgreSql
+                ? MotorBaseDatosLineaComando.PostgreSql
+                : MotorBaseDatosLineaComando.SqlServer,
+            baseDatos.ConnectionStringBase,
+            baseDatos.Esquema).MigrarAsync();
+        await new MigradorMensajeria().MigrarAsync(
+            baseDatos.Motor == MotorIntegracionCompletaPrueba.PostgreSql
+                ? MotorBaseDatosMigracion.PostgreSql
+                : MotorBaseDatosMigracion.SqlServer,
+            baseDatos.ConnectionStringBase,
+            baseDatos.Esquema,
+            incluirInfobip: false);
         await serviceProvider.InicializarLineaComandoAsync();
         await CrearCuentaCanalAsync(serviceProvider, baseDatos.CuentaCanal);
         CicloAnteriorPrueba cicloAnterior = await CrearCicloAnteriorAsync(

@@ -7,15 +7,16 @@ using PER.Comandos.LineaComandos.EventDriven.Registro;
 
 namespace BuilderTest.BuilderTipoEventoTest;
 
-[Collection("Database")]
 public class BuilderTipoEventoTestIntegracion : BaseIntegracionTestBuilder
 {
     protected override string PrefijoTest => "builder_tipo_evento_";
 
-    private readonly ServiceProvider _serviceProvider;
+    private ServiceProvider _serviceProvider = null!;
 
-    public BuilderTipoEventoTestIntegracion(DatabaseFixture fixture) : base(fixture)
+    public override async ValueTask InitializeAsync()
     {
+        await base.InitializeAsync();
+
         var services = new ServiceCollection();
         services.AddSingleton<IRegistroTiposEvento>(
             new RegistroTiposEventoPostgres(ConnectionString, Esquema));
@@ -62,13 +63,4 @@ public class BuilderTipoEventoTestIntegracion : BaseIntegracionTestBuilder
         });
     }
 
-    protected override async Task LimpiarDatosDelTestAsync()
-    {
-        using var connection = new NpgsqlConnection(ConnectionString);
-        await connection.OpenAsync();
-
-        await connection.ExecuteAsync(
-            $"DELETE FROM {Nombres.TiposEvento} WHERE codigo LIKE @Prefijo;",
-            new { Prefijo = PrefijoTest + "%" });
-    }
 }

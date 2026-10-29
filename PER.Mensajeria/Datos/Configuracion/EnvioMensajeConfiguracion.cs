@@ -22,13 +22,16 @@ public class EnvioMensajeConfiguracion : IEntityTypeConfiguration<DAOEnvioMensaj
         builder.HasOne<DAOMensaje>()
             .WithMany()
             .HasForeignKey(envioMensaje => envioMensaje.IDMensaje)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_envios_mensaje_mensaje");
 
         builder.HasOne<DAOEstadoEnvioMensaje>()
             .WithMany()
             .HasForeignKey(envioMensaje => envioMensaje.IDEstadoEnvioMensaje)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_envios_mensaje_estado");
 
-        builder.HasIndex(envioMensaje => new { envioMensaje.IDEstadoEnvioMensaje, envioMensaje.FechaCreacion });
+        builder.HasIndex(envioMensaje => new { envioMensaje.IDEstadoEnvioMensaje, envioMensaje.FechaCreacion })
+            .HasDatabaseName("ix_envios_mensaje_estado_fecha");
     }
 }

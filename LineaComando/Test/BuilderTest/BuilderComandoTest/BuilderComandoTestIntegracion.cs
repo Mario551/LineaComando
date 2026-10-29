@@ -11,16 +11,17 @@ using ComandosColaTest.Helpers;
 
 namespace BuilderTest.BuilderComandoTest;
 
-[Collection("Database")]
 public class BuilderComandoTestIntegracion : BaseIntegracionTestBuilder
 {
     protected override string PrefijoTest => "builder_cmd_";
     private string NombreFactoria => PrefijoTest + "factoria";
 
-    private readonly ServiceProvider _serviceProvider;
+    private ServiceProvider _serviceProvider = null!;
 
-    public BuilderComandoTestIntegracion(DatabaseFixture fixture) : base(fixture)
+    public override async ValueTask InitializeAsync()
     {
+        await base.InitializeAsync();
+
         var services = new ServiceCollection();
         services.AddSingleton<IRegistroComandos<string, ResultadoComando>>(
             new RegistroComandosPostgres<string, ResultadoComando>(ConnectionString, Esquema));

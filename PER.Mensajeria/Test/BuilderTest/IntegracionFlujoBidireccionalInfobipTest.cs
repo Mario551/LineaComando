@@ -13,8 +13,7 @@ using PER.Mensajeria.API.Comunicacion;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Builder;
 using PER.Mensajeria.Datos.Contexto;
-using PER.Mensajeria.Datos.Esquema;
-using PER.Mensajeria.Datos.Infobip.Esquema;
+using PER.Mensajeria.Datos.Migraciones;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.Infobip.DAO;
 using PER.Mensajeria.Entidad.Infobip.DTO;
@@ -145,26 +144,22 @@ public class IntegracionFlujoBidireccionalInfobipTest
 
         if (motor == MotorInfobipPrueba.PostgreSql)
         {
-            await new InicializadorEsquemaMensajeriaPostgres(conexion, esquema)
-                .InicializarAsync();
+            MigradorMensajeria migrador = new();
+            await migrador.MigrarAsync(
+                MotorBaseDatosMigracion.PostgreSql,
+                conexion,
+                esquema,
+                incluirInfobip: true);
         }
         else
         {
-            await new InicializadorEsquemaMensajeriaSqlServer(conexion, esquema)
-                .InicializarAsync();
+            MigradorMensajeria migrador = new();
+            await migrador.MigrarAsync(
+                MotorBaseDatosMigracion.SqlServer,
+                conexion,
+                esquema,
+                incluirInfobip: true);
         }
-
-        InicializadorModuloEsquemaInfobip inicializadorInfobip = new();
-        await inicializadorInfobip.InicializarAsync(
-            new ConfiguracionInicializacionEsquemaMensajeria
-            {
-                Proveedor = motor == MotorInfobipPrueba.PostgreSql
-                    ? ProveedorBaseDatosMensajeria.PostgreSql
-                    : ProveedorBaseDatosMensajeria.SqlServer,
-                CadenaConexion = conexion,
-                Esquema = esquema
-            },
-            CancellationToken.None);
 
         return new ConfiguracionBaseDatosInfobipPrueba(
             motor,

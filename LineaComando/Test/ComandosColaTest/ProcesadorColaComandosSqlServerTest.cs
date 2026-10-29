@@ -12,28 +12,20 @@ using PER.Comandos.LineaComandos.Registro;
 
 namespace ComandosColaTest
 {
-    [Collection("DatabaseSqlServer")]
     public class ProcesadorColaComandosSqlServerTest : BaseIntegracionSqlServerTest
     {
-        private readonly RegistroComandosSqlServer<string, ResultadoComando> _registro;
-        private readonly ILogger<ProcesadorColaComandos> _logger;
-        private readonly PublicadorNotificacionEjecucionComandosPrueba _publicadorNotificaciones;
+        private RegistroComandosSqlServer<string, ResultadoComando> _registro = null!;
+        private readonly ILogger<ProcesadorColaComandos> _logger = NullLogger<ProcesadorColaComandos>.Instance;
+        private readonly PublicadorNotificacionEjecucionComandosPrueba _publicadorNotificaciones = new();
         private static readonly TimeSpan UmbralLargaDuracion = TimeSpan.FromSeconds(30);
         private const int MaxTareasLargaDuracion = 10;
 
         protected override string PrefijoTest => "procesador_cola_sql_";
 
-        public ProcesadorColaComandosSqlServerTest(DatabaseFixtureSqlServer fixture) : base(fixture)
-        {
-            _registro = new RegistroComandosSqlServer<string, ResultadoComando>(ConnectionString, Esquema);
-            _logger = NullLogger<ProcesadorColaComandos>.Instance;
-            _publicadorNotificaciones = new PublicadorNotificacionEjecucionComandosPrueba();
-        }
-
         public override async ValueTask InitializeAsync()
         {
             await base.InitializeAsync();
-            ComandoPrueba.ResetearContador();
+            _registro = new RegistroComandosSqlServer<string, ResultadoComando>(ConnectionString, Esquema);
         }
 
         private IServiceScopeFactory CrearServiceScopeFactory(
@@ -146,7 +138,8 @@ namespace ComandosColaTest
         {
             string ruta = PrefijoTest + "comando simple";
             MetadatosComando metadatos = new MetadatosComando { RutaComando = ruta };
-            Nodo<string, ResultadoComando> nodo = new Nodo<string, ResultadoComando>(new ComandoPrueba("Ejecutado por procesador"));
+            ComandoPrueba comandoPrueba = new ComandoPrueba("Ejecutado por procesador");
+            Nodo<string, ResultadoComando> nodo = new Nodo<string, ResultadoComando>(comandoPrueba);
             await _registro.RegistrarComandoAsync(metadatos, nodo);
 
             IFactoriaAbstractaComandos<string, ResultadoComando> factoria =
@@ -163,8 +156,6 @@ namespace ComandosColaTest
 
             long comandoId = await almacen.EncolarAsync(comandoEnCola);
 
-            int contadorAntes = ComandoPrueba.ContadorEjecuciones;
-
             IServiceScopeFactory scopeFactory = CrearServiceScopeFactory(factoria);
             ProcesadorColaComandos procesador = new ProcesadorColaComandos(
                 scopeFactory,
@@ -180,7 +171,7 @@ namespace ComandosColaTest
 
             await procesador.StartAsync(cts.Token);
 
-            Assert.Equal(contadorAntes + 1, ComandoPrueba.ContadorEjecuciones);
+            Assert.Equal(1, comandoPrueba.Ejecuciones);
 
             using Microsoft.Data.SqlClient.SqlConnection connection = CrearConexion();
             await connection.OpenAsync();
@@ -245,7 +236,8 @@ namespace ComandosColaTest
         {
             string ruta = PrefijoTest + "multiples comandos";
             MetadatosComando metadatos = new MetadatosComando { RutaComando = ruta };
-            Nodo<string, ResultadoComando> nodo = new Nodo<string, ResultadoComando>(new ComandoPrueba());
+            ComandoPrueba comandoPrueba = new ComandoPrueba();
+            Nodo<string, ResultadoComando> nodo = new Nodo<string, ResultadoComando>(comandoPrueba);
             await _registro.RegistrarComandoAsync(metadatos, nodo);
 
             IFactoriaAbstractaComandos<string, ResultadoComando> factoria =
@@ -266,8 +258,6 @@ namespace ComandosColaTest
                 await almacen.EncolarAsync(comandoEnCola);
             }
 
-            int contadorAntes = ComandoPrueba.ContadorEjecuciones;
-
             IServiceScopeFactory scopeFactory = CrearServiceScopeFactory(factoria);
             ProcesadorColaComandos procesador = new ProcesadorColaComandos(
                 scopeFactory,
@@ -283,7 +273,7 @@ namespace ComandosColaTest
 
             await procesador.StartAsync(cts.Token);
 
-            Assert.Equal(contadorAntes + cantidadComandos, ComandoPrueba.ContadorEjecuciones);
+            Assert.Equal(cantidadComandos, comandoPrueba.Ejecuciones);
 
             using Microsoft.Data.SqlClient.SqlConnection connection = CrearConexion();
             await connection.OpenAsync();

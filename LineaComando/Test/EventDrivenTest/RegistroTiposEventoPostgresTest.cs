@@ -4,15 +4,15 @@ using PER.Comandos.LineaComandos.EventDriven.Registro;
 
 namespace EventDrivenTest
 {
-    [Collection("DatabaseEventDrivenPostgres")]
     public class RegistroTiposEventoPostgresTest : BaseIntegracionTestEventDrivenPostgres
     {
-        private readonly RegistroTiposEventoPostgres _registro;
+        private RegistroTiposEventoPostgres _registro = null!;
 
         protected override string PrefijoTest => "registro_tipos_";
 
-        public RegistroTiposEventoPostgresTest(DatabaseFixtureEventDrivenPostgres fixture) : base(fixture)
+        public override async ValueTask InitializeAsync()
         {
+            await base.InitializeAsync();
             _registro = new RegistroTiposEventoPostgres(ConnectionString, Esquema);
         }
 

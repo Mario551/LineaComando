@@ -2,8 +2,7 @@ using AplicacionTest.Infraestructura;
 using Microsoft.EntityFrameworkCore;
 using PER.Mensajeria.Aplicacion.Infobip.Envio;
 using PER.Mensajeria.Datos.Contexto;
-using PER.Mensajeria.Datos.Esquema;
-using PER.Mensajeria.Datos.Infobip.Esquema;
+using PER.Mensajeria.Datos.Migraciones;
 using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.Infobip.DAO;
@@ -171,16 +170,15 @@ public class RegistrarIntentoEnvioInfobipAplicacionTest
         MotorBaseDatosPrueba motor)
     {
         BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
-        ConfiguracionInicializacionEsquemaMensajeria configuracion = new()
-        {
-            Proveedor = motor == MotorBaseDatosPrueba.PostgreSql
-                ? ProveedorBaseDatosMensajeria.PostgreSql
-                : ProveedorBaseDatosMensajeria.SqlServer,
-            CadenaConexion = baseDatos.ConnectionString,
-            Esquema = baseDatos.Esquema
-        };
-        InicializadorModuloEsquemaInfobip inicializador = new();
-        await inicializador.InicializarAsync(configuracion, CancellationToken.None);
+        MotorBaseDatosMigracion motorMigracion = motor == MotorBaseDatosPrueba.PostgreSql
+            ? MotorBaseDatosMigracion.PostgreSql
+            : MotorBaseDatosMigracion.SqlServer;
+        MigradorMensajeria migrador = new();
+        await migrador.MigrarAsync(
+            motorMigracion,
+            baseDatos.ConnectionString,
+            baseDatos.Esquema,
+            incluirInfobip: true);
         return baseDatos;
     }
 }

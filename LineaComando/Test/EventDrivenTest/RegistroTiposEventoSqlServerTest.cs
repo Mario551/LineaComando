@@ -4,15 +4,15 @@ using PER.Comandos.LineaComandos.EventDriven.Registro;
 
 namespace EventDrivenTest
 {
-    [Collection("DatabaseEventDrivenSqlServer")]
     public class RegistroTiposEventoSqlServerTest : BaseIntegracionTestEventDrivenSqlServer
     {
-        private readonly RegistroTiposEventoSqlServer _registro;
+        private RegistroTiposEventoSqlServer _registro = null!;
 
         protected override string PrefijoTest => "registro_tipos_sql_";
 
-        public RegistroTiposEventoSqlServerTest(DatabaseFixtureEventDrivenSqlServer fixture) : base(fixture)
+        public override async ValueTask InitializeAsync()
         {
+            await base.InitializeAsync();
             _registro = new RegistroTiposEventoSqlServer(ConnectionString, Esquema);
         }
 

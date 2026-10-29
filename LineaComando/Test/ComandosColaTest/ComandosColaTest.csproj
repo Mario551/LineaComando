@@ -25,7 +25,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Comun\**\*.cs" LinkBase="Comun" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\LineaComando.Cola\LineaComando.Cola.csproj" />
+    <ProjectReference Include="..\..\LineaComando.Migraciones\LineaComando.Migraciones.csproj" />
     <ProjectReference Include="..\..\LineaComando.EventDriven\LineaComando.EventDriven.csproj" />
   </ItemGroup>
 

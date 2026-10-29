@@ -12,28 +12,20 @@ using Dapper;
 
 namespace ComandosColaTest
 {
-    [Collection("Database")]
     public class ProcesadorColaComandosTest : BaseIntegracionPostgresTest
     {
-        private readonly RegistroComandosPostgres<string, ResultadoComando> _registro;
-        private readonly ILogger<ProcesadorColaComandos> _logger;
-        private readonly PublicadorNotificacionEjecucionComandosPrueba _publicadorNotificaciones;
+        private RegistroComandosPostgres<string, ResultadoComando> _registro = null!;
+        private readonly ILogger<ProcesadorColaComandos> _logger = NullLogger<ProcesadorColaComandos>.Instance;
+        private readonly PublicadorNotificacionEjecucionComandosPrueba _publicadorNotificaciones = new();
         private static readonly TimeSpan UmbralLargaDuracion = TimeSpan.FromSeconds(30);
         private const int MaxTareasLargaDuracion = 10;
 
         protected override string PrefijoTest => "procesador_cola_";
 
-        public ProcesadorColaComandosTest(DatabaseFixture fixture) : base(fixture)
-        {
-            _registro = new RegistroComandosPostgres<string, ResultadoComando>(ConnectionString, Esquema);
-            _logger = NullLogger<ProcesadorColaComandos>.Instance;
-            _publicadorNotificaciones = new PublicadorNotificacionEjecucionComandosPrueba();
-        }
-
         public override async ValueTask InitializeAsync()
         {
             await base.InitializeAsync();
-            ComandoPrueba.ResetearContador();
+            _registro = new RegistroComandosPostgres<string, ResultadoComando>(ConnectionString, Esquema);
         }
 
         private IServiceScopeFactory CrearServiceScopeFactory(
@@ -142,7 +134,8 @@ namespace ComandosColaTest
         {
             var ruta = PrefijoTest + "comando simple";
             var metadatos = new MetadatosComando { RutaComando = ruta };
-            var nodo = new Nodo<string, ResultadoComando>(new ComandoPrueba("Ejecutado por procesador"));
+            var comandoPrueba = new ComandoPrueba("Ejecutado por procesador");
+            var nodo = new Nodo<string, ResultadoComando>(comandoPrueba);
             await _registro.RegistrarComandoAsync(metadatos, nodo);
 
             var factoria = await ConstruirFactoriaAsync(ruta);
@@ -157,8 +150,6 @@ namespace ComandosColaTest
             };
 
             var comandoId = await almacen.EncolarAsync(comandoEnCola);
-
-            var contadorAntes = ComandoPrueba.ContadorEjecuciones;
 
             var scopeFactory = CrearServiceScopeFactory(factoria);
             var procesador = new ProcesadorColaComandos(
@@ -175,7 +166,7 @@ namespace ComandosColaTest
 
             await procesador.StartAsync(cts.Token);
 
-            Assert.Equal(contadorAntes + 1, ComandoPrueba.ContadorEjecuciones);
+            Assert.Equal(1, comandoPrueba.Ejecuciones);
 
             using var connection = CrearConexion();
             await connection.OpenAsync();
@@ -239,7 +230,8 @@ namespace ComandosColaTest
         {
             var ruta = PrefijoTest + "multiples comandos";
             var metadatos = new MetadatosComando { RutaComando = ruta };
-            var nodo = new Nodo<string, ResultadoComando>(new ComandoPrueba());
+            var comandoPrueba = new ComandoPrueba();
+            var nodo = new Nodo<string, ResultadoComando>(comandoPrueba);
             await _registro.RegistrarComandoAsync(metadatos, nodo);
 
             var factoria = await ConstruirFactoriaAsync(ruta);
@@ -259,8 +251,6 @@ namespace ComandosColaTest
                 await almacen.EncolarAsync(comandoEnCola);
             }
 
-            var contadorAntes = ComandoPrueba.ContadorEjecuciones;
-
             var scopeFactory = CrearServiceScopeFactory(factoria);
             var procesador = new ProcesadorColaComandos(
                 scopeFactory,
@@ -276,7 +266,7 @@ namespace ComandosColaTest
 
             await procesador.StartAsync(cts.Token);
 
-            Assert.Equal(contadorAntes + cantidadComandos, ComandoPrueba.ContadorEjecuciones);
+            Assert.Equal(cantidadComandos, comandoPrueba.Ejecuciones);
 
             using var connection = CrearConexion();
             await connection.OpenAsync();

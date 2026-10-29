@@ -20,13 +20,16 @@ public class ConversacionParticipanteConfiguracion : IEntityTypeConfiguration<DA
         builder.HasOne<DAOConversacion>()
             .WithMany()
             .HasForeignKey(conversacionParticipante => conversacionParticipante.IDConversacion)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_conversaciones_participantes_conversacion");
 
         builder.HasOne<DAOParticipanteConversacion>()
             .WithMany()
             .HasForeignKey(conversacionParticipante => conversacionParticipante.IDParticipanteConversacion)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_conversaciones_participantes_participante");
 
-        builder.HasIndex(conversacionParticipante => new { conversacionParticipante.IDConversacion, conversacionParticipante.Activo });
+        builder.HasIndex(conversacionParticipante => new { conversacionParticipante.IDConversacion, conversacionParticipante.Activo })
+            .HasDatabaseName("ix_conversaciones_participantes_conversacion_activo");
     }
 }

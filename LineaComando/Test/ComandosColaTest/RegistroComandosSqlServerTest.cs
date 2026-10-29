@@ -9,15 +9,15 @@ using PER.Comandos.LineaComandos.Registro;
 
 namespace ComandosColaTest
 {
-    [Collection("DatabaseSqlServer")]
     public class RegistroComandosSqlServerTest : BaseIntegracionSqlServerTest
     {
-        private readonly RegistroComandosSqlServer<string, ResultadoComando> _registro;
+        private RegistroComandosSqlServer<string, ResultadoComando> _registro = null!;
 
         protected override string PrefijoTest => "registro_cmd_";
 
-        public RegistroComandosSqlServerTest(DatabaseFixtureSqlServer fixture) : base(fixture)
+        public override async ValueTask InitializeAsync()
         {
+            await base.InitializeAsync();
             _registro = new RegistroComandosSqlServer<string, ResultadoComando>(ConnectionString, Esquema);
         }
 

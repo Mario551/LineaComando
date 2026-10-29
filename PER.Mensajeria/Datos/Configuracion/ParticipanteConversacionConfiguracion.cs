@@ -17,8 +17,11 @@ public class ParticipanteConversacionConfiguracion : IEntityTypeConfiguration<DA
         builder.HasOne<DAOTipoParticipanteConversacion>()
             .WithMany()
             .HasForeignKey(participanteConversacion => participanteConversacion.IDTipoParticipanteConversacion)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_participantes_conversacion_tipo");
 
-        builder.HasIndex(participanteConversacion => new { participanteConversacion.IDTipoParticipanteConversacion, participanteConversacion.IdentificadorParticipante }).IsUnique();
+        builder.HasIndex(participanteConversacion => new { participanteConversacion.IDTipoParticipanteConversacion, participanteConversacion.IdentificadorParticipante })
+            .IsUnique()
+            .HasDatabaseName("uq_participantes_conversacion_tipo_identificador");
     }
 }

@@ -6,6 +6,13 @@ namespace PER.Mensajeria.Datos.Configuracion;
 
 public class MensajeConfiguracion : IEntityTypeConfiguration<DAOMensaje>
 {
+    private readonly bool esSqlServer;
+
+    public MensajeConfiguracion(bool esSqlServer)
+    {
+        this.esSqlServer = esSqlServer;
+    }
+
     public void Configure(EntityTypeBuilder<DAOMensaje> builder)
     {
         builder.ToTable("per_mensajes");
@@ -17,7 +24,14 @@ public class MensajeConfiguracion : IEntityTypeConfiguration<DAOMensaje>
         builder.Property(mensaje => mensaje.TelefonoOrigen).HasColumnName("telefono_origen").HasMaxLength(64);
         builder.Property(mensaje => mensaje.TelefonoDestino).HasColumnName("telefono_destino").HasMaxLength(64);
         builder.Property(mensaje => mensaje.Contenido).HasColumnName("contenido");
-        builder.Property(mensaje => mensaje.IdentificadorExternoMensaje).HasColumnName("identificador_externo_mensaje").HasMaxLength(128);
+        // El SQL existente en PostgreSQL define esta columna como TEXT; en SQL Server es NVARCHAR(128).
+        PropertyBuilder<string?> identificadorExterno = builder
+            .Property(mensaje => mensaje.IdentificadorExternoMensaje)
+            .HasColumnName("identificador_externo_mensaje");
+        if (esSqlServer)
+        {
+            identificadorExterno.HasMaxLength(128);
+        }
         builder.Property(mensaje => mensaje.FechaMensaje).HasColumnName("fecha_mensaje").HasColumnType("timestamp without time zone");
         builder.Property(mensaje => mensaje.FechaCreacion).HasColumnName("fecha_creacion").HasColumnType("timestamp without time zone").HasDefaultValueSql("LOCALTIMESTAMP");
         builder.Property(mensaje => mensaje.FechaActualizacion).HasColumnName("fecha_actualizacion").HasColumnType("timestamp without time zone");
@@ -25,21 +39,26 @@ public class MensajeConfiguracion : IEntityTypeConfiguration<DAOMensaje>
         builder.HasOne<DAOLineaConversacion>()
             .WithMany()
             .HasForeignKey(mensaje => mensaje.IDLineaConversacion)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_mensajes_linea_conversacion");
 
         builder.HasOne<DAOTipoMensaje>()
             .WithMany()
             .HasForeignKey(mensaje => mensaje.IDTipoMensaje)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_mensajes_tipo_mensaje");
 
         builder.HasOne<DAODireccionMensaje>()
             .WithMany()
             .HasForeignKey(mensaje => mensaje.IDDireccionMensaje)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_mensajes_direccion_mensaje");
 
-        builder.HasIndex(mensaje => new { mensaje.IDLineaConversacion, mensaje.FechaCreacion, mensaje.ID });
+        builder.HasIndex(mensaje => new { mensaje.IDLineaConversacion, mensaje.FechaCreacion, mensaje.ID })
+            .HasDatabaseName("ix_mensajes_linea_fecha_id");
         builder.HasIndex(mensaje => new { mensaje.IDLineaConversacion, mensaje.IDDireccionMensaje, mensaje.IdentificadorExternoMensaje })
             .IsUnique()
-            .HasFilter("identificador_externo_mensaje IS NOT NULL");
+            .HasFilter("identificador_externo_mensaje IS NOT NULL")
+            .HasDatabaseName("ux_mensajes_idempotencia");
     }
 }

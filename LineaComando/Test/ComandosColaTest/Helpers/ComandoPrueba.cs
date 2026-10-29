@@ -15,7 +15,8 @@ namespace ComandosColaTest.Helpers
         private bool _deberiaFallar = false;
         private int _tiempoEjecucionMs = 0;
 
-        public static int ContadorEjecuciones { get; private set; } = 0;
+        /// <summary>Número de veces que se ha ejecutado esta instancia concreta.</summary>
+        public int Ejecuciones { get; private set; } = 0;
 
         public ComandoPrueba(ILogger? logger = null)
         {
@@ -51,7 +52,7 @@ namespace ComandosColaTest.Helpers
 
             try
             {
-                ContadorEjecuciones++;
+                Ejecuciones++;
                 _logger?.LogInformation("Ejecutando comando de prueba: {Mensaje}", _mensaje);
 
                 if (_tiempoEjecucionMs > 0)
@@ -70,11 +71,6 @@ namespace ComandosColaTest.Helpers
             {
                 await FinalizarAsync(token);
             }
-        }
-
-        public static void ResetearContador()
-        {
-            ContadorEjecuciones = 0;
         }
     }
 

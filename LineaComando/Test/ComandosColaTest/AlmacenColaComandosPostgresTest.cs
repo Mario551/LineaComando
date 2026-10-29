@@ -9,16 +9,16 @@ using Npgsql;
 
 namespace ComandosColaTest
 {
-    [Collection("Database")]
     public class AlmacenColaComandosPostgresTest : BaseIntegracionPostgresTest
     {
-        private readonly AlmacenColaComandosPostgres _almacen;
-        private readonly RegistroComandosPostgres<string, ResultadoComando> _registro;
+        private AlmacenColaComandosPostgres _almacen = null!;
+        private RegistroComandosPostgres<string, ResultadoComando> _registro = null!;
 
         protected override string PrefijoTest => "almacen_cola_";
 
-        public AlmacenColaComandosPostgresTest(DatabaseFixture fixture) : base(fixture)
+        public override async ValueTask InitializeAsync()
         {
+            await base.InitializeAsync();
             _almacen = new AlmacenColaComandosPostgres(ConnectionString, Esquema);
             _registro = new RegistroComandosPostgres<string, ResultadoComando>(ConnectionString, Esquema);
         }

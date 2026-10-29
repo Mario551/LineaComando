@@ -10,7 +10,7 @@ Permite definir y ejecutar comandos desde una interfaz de línea de comandos o d
 
 ## Compatibilidad
 
-| Elemento | Soporte en 4.2 |
+| Elemento | Soporte en 5.0 |
 |---|---|
 | Framework | .NET 10 (`net10.0`) |
 | PostgreSQL | Soportado mediante Npgsql |
@@ -30,8 +30,7 @@ flowchart TB
     DI["Registrar almacenes, colas, buses<br/>y servicios hospedados"]
     ConstruirHost["Construir host"]
     Inicializar["InicializarLineaComandoAsync()"]
-    EsquemaCola["Crear esquema de Cola"]
-    EsquemaEventos["Crear esquema EventDriven"]
+    VerificarMigraciones["Verificar migraciones<br/>de LineaComando"]
     InicializadoresExternos["Ejecutar inicializadores externos"]
     Callbacks["Ejecutar configuraciones<br/>de factorías nombradas"]
 
@@ -41,8 +40,7 @@ flowchart TB
     ModuloA --> DI
     ModuloB --> DI
     DI --> ConstruirHost --> Inicializar
-    Inicializar --> EsquemaCola --> EsquemaEventos
-    EsquemaEventos --> InicializadoresExternos --> Callbacks
+    Inicializar --> VerificarMigraciones --> InicializadoresExternos --> Callbacks
 
     Callbacks --> BuilderComando["BuilderComando<br/>ruta relativa + acción + resultado"]
     Callbacks --> BuilderTipoEvento["BuilderTipoEvento<br/>código + descripción"]
@@ -236,14 +234,14 @@ Al arrancar, el servicio vuelve a cargar desde la base de datos los comandos pen
 
 - SDK de .NET 10.
 - PostgreSQL o SQL Server accesible desde la aplicación.
-- Una identidad de base de datos con permisos para crear el esquema, tablas, índices, funciones y procedimientos requeridos.
+- Una identidad de base de datos con permisos para usar el esquema y ejecutar sus funciones y procedimientos. La creación de tablas, índices, funciones y procedimientos se realiza en el despliegue con las migraciones versionadas.
 - Una ruta escribible y persistente si algún resultado serializado puede superar 256 KiB.
 
 ## Namespaces de la API
 
 `PER.Comandos` es el nombre del paquete agregador, no un namespace único que exponga toda la API. Cada funcionalidad conserva el namespace del componente que la implementa.
 
-La siguiente tabla cubre la API de uso habitual. Los almacenes concretos, DAO, inicializadores de esquema, registros internos y procesadores hospedados son infraestructura que `Build()` registra y `InicializarLineaComandoAsync()` inicializa cuando corresponde; no es necesario importarlos para integrar la librería.
+La siguiente tabla cubre la API de uso habitual. Los almacenes concretos, DAO, registros internos y procesadores hospedados son infraestructura que `Build()` registra e `InicializarLineaComandoAsync()` verifica cuando corresponde; no es necesario importarlos para integrar la librería.
 
 | Funcionalidad | API principal | Qué es | `using` necesario | Cómo se obtiene |
 |---|---|---|---|---|
@@ -1417,13 +1415,12 @@ Los nombres de esquema admiten letras, números y guion bajo; el primer carácte
 
 `InicializarLineaComandoAsync()`:
 
-1. Crea los objetos de Cola que no existen y actualiza sus funciones o procedimientos para el proveedor elegido.
-2. Hace lo mismo con EventDriven y aplica las migraciones puntuales implementadas.
-3. Ejecuta inicializadores externos registrados por otros componentes.
-4. Ejecuta el callback de cada factoría nombrada para registrar comandos, eventos y disparadores.
-5. Construye la factoría abstracta y los árboles locales con los comandos registrados, y desactiva en base de datos las rutas activas que ya no fueron registradas.
+1. Comprueba que el esquema tenga aplicadas todas las migraciones versionadas de LineaComando. Si falta alguna, falla con la lista de pendientes y el comando `./migrar.sh` que debe ejecutarse.
+2. Ejecuta inicializadores externos registrados por otros componentes.
+3. Ejecuta el callback de cada factoría nombrada para registrar comandos, eventos y disparadores.
+4. Construye la factoría abstracta y los árboles locales con los comandos registrados, y desactiva en base de datos las rutas activas que ya no fueron registradas.
 
-La inicialización ejecuta DDL aunque la aplicación solo use el encolado directo. Es idempotente para la creación de objetos, pero no es un migrador general de esquemas existentes: solo aplica las migraciones codificadas explícitamente.
+Las tablas, índices, funciones y procedimientos se crean antes de arrancar con las migraciones versionadas (`lineacomando-migrador` o `./migrar.sh`), que dejan constancia de los scripts aplicados en la tabla `per_migraciones_lineacomando`. La inicialización del host no crea objetos: solo verifica que no falte ninguna migración.
 
 `Build()` registra tres servicios hospedados:
 

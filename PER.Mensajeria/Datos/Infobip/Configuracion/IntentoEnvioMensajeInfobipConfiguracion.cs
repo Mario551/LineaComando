@@ -79,7 +79,9 @@ internal sealed class IntentoEnvioMensajeInfobipConfiguracion :
             builder.HasOne<DAOEnvioMensaje>()
                 .WithMany()
                 .HasForeignKey(intento => intento.IDEnvioMensaje)
-                .OnDelete(DeleteBehavior.Restrict)
+                // El inicializador actual crea esta FK con SQL manual sin ON DELETE,
+                // es decir, con la accion NO ACTION del proveedor.
+                .OnDelete(DeleteBehavior.NoAction)
                 .HasConstraintName("per_fk_intento_envio_infobip_envio");
         }
 

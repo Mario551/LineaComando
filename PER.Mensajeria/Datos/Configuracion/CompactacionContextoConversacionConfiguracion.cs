@@ -25,26 +25,37 @@ public class CompactacionContextoConversacionConfiguracion : IEntityTypeConfigur
         builder.HasOne<DAOConversacion>()
             .WithMany()
             .HasForeignKey(compactacion => compactacion.IDConversacion)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_compactaciones_contexto_conversacion");
 
         builder.HasOne<DAOLineaConversacion>()
             .WithMany()
             .HasForeignKey(compactacion => compactacion.IDLineaConversacionOrigen)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_compactaciones_contexto_linea_origen");
 
         builder.HasOne<DAOCompactacionContextoConversacion>()
             .WithMany()
             .HasForeignKey(compactacion => compactacion.IDCompactacionContextoAnterior)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_compactaciones_contexto_anterior");
 
         builder.HasOne<DAOInformacionTecnicaLlamadaIALineaConversacion>()
             .WithMany()
             .HasForeignKey(compactacion => compactacion.IDInformacionTecnicaLlamadaIA)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_compactaciones_contexto_informacion_ia");
 
-        builder.HasIndex(compactacion => compactacion.IDLineaConversacionOrigen).IsUnique();
-        builder.HasIndex(compactacion => new { compactacion.IDConversacion, compactacion.Version }).IsUnique();
-        builder.HasIndex(compactacion => compactacion.IDCompactacionContextoAnterior);
-        builder.HasIndex(compactacion => compactacion.IDInformacionTecnicaLlamadaIA).IsUnique();
+        builder.HasIndex(compactacion => compactacion.IDLineaConversacionOrigen)
+            .IsUnique()
+            .HasDatabaseName("ux_compactaciones_contexto_linea_origen");
+        builder.HasIndex(compactacion => new { compactacion.IDConversacion, compactacion.Version })
+            .IsUnique()
+            .HasDatabaseName("ux_compactaciones_contexto_conversacion_version");
+        builder.HasIndex(compactacion => compactacion.IDCompactacionContextoAnterior)
+            .HasDatabaseName("ix_compactaciones_contexto_anterior");
+        builder.HasIndex(compactacion => compactacion.IDInformacionTecnicaLlamadaIA)
+            .IsUnique()
+            .HasDatabaseName("ux_compactaciones_contexto_informacion_ia");
     }
 }

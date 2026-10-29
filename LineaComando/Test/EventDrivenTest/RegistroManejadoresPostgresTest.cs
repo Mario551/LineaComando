@@ -7,17 +7,17 @@ using PER.Comandos.LineaComandos.Registro;
 
 namespace EventDrivenTest
 {
-    [Collection("DatabaseEventDrivenPostgres")]
     public class RegistroManejadoresPostgresTest : BaseIntegracionTestEventDrivenPostgres
     {
-        private readonly RegistroManejadoresPostgres _registroManejadores;
-        private readonly RegistroTiposEventoPostgres _registroTipos;
-        private readonly RegistroComandosPostgres<string, object> _registroComandos;
+        private RegistroManejadoresPostgres _registroManejadores = null!;
+        private RegistroTiposEventoPostgres _registroTipos = null!;
+        private RegistroComandosPostgres<string, object> _registroComandos = null!;
 
         protected override string PrefijoTest => "registro_manejadores_";
 
-        public RegistroManejadoresPostgresTest(DatabaseFixtureEventDrivenPostgres fixture) : base(fixture)
+        public override async ValueTask InitializeAsync()
         {
+            await base.InitializeAsync();
             _registroManejadores = new RegistroManejadoresPostgres(ConnectionString, Esquema);
             _registroTipos = new RegistroTiposEventoPostgres(ConnectionString, Esquema);
             _registroComandos = new RegistroComandosPostgres<string, object>(ConnectionString, Esquema);

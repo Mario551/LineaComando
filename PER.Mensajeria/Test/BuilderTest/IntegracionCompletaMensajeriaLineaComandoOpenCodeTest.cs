@@ -7,10 +7,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PER.Comandos.LineaComandos.Builder;
+using PER.Comandos.LineaComandos.Migraciones;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Contexto.IntencionOpenCode;
 using PER.Mensajeria.Builder;
 using PER.Mensajeria.Datos.Contexto;
+using PER.Mensajeria.Datos.Migraciones;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.DTO;
 using Xunit.Abstractions;
@@ -170,6 +172,19 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenCodeTest
 
         await using ServiceProvider serviceProvider =
             servicios.BuildServiceProvider();
+        await new MigradorLineaComando(
+            baseDatos.Motor == MotorIntegracionCompletaPrueba.PostgreSql
+                ? MotorBaseDatosLineaComando.PostgreSql
+                : MotorBaseDatosLineaComando.SqlServer,
+            baseDatos.ConnectionStringBase,
+            baseDatos.Esquema).MigrarAsync();
+        await new MigradorMensajeria().MigrarAsync(
+            baseDatos.Motor == MotorIntegracionCompletaPrueba.PostgreSql
+                ? MotorBaseDatosMigracion.PostgreSql
+                : MotorBaseDatosMigracion.SqlServer,
+            baseDatos.ConnectionStringBase,
+            baseDatos.Esquema,
+            incluirInfobip: false);
         await serviceProvider.InicializarLineaComandoAsync();
         await CrearCuentaCanalAsync(
             serviceProvider,

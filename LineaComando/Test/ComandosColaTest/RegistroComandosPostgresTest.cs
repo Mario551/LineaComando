@@ -9,15 +9,15 @@ using PER.Comandos.LineaComandos.Registro;
 
 namespace ComandosColaTest
 {
-    [Collection("Database")]
     public class RegistroComandosPostgresTest : BaseIntegracionPostgresTest
     {
-        private readonly RegistroComandosPostgres<string, ResultadoComando> _registro;
+        private RegistroComandosPostgres<string, ResultadoComando> _registro = null!;
 
         protected override string PrefijoTest => "registro_cmd_";
 
-        public RegistroComandosPostgresTest(DatabaseFixture fixture) : base(fixture)
+        public override async ValueTask InitializeAsync()
         {
+            await base.InitializeAsync();
             _registro = new RegistroComandosPostgres<string, ResultadoComando>(ConnectionString, Esquema);
         }
 

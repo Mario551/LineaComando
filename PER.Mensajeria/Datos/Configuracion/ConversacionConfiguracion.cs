@@ -18,6 +18,7 @@ public class ConversacionConfiguracion : IEntityTypeConfiguration<DAOConversacio
         builder.HasOne<DAOCuentaCanal>()
             .WithMany()
             .HasForeignKey(conversacion => conversacion.IDCuentaCanal)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_conversaciones_cuenta_canal");
     }
 }

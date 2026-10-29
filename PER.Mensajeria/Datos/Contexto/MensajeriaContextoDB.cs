@@ -1,9 +1,9 @@
-using PER.Mensajeria.Datos.Configuracion;
 using PER.Mensajeria.Datos.Infobip.Configuracion;
+using PER.Mensajeria.Datos.Migraciones;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.Infobip.DAO;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 
 namespace PER.Mensajeria.Datos.Contexto;
 
@@ -82,6 +82,13 @@ public class MensajeriaContextoDB : DbContext
     public DbSet<DAOEstadoIntentoEnvioMensajeInfobip> EstadosIntentoEnvioMensajeInfobip { get; set; }
     public DbSet<DAOIntentoEnvioMensajeInfobip> IntentosEnvioMensajeInfobip { get; set; }
 
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // El SQL v0 del nucleo no tiene los indices que EF crea por convencion para las
+        // claves foraneas; el modelo de la aplicacion debe coincidir con las migraciones.
+        configurationBuilder.Conventions.Remove<ForeignKeyIndexConvention>();
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         if (!string.IsNullOrWhiteSpace(configuracion.Esquema))
@@ -89,62 +96,12 @@ public class MensajeriaContextoDB : DbContext
             modelBuilder.HasDefaultSchema(configuracion.Esquema);
         }
 
-        modelBuilder.ApplyConfiguration(new CanalComunicacionConfiguracion());
-        modelBuilder.ApplyConfiguration(new CuentaCanalConfiguracion());
-        modelBuilder.ApplyConfiguration(new ConversacionConfiguracion());
-        modelBuilder.ApplyConfiguration(new ConversacionParticipanteConfiguracion());
-        modelBuilder.ApplyConfiguration(new ParticipanteConversacionConfiguracion());
-        modelBuilder.ApplyConfiguration(new TipoParticipanteConversacionConfiguracion());
-        modelBuilder.ApplyConfiguration(new LineaConversacionConfiguracion());
-        modelBuilder.ApplyConfiguration(new CompactacionContextoConversacionConfiguracion());
-        modelBuilder.ApplyConfiguration(new MensajeConfiguracion());
-        modelBuilder.ApplyConfiguration(new DireccionMensajeConfiguracion());
-        modelBuilder.ApplyConfiguration(new TipoMensajeConfiguracion());
-        modelBuilder.ApplyConfiguration(new ArchivoMensajeConfiguracion());
-        modelBuilder.ApplyConfiguration(new TipoContenidoArchivoConfiguracion());
-        modelBuilder.ApplyConfiguration(new ProcesamientoInternoMensajeConfiguracion());
-        modelBuilder.ApplyConfiguration(new TipoProcesamientoInternoMensajeConfiguracion());
-        modelBuilder.ApplyConfiguration(new EstadoProcesamientoInternoMensajeConfiguracion());
-        modelBuilder.ApplyConfiguration(new RolContextoIAConfiguracion());
-        modelBuilder.ApplyConfiguration(new TipoEntradaContextoIAConfiguracion());
-        modelBuilder.ApplyConfiguration(new MetadataEntradaContextoIAConfiguracion());
-        modelBuilder.ApplyConfiguration(new InformacionTecnicaLlamadaIALineaConversacionConfiguracion());
-        modelBuilder.ApplyConfiguration(new EstadoEjecucionComandoContextoConfiguracion());
         bool esSqlServer = Database.ProviderName?.Contains("SqlServer", StringComparison.OrdinalIgnoreCase) == true;
-        modelBuilder.ApplyConfiguration(new EjecucionComandoContextoConfiguracion(esSqlServer));
-        modelBuilder.ApplyConfiguration(new EnvioMensajeConfiguracion());
-        modelBuilder.ApplyConfiguration(new EstadoEnvioMensajeConfiguracion());
+        ConfiguracionModeloMensajeria.AplicarNucleo(modelBuilder, esSqlServer);
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(WebhookReceiptInfobipConfiguracion).Assembly,
             tipo => tipo.Namespace == typeof(WebhookReceiptInfobipConfiguracion).Namespace);
 
-        ConfigurarFechasPorProveedor(modelBuilder);
-    }
-
-    private void ConfigurarFechasPorProveedor(ModelBuilder modelBuilder)
-    {
-        bool esSqlServer = Database.ProviderName?.Contains("SqlServer", StringComparison.OrdinalIgnoreCase) == true;
-        string tipoFecha = esSqlServer ? "datetime2" : "timestamp without time zone";
-        string fechaActual = esSqlServer ? "GETDATE()" : "LOCALTIMESTAMP";
-
-        foreach (IMutableEntityType entidad in modelBuilder.Model.GetEntityTypes())
-        {
-            foreach (IMutableProperty propiedad in entidad.GetProperties())
-            {
-                Type tipoClr = Nullable.GetUnderlyingType(propiedad.ClrType) ?? propiedad.ClrType;
-
-                if (tipoClr != typeof(DateTime))
-                {
-                    continue;
-                }
-
-                propiedad.SetColumnType(tipoFecha);
-
-                if (propiedad.Name == "FechaCreacion")
-                {
-                    propiedad.SetDefaultValueSql(fechaActual);
-                }
-            }
-        }
+        ConfiguracionModeloMensajeria.AplicarFechas(modelBuilder, esSqlServer);
     }
 }

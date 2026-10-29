@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Npgsql;
 using PER.Mensajeria.Datos.Configuracion;
 using PER.Mensajeria.Datos.Contexto;
-using PER.Mensajeria.Datos.Esquema;
+using PER.Mensajeria.Datos.Migraciones;
 using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DAO;
 
@@ -125,8 +125,12 @@ public class UnitOfWorkTransaccionTest
     {
         string connectionString = LeerConnectionStringPostgreSql();
         string esquema = $"test_mensajeria_{Guid.NewGuid():N}";
-        InicializadorEsquemaMensajeriaPostgres inicializador = new(connectionString, esquema);
-        await inicializador.InicializarAsync();
+        MigradorMensajeria migrador = new();
+        await migrador.MigrarAsync(
+            MotorBaseDatosMigracion.PostgreSql,
+            connectionString,
+            esquema,
+            incluirInfobip: false);
 
         NpgsqlConnectionStringBuilder builder = new(connectionString)
         {
@@ -143,8 +147,12 @@ public class UnitOfWorkTransaccionTest
     {
         string connectionString = LeerConnectionStringSqlServer();
         string esquema = $"test_mensajeria_sql_{Guid.NewGuid():N}";
-        InicializadorEsquemaMensajeriaSqlServer inicializador = new(connectionString, esquema);
-        await inicializador.InicializarAsync();
+        MigradorMensajeria migrador = new();
+        await migrador.MigrarAsync(
+            MotorBaseDatosMigracion.SqlServer,
+            connectionString,
+            esquema,
+            incluirInfobip: false);
 
         return new BaseDatosTransaccionPrueba(
             MotorBaseDatosTransaccionPrueba.SqlServer,

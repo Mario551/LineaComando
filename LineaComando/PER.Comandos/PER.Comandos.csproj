@@ -5,6 +5,7 @@
     <ProjectReference Include="..\LineaComando.Builder\LineaComando.Builder.csproj" />
     <ProjectReference Include="..\LineaComando.EventDriven\LineaComando.EventDriven.csproj" />
     <ProjectReference Include="..\LineaComando.Cola\LineaComando.Cola.csproj" />
+    <ProjectReference Include="..\LineaComando.Migraciones\LineaComando.Migraciones.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -14,7 +15,7 @@
     
     <!-- Metadatos del paquete NuGet -->
     <PackageId>PER.Comandos</PackageId>
-    <Version>4.2</Version>
+    <Version>5.0</Version>
     <Title>PER.Comandos</Title>
     <Authors>Mario Fernando</Authors>
     <Description>Librería de comandos con builder, colas y event-driven</Description>
@@ -38,10 +39,14 @@
   <!-- Dependencias de paquetes NuGet que usan los proyectos referenciados -->
   <ItemGroup>
     <PackageReference Include="Dapper" Version="2.1.79" />
+    <PackageReference Include="dbup-postgresql" Version="7.0.1" />
+    <PackageReference Include="dbup-sqlserver" Version="7.2.0" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.1" />
     <PackageReference Include="Npgsql" Version="10.0.2" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.8" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.8" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.8" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
   </ItemGroup>
 
   <!-- Target para incluir los ensamblados de los proyectos referenciados en el paquete -->
@@ -57,6 +62,9 @@
         <PackagePath>lib/$(TargetFramework)</PackagePath>
       </TfmSpecificPackageFile>
       <TfmSpecificPackageFile Include="$(OutputPath)LineaComando.Builder.dll">
+        <PackagePath>lib/$(TargetFramework)</PackagePath>
+      </TfmSpecificPackageFile>
+      <TfmSpecificPackageFile Include="$(OutputPath)LineaComando.Migraciones.dll">
         <PackagePath>lib/$(TargetFramework)</PackagePath>
       </TfmSpecificPackageFile>
     </ItemGroup>

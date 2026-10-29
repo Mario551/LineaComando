@@ -11,7 +11,7 @@ using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Builder;
 using PER.Mensajeria.Datos.Configuracion;
 using PER.Mensajeria.Datos.Contexto;
-using PER.Mensajeria.Datos.Esquema;
+using PER.Mensajeria.Datos.Migraciones;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.DTO;
 
@@ -119,10 +119,12 @@ public class IntegracionFlujoBidireccionalMensajeriaTest
             string connectionString = LeerVariableObligatoria(
                 "MENSAJERIA_COMANDOS_CONEXION_POSTGRESQL");
             string esquema = $"test_mensajeria_bidireccional_{Guid.NewGuid():N}";
-            await new InicializadorEsquemaMensajeriaPostgres(
+            MigradorMensajeria migrador = new();
+            await migrador.MigrarAsync(
+                MotorBaseDatosMigracion.PostgreSql,
                 connectionString,
-                esquema)
-                .InicializarAsync();
+                esquema,
+                incluirInfobip: false);
             return new ConfiguracionBaseDatosPrueba(
                 motor,
                 connectionString,
@@ -133,10 +135,12 @@ public class IntegracionFlujoBidireccionalMensajeriaTest
         string connectionStringSqlServer = LeerVariableObligatoria(
             "MENSAJERIA_COMANDOS_CONEXION_SQLSERVER");
         string esquemaSqlServer = $"test_mensajeria_bidireccional_sql_{Guid.NewGuid():N}";
-        await new InicializadorEsquemaMensajeriaSqlServer(
+        MigradorMensajeria migradorSqlServer = new();
+        await migradorSqlServer.MigrarAsync(
+            MotorBaseDatosMigracion.SqlServer,
             connectionStringSqlServer,
-            esquemaSqlServer)
-            .InicializarAsync();
+            esquemaSqlServer,
+            incluirInfobip: false);
         return new ConfiguracionBaseDatosPrueba(
             motor,
             connectionStringSqlServer,

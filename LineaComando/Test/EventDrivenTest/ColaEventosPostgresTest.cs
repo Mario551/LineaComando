@@ -3,15 +3,15 @@ using PER.Comandos.LineaComandos.EventDriven.Outbox;
 
 namespace EventDrivenTest
 {
-    [Collection("DatabaseEventDrivenPostgres")]
     public class ColaEventosPostgresTest : BaseIntegracionTestEventDrivenPostgres
     {
-        private readonly ColaEventosPostgres _almacen;
+        private ColaEventosPostgres _almacen = null!;
 
         protected override string PrefijoTest => "almacen_outbox_";
 
-        public ColaEventosPostgresTest(DatabaseFixtureEventDrivenPostgres fixture) : base(fixture)
+        public override async ValueTask InitializeAsync()
         {
+            await base.InitializeAsync();
             _almacen = new ColaEventosPostgres(ConnectionString, Esquema);
         }
 

@@ -9,16 +9,16 @@ using Microsoft.Data.SqlClient;
 
 namespace ComandosColaTest
 {
-    [Collection("DatabaseSqlServer")]
     public class AlmacenColaComandosSqlServerTest : BaseIntegracionSqlServerTest
     {
-        private readonly AlmacenColaComandosSqlServer _almacen;
-        private readonly RegistroComandosSqlServer<string, ResultadoComando> _registro;
+        private AlmacenColaComandosSqlServer _almacen = null!;
+        private RegistroComandosSqlServer<string, ResultadoComando> _registro = null!;
 
         protected override string PrefijoTest => "almacen_cola_";
 
-        public AlmacenColaComandosSqlServerTest(DatabaseFixtureSqlServer fixture) : base(fixture)
+        public override async ValueTask InitializeAsync()
         {
+            await base.InitializeAsync();
             _almacen = new AlmacenColaComandosSqlServer(ConnectionString, Esquema);
             _registro = new RegistroComandosSqlServer<string, ResultadoComando>(ConnectionString, Esquema);
         }

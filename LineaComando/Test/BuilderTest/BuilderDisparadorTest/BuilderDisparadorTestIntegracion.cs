@@ -16,16 +16,17 @@ using PER.Comandos.LineaComandos.Cola.Registro;
 
 namespace BuilderTest.BuilderDisparadorTest;
 
-[Collection("Database")]
 public class BuilderDisparadorTestIntegracion : BaseIntegracionTestBuilder
 {
     protected override string PrefijoTest => "builder_disparador_";
     private string NombreFactoria => PrefijoTest + "factoria";
 
-    private readonly ServiceProvider _serviceProvider;
+    private ServiceProvider _serviceProvider = null!;
 
-    public BuilderDisparadorTestIntegracion(DatabaseFixture fixture) : base(fixture)
+    public override async ValueTask InitializeAsync()
     {
+        await base.InitializeAsync();
+
         var services = new ServiceCollection();
         services.AddSingleton<IRegistroComandos<string, ResultadoComando>>(
             new RegistroComandosPostgres<string, ResultadoComando>(ConnectionString, Esquema));
@@ -186,32 +187,4 @@ public class BuilderDisparadorTestIntegracion : BaseIntegracionTestBuilder
         return await builderTipoEvento.RegistrarAsync();
     }
 
-    protected override async Task LimpiarDatosDelTestAsync()
-    {
-        using var connection = new NpgsqlConnection(ConnectionString);
-        await connection.OpenAsync();
-
-        await connection.ExecuteAsync(
-            $@"DELETE FROM {Nombres.DisparadoresManejador}
-            WHERE codigo LIKE @Prefijo",
-            new { Prefijo = PrefijoTest + "%" });
-
-        await connection.ExecuteAsync(
-            $@"DELETE FROM {Nombres.TiposEvento}
-            WHERE codigo LIKE @Prefijo",
-            new { Prefijo = PrefijoTest + "%" });
-
-        await connection.ExecuteAsync(
-            $@"DELETE FROM {Nombres.ManejadoresEvento}
-            WHERE codigo LIKE @Prefijo OR ruta_comando LIKE @PrefijoCmd",
-            new
-            {
-                Prefijo = PrefijoTest + "%",
-                PrefijoCmd = PrefijoTest + "%"
-            });
-
-        await connection.ExecuteAsync(
-            $"DELETE FROM {Nombres.ComandosRegistrados} WHERE ruta_comando LIKE @Prefijo;",
-            new { Prefijo = PrefijoTest + "%" });
-    }
 }

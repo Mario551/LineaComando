@@ -37,19 +37,24 @@ public class InformacionTecnicaLlamadaIALineaConversacionConfiguracion : IEntity
         builder.HasOne<DAOLineaConversacion>()
             .WithMany()
             .HasForeignKey(metadata => metadata.IDLineaConversacion)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_informacion_tecnica_ia_linea");
 
         builder.HasOne<DAOProcesamientoInternoMensaje>()
             .WithMany()
             .HasForeignKey(metadata => metadata.IDProcesamientoInternoMensaje)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_informacion_tecnica_ia_procesamiento");
 
         builder.HasOne<DAOMensaje>()
             .WithMany()
             .HasForeignKey(metadata => metadata.IDMensaje)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_informacion_tecnica_ia_mensaje");
 
-        builder.HasIndex(metadata => new { metadata.IDLineaConversacion, metadata.Iteracion });
-        builder.HasIndex(metadata => new { metadata.IDProcesamientoInternoMensaje, metadata.Iteracion });
+        builder.HasIndex(metadata => new { metadata.IDLineaConversacion, metadata.Iteracion })
+            .HasDatabaseName("ix_informacion_tecnica_ia_linea_iteracion");
+        builder.HasIndex(metadata => new { metadata.IDProcesamientoInternoMensaje, metadata.Iteracion })
+            .HasDatabaseName("ix_informacion_tecnica_ia_procesamiento_iteracion");
     }
 }

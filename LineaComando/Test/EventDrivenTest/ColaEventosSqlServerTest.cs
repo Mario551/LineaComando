@@ -3,15 +3,15 @@ using PER.Comandos.LineaComandos.EventDriven.Outbox;
 
 namespace EventDrivenTest
 {
-    [Collection("DatabaseEventDrivenSqlServer")]
     public class ColaEventosSqlServerTest : BaseIntegracionTestEventDrivenSqlServer
     {
-        private readonly ColaEventosSqlServer _almacen;
+        private ColaEventosSqlServer _almacen = null!;
 
         protected override string PrefijoTest => "almacen_outbox_sql_";
 
-        public ColaEventosSqlServerTest(DatabaseFixtureEventDrivenSqlServer fixture) : base(fixture)
+        public override async ValueTask InitializeAsync()
         {
+            await base.InitializeAsync();
             _almacen = new ColaEventosSqlServer(ConnectionString, Esquema);
         }
 

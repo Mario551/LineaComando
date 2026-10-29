@@ -4,8 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using PER.Mensajeria.Aplicacion.Infobip.Mapeo;
 using PER.Mensajeria.Aplicacion.Infobip.RegistrarWebhook;
 using PER.Mensajeria.Datos.Contexto;
-using PER.Mensajeria.Datos.Esquema;
-using PER.Mensajeria.Datos.Infobip.Esquema;
+using PER.Mensajeria.Datos.Migraciones;
 using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.Infobip.DAO;
 using PER.Mensajeria.Entidad.Infobip.DTO;
@@ -235,20 +234,18 @@ public class RegistrarWebhookInfobipPersistenciaTest
         MotorBaseDatosPrueba motor)
     {
         BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
-        ProveedorBaseDatosMensajeria proveedor = motor switch
+        MotorBaseDatosMigracion motorMigracion = motor switch
         {
-            MotorBaseDatosPrueba.PostgreSql => ProveedorBaseDatosMensajeria.PostgreSql,
-            MotorBaseDatosPrueba.SqlServer => ProveedorBaseDatosMensajeria.SqlServer,
+            MotorBaseDatosPrueba.PostgreSql => MotorBaseDatosMigracion.PostgreSql,
+            MotorBaseDatosPrueba.SqlServer => MotorBaseDatosMigracion.SqlServer,
             _ => throw new NotSupportedException($"Motor de base de datos no soportado: {motor}.")
         };
-        ConfiguracionInicializacionEsquemaMensajeria configuracion = new()
-        {
-            Proveedor = proveedor,
-            CadenaConexion = baseDatos.ConnectionString,
-            Esquema = baseDatos.Esquema
-        };
-        InicializadorModuloEsquemaInfobip inicializador = new();
-        await inicializador.InicializarAsync(configuracion, CancellationToken.None);
+        MigradorMensajeria migrador = new();
+        await migrador.MigrarAsync(
+            motorMigracion,
+            baseDatos.ConnectionString,
+            baseDatos.Esquema,
+            incluirInfobip: true);
         return baseDatos;
     }
 

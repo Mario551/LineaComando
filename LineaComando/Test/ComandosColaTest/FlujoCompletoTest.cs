@@ -10,26 +10,20 @@ using Dapper;
 
 namespace ComandosColaTest
 {
-    [Collection("Database")]
     public class FlujoCompletoTest : BaseIntegracionPostgresTest
     {
-        private readonly RegistroComandosPostgres<string, ResultadoComando> _registro;
-        private readonly AlmacenColaComandosPostgres _almacen;
-        private readonly ILogger _logger;
+        private RegistroComandosPostgres<string, ResultadoComando> _registro = null!;
+        private AlmacenColaComandosPostgres _almacen = null!;
+        private ILogger _logger = null!;
 
         protected override string PrefijoTest => "flujo_completo_";
-
-        public FlujoCompletoTest(DatabaseFixture fixture) : base(fixture)
-        {
-            _registro = new RegistroComandosPostgres<string, ResultadoComando>(ConnectionString, Esquema);
-            _almacen = new AlmacenColaComandosPostgres(ConnectionString, Esquema);
-            _logger = NullLogger.Instance;
-        }
 
         public override async ValueTask InitializeAsync()
         {
             await base.InitializeAsync();
-            ComandoPrueba.ResetearContador();
+            _registro = new RegistroComandosPostgres<string, ResultadoComando>(ConnectionString, Esquema);
+            _almacen = new AlmacenColaComandosPostgres(ConnectionString, Esquema);
+            _logger = NullLogger.Instance;
         }
 
         private async Task<ResultadoComando> EjecutarComandoAsync(
@@ -105,11 +99,10 @@ namespace ComandosColaTest
             var comandoAProcesar = pendientes.First();
             Assert.Equal(ruta, comandoAProcesar.RutaComando);
 
-            var contadorAntes = ComandoPrueba.ContadorEjecuciones;
             var resultado = await EjecutarComandoAsync(factoria, comandoAProcesar);
             
             Assert.True(resultado.Exitoso);
-            Assert.Equal(contadorAntes + 1, ComandoPrueba.ContadorEjecuciones);
+            Assert.Equal(1, comandoPrueba.Ejecuciones);
 
             await _almacen.MarcarComoProcesadoAsync(comandoAProcesar.Id, resultado);
 
@@ -182,7 +175,8 @@ namespace ComandosColaTest
         {
             var ruta = PrefijoTest + "batch item";
             var metadatos = new MetadatosComando { RutaComando = ruta };
-            var nodo = new Nodo<string, ResultadoComando>(new ComandoPrueba());
+            var comandoPrueba = new ComandoPrueba();
+            var nodo = new Nodo<string, ResultadoComando>(comandoPrueba);
             await _registro.RegistrarComandoAsync(metadatos, nodo);
 
             var factoria = await ConstruirFactoriaAsync(ruta);
@@ -212,8 +206,6 @@ namespace ComandosColaTest
                 Assert.Contains($"--index={i + 1}", pendientes[i].Argumentos);
             }
 
-            var contadorAntes = ComandoPrueba.ContadorEjecuciones;
-
             foreach (var comando in pendientes)
             {
                 var resultado = await EjecutarComandoAsync(factoria, comando);
@@ -221,7 +213,7 @@ namespace ComandosColaTest
                 await _almacen.MarcarComoProcesadoAsync(comando.Id, resultado);
             }
 
-            Assert.Equal(contadorAntes + 5, ComandoPrueba.ContadorEjecuciones);
+            Assert.Equal(5, comandoPrueba.Ejecuciones);
 
             using var connection = CrearConexion();
             await connection.OpenAsync();

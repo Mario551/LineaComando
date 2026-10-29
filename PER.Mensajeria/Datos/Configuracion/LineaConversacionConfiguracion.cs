@@ -6,6 +6,13 @@ namespace PER.Mensajeria.Datos.Configuracion;
 
 public class LineaConversacionConfiguracion : IEntityTypeConfiguration<DAOLineaConversacion>
 {
+    private readonly bool esSqlServer;
+
+    public LineaConversacionConfiguracion(bool esSqlServer)
+    {
+        this.esSqlServer = esSqlServer;
+    }
+
     public void Configure(EntityTypeBuilder<DAOLineaConversacion> builder)
     {
         builder.ToTable("per_lineas_conversacion");
@@ -20,14 +27,24 @@ public class LineaConversacionConfiguracion : IEntityTypeConfiguration<DAOLineaC
         builder.HasOne<DAOConversacion>()
             .WithMany()
             .HasForeignKey(lineaConversacion => lineaConversacion.IDConversacion)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_lineas_conversacion_conversacion");
 
         builder.HasOne<DAOCompactacionContextoConversacion>()
             .WithMany()
             .HasForeignKey(lineaConversacion => lineaConversacion.IDCompactacionContextoInicial)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_lineas_conversacion_compactacion_contexto_inicial");
 
-        builder.HasIndex(lineaConversacion => new { lineaConversacion.IDConversacion, lineaConversacion.Activa, lineaConversacion.FechaUltimaActividad });
-        builder.HasIndex(lineaConversacion => lineaConversacion.IDCompactacionContextoInicial).IsUnique();
+        string filtroCompactacionInicial = esSqlServer
+            ? "[id_compactacion_contexto_inicial] IS NOT NULL"
+            : "\"id_compactacion_contexto_inicial\" IS NOT NULL";
+
+        builder.HasIndex(lineaConversacion => new { lineaConversacion.IDConversacion, lineaConversacion.Activa, lineaConversacion.FechaUltimaActividad })
+            .HasDatabaseName("ix_lineas_conversacion_conversacion_activa_fecha");
+        builder.HasIndex(lineaConversacion => lineaConversacion.IDCompactacionContextoInicial)
+            .IsUnique()
+            .HasFilter(filtroCompactacionInicial)
+            .HasDatabaseName("ux_lineas_conversacion_compactacion_contexto_inicial");
     }
 }

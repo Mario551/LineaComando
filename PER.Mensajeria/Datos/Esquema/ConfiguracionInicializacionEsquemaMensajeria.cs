@@ -1,3 +1,5 @@
+using PER.Mensajeria.Datos.Migraciones;
+
 namespace PER.Mensajeria.Datos.Esquema;
 
 public class ConfiguracionInicializacionEsquemaMensajeria
@@ -17,6 +19,17 @@ public class ConfiguracionInicializacionEsquemaMensajeria
         {
             ProveedorBaseDatosMensajeria.PostgreSql => "public",
             ProveedorBaseDatosMensajeria.SqlServer => "dbo",
+            _ => throw new InvalidOperationException(
+                "No se ha configurado el proveedor de base de datos de Mensajeria.")
+        };
+    }
+
+    public MotorBaseDatosMigracion ObtenerMotorMigracion()
+    {
+        return Proveedor switch
+        {
+            ProveedorBaseDatosMensajeria.PostgreSql => MotorBaseDatosMigracion.PostgreSql,
+            ProveedorBaseDatosMensajeria.SqlServer => MotorBaseDatosMigracion.SqlServer,
             _ => throw new InvalidOperationException(
                 "No se ha configurado el proveedor de base de datos de Mensajeria.")
         };

@@ -23,11 +23,13 @@ public class ArchivoMensajeConfiguracion : IEntityTypeConfiguration<DAOArchivoMe
         builder.HasOne<DAOMensaje>()
             .WithMany()
             .HasForeignKey(archivoMensaje => archivoMensaje.IDMensaje)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_archivos_mensaje_mensaje");
 
         builder.HasOne<DAOTipoContenidoArchivo>()
             .WithMany()
             .HasForeignKey(archivoMensaje => archivoMensaje.IDTipoContenidoArchivo)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_archivos_mensaje_tipo_contenido");
     }
 }

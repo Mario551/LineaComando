@@ -7,24 +7,18 @@ using PER.Comandos.LineaComandos.Registro;
 
 namespace ComandosColaTest
 {
-    [Collection("DatabaseSqlServer")]
     public class FlujoCompletoSqlServerTest : BaseIntegracionSqlServerTest
     {
-        private readonly RegistroComandosSqlServer<string, ResultadoComando> _registro;
-        private readonly AlmacenColaComandosSqlServer _almacen;
+        private RegistroComandosSqlServer<string, ResultadoComando> _registro = null!;
+        private AlmacenColaComandosSqlServer _almacen = null!;
 
         protected override string PrefijoTest => "flujo_completo_sql_";
-
-        public FlujoCompletoSqlServerTest(DatabaseFixtureSqlServer fixture) : base(fixture)
-        {
-            _registro = new RegistroComandosSqlServer<string, ResultadoComando>(ConnectionString, Esquema);
-            _almacen = new AlmacenColaComandosSqlServer(ConnectionString, Esquema);
-        }
 
         public override async ValueTask InitializeAsync()
         {
             await base.InitializeAsync();
-            ComandoPrueba.ResetearContador();
+            _registro = new RegistroComandosSqlServer<string, ResultadoComando>(ConnectionString, Esquema);
+            _almacen = new AlmacenColaComandosSqlServer(ConnectionString, Esquema);
         }
 
         private static async Task<ResultadoComando> EjecutarComandoAsync(
@@ -101,11 +95,10 @@ namespace ComandosColaTest
             ComandoEnCola comandoAProcesar = pendientes.First();
             Assert.Equal(ruta, comandoAProcesar.RutaComando);
 
-            int contadorAntes = ComandoPrueba.ContadorEjecuciones;
             ResultadoComando resultado = await EjecutarComandoAsync(factoria, comandoAProcesar);
 
             Assert.True(resultado.Exitoso);
-            Assert.Equal(contadorAntes + 1, ComandoPrueba.ContadorEjecuciones);
+            Assert.Equal(1, comandoPrueba.Ejecuciones);
 
             await _almacen.MarcarComoProcesadoAsync(comandoAProcesar.Id, resultado);
 
@@ -179,7 +172,8 @@ namespace ComandosColaTest
         {
             string ruta = PrefijoTest + "batch item";
             MetadatosComando metadatos = new MetadatosComando { RutaComando = ruta };
-            Nodo<string, ResultadoComando> nodo = new Nodo<string, ResultadoComando>(new ComandoPrueba());
+            ComandoPrueba comandoPrueba = new ComandoPrueba();
+            Nodo<string, ResultadoComando> nodo = new Nodo<string, ResultadoComando>(comandoPrueba);
             await _registro.RegistrarComandoAsync(metadatos, nodo);
 
             IFactoriaAbstractaComandos<string, ResultadoComando> factoria =
@@ -210,8 +204,6 @@ namespace ComandosColaTest
                 Assert.Contains($"--index={i + 1}", pendientes[i].Argumentos);
             }
 
-            int contadorAntes = ComandoPrueba.ContadorEjecuciones;
-
             foreach (ComandoEnCola comando in pendientes)
             {
                 ResultadoComando resultado = await EjecutarComandoAsync(factoria, comando);
@@ -219,7 +211,7 @@ namespace ComandosColaTest
                 await _almacen.MarcarComoProcesadoAsync(comando.Id, resultado);
             }
 
-            Assert.Equal(contadorAntes + 5, ComandoPrueba.ContadorEjecuciones);
+            Assert.Equal(5, comandoPrueba.Ejecuciones);
 
             using Microsoft.Data.SqlClient.SqlConnection connection = CrearConexion();
             await connection.OpenAsync();
