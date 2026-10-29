@@ -10,7 +10,7 @@ namespace AplicacionTest;
 
 public class ObtenerMensajeSalidaPendienteAplicacionTest
 {
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_EnvioPendiente_DebeReconstruirContratoExterno(
         MotorBaseDatosPrueba motor)
@@ -39,7 +39,7 @@ public class ObtenerMensajeSalidaPendienteAplicacionTest
         Assert.Equal(mensaje.FechaMensaje, resultado.Mensaje.FechaMensaje);
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_EnvioTerminal_DebeRetornarNull(
         MotorBaseDatosPrueba motor)
@@ -68,7 +68,7 @@ public class ObtenerMensajeSalidaPendienteAplicacionTest
         Assert.Null(resultado);
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_SinDestinatarioActivo_DebeFallarAntesDelEnvio(
         MotorBaseDatosPrueba motor)
@@ -99,7 +99,7 @@ public class ObtenerMensajeSalidaPendienteAplicacionTest
             StringComparison.OrdinalIgnoreCase);
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_DosDestinatariosActivos_DebeFallarAntesDelEnvio(
         MotorBaseDatosPrueba motor)

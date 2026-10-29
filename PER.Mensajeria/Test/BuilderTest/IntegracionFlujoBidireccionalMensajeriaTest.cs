@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using BuilderTest.Infraestructura;
+using Comun;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,12 +29,12 @@ public class IntegracionFlujoBidireccionalMensajeriaTest
         }
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(Motores))]
     public async Task FlujoCompleto_DebeRecibirProcesarEnviarYConfirmar(
         MotorFlujoBidireccionalPrueba motor)
     {
-        ConfiguracionBaseDatosPrueba baseDatos = await CrearBaseDatosAsync(motor);
+        await using ConfiguracionBaseDatosPrueba baseDatos = await CrearBaseDatosAsync(motor);
         ComunicacionMensajeriaPrueba comunicacion = new();
         RegistroLoggerPrueba registroLogger = new();
         ServiceCollection servicios = new();
@@ -113,39 +114,19 @@ public class IntegracionFlujoBidireccionalMensajeriaTest
         MotorFlujoBidireccionalPrueba motor)
     {
         string cuenta = $"cuenta_bidireccional_{Guid.NewGuid():N}";
+        EsquemaPruebaMensajeria esquemaPrueba = await MigracionesPrueba.CrearAsync(
+            AMotorMigracion(motor),
+            "bidireccional");
 
-        if (motor == MotorFlujoBidireccionalPrueba.PostgreSql)
-        {
-            string connectionString = LeerVariableObligatoria(
-                "MENSAJERIA_COMANDOS_CONEXION_POSTGRESQL");
-            string esquema = $"test_mensajeria_bidireccional_{Guid.NewGuid():N}";
-            MigradorMensajeria migrador = new();
-            await migrador.MigrarAsync(
-                MotorBaseDatosMigracion.PostgreSql,
-                connectionString,
-                esquema,
-                incluirInfobip: false);
-            return new ConfiguracionBaseDatosPrueba(
-                motor,
-                connectionString,
-                esquema,
-                cuenta);
-        }
+        return new ConfiguracionBaseDatosPrueba(motor, esquemaPrueba, cuenta);
+    }
 
-        string connectionStringSqlServer = LeerVariableObligatoria(
-            "MENSAJERIA_COMANDOS_CONEXION_SQLSERVER");
-        string esquemaSqlServer = $"test_mensajeria_bidireccional_sql_{Guid.NewGuid():N}";
-        MigradorMensajeria migradorSqlServer = new();
-        await migradorSqlServer.MigrarAsync(
-            MotorBaseDatosMigracion.SqlServer,
-            connectionStringSqlServer,
-            esquemaSqlServer,
-            incluirInfobip: false);
-        return new ConfiguracionBaseDatosPrueba(
-            motor,
-            connectionStringSqlServer,
-            esquemaSqlServer,
-            cuenta);
+    private static MotorBaseDatosMigracion AMotorMigracion(
+        MotorFlujoBidireccionalPrueba motor)
+    {
+        return motor == MotorFlujoBidireccionalPrueba.PostgreSql
+            ? MotorBaseDatosMigracion.PostgreSql
+            : MotorBaseDatosMigracion.SqlServer;
     }
 
     private static void ConfigurarBaseDatos(
@@ -284,9 +265,15 @@ public class IntegracionFlujoBidireccionalMensajeriaTest
 
     private sealed record ConfiguracionBaseDatosPrueba(
         MotorFlujoBidireccionalPrueba Motor,
-        string ConnectionString,
-        string Esquema,
-        string Cuenta);
+        EsquemaPruebaMensajeria EsquemaPrueba,
+        string Cuenta) : IAsyncDisposable
+    {
+        public string ConnectionString => EsquemaPrueba.ConnectionStringBase;
+
+        public string Esquema => EsquemaPrueba.Esquema;
+
+        public ValueTask DisposeAsync() => EsquemaPrueba.DisposeAsync();
+    }
 
     private sealed class ContextoConversacionPrueba : IContextoConversacionServicio
     {

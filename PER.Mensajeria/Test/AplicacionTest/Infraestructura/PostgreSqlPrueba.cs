@@ -1,6 +1,6 @@
+using Comun;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Npgsql;
 using PER.Mensajeria.Datos.Configuracion;
 using PER.Mensajeria.Datos.Contexto;
 using PER.Mensajeria.Datos.Migraciones;
@@ -16,16 +16,17 @@ public enum MotorBaseDatosPrueba
 
 public abstract class BaseDatosPrueba : IAsyncDisposable
 {
-    protected BaseDatosPrueba(string connectionString, string esquema, MotorBaseDatosPrueba motor)
+    private readonly EsquemaPruebaMensajeria _esquemaPrueba;
+
+    protected BaseDatosPrueba(EsquemaPruebaMensajeria esquemaPrueba, MotorBaseDatosPrueba motor)
     {
-        ConnectionString = connectionString;
-        Esquema = esquema;
+        _esquemaPrueba = esquemaPrueba;
         Motor = motor;
     }
 
-    public string ConnectionString { get; }
+    public string ConnectionString => _esquemaPrueba.ConnectionString;
 
-    public string Esquema { get; }
+    public string Esquema => _esquemaPrueba.Esquema;
 
     public MotorBaseDatosPrueba Motor { get; }
 
@@ -38,12 +39,20 @@ public abstract class BaseDatosPrueba : IAsyncDisposable
         }
     }
 
-    public static async Task<BaseDatosPrueba> CrearAsync(MotorBaseDatosPrueba motor)
+    public static async Task<BaseDatosPrueba> CrearAsync(
+        MotorBaseDatosPrueba motor,
+        bool incluirInfobip = false)
     {
+        MotorBaseDatosMigracion motorMigracion = AMotorMigracion(motor);
+        EsquemaPruebaMensajeria esquemaPrueba = await MigracionesPrueba.CrearAsync(
+            motorMigracion,
+            "aplicacion",
+            incluirInfobip);
+
         return motor switch
         {
-            MotorBaseDatosPrueba.PostgreSql => await PostgreSqlPrueba.CrearAsync(),
-            MotorBaseDatosPrueba.SqlServer => await SqlServerPrueba.CrearAsync(),
+            MotorBaseDatosPrueba.PostgreSql => new PostgreSqlPrueba(esquemaPrueba),
+            MotorBaseDatosPrueba.SqlServer => new SqlServerPrueba(esquemaPrueba),
             _ => throw new NotSupportedException($"Motor de base de datos no soportado: {motor}.")
         };
     }
@@ -52,7 +61,17 @@ public abstract class BaseDatosPrueba : IAsyncDisposable
 
     public ValueTask DisposeAsync()
     {
-        return ValueTask.CompletedTask;
+        return _esquemaPrueba.DisposeAsync();
+    }
+
+    public static MotorBaseDatosMigracion AMotorMigracion(MotorBaseDatosPrueba motor)
+    {
+        return motor switch
+        {
+            MotorBaseDatosPrueba.PostgreSql => MotorBaseDatosMigracion.PostgreSql,
+            MotorBaseDatosPrueba.SqlServer => MotorBaseDatosMigracion.SqlServer,
+            _ => throw new NotSupportedException($"Motor de base de datos no soportado: {motor}.")
+        };
     }
 
     public async Task<DAOCuentaCanal> CrearCuentaCanalAsync(string cuenta)
@@ -231,28 +250,9 @@ public abstract class BaseDatosPrueba : IAsyncDisposable
 
 public sealed class PostgreSqlPrueba : BaseDatosPrueba
 {
-    private PostgreSqlPrueba(string connectionString, string esquema)
-        : base(connectionString, esquema, MotorBaseDatosPrueba.PostgreSql)
+    internal PostgreSqlPrueba(EsquemaPruebaMensajeria esquemaPrueba)
+        : base(esquemaPrueba, MotorBaseDatosPrueba.PostgreSql)
     {
-    }
-
-    public static async Task<PostgreSqlPrueba> CrearAsync()
-    {
-        string connectionStringBase = LeerConnectionString();
-        string esquema = $"test_mensajeria_{Guid.NewGuid():N}";
-        MigradorMensajeria migrador = new();
-        await migrador.MigrarAsync(
-            MotorBaseDatosMigracion.PostgreSql,
-            connectionStringBase,
-            esquema,
-            incluirInfobip: false);
-
-        NpgsqlConnectionStringBuilder builder = new(connectionStringBase)
-        {
-            SearchPath = esquema
-        };
-
-        return new PostgreSqlPrueba(builder.ConnectionString, esquema);
     }
 
     public override MensajeriaContextoDB CrearContexto()
@@ -264,38 +264,13 @@ public sealed class PostgreSqlPrueba : BaseDatosPrueba
 
         return new MensajeriaContextoDB(opciones);
     }
-
-    private static string LeerConnectionString()
-    {
-        string? connectionString = Environment.GetEnvironmentVariable("MENSAJERIA_COMANDOS_CONEXION_POSTGRESQL");
-
-        Assert.False(
-            string.IsNullOrWhiteSpace(connectionString),
-            "La variable de entorno MENSAJERIA_COMANDOS_CONEXION_POSTGRESQL es obligatoria para los tests funcionales con PostgreSQL.");
-
-        return connectionString!;
-    }
 }
 
 public sealed class SqlServerPrueba : BaseDatosPrueba
 {
-    private SqlServerPrueba(string connectionString, string esquema)
-        : base(connectionString, esquema, MotorBaseDatosPrueba.SqlServer)
+    internal SqlServerPrueba(EsquemaPruebaMensajeria esquemaPrueba)
+        : base(esquemaPrueba, MotorBaseDatosPrueba.SqlServer)
     {
-    }
-
-    public static async Task<SqlServerPrueba> CrearAsync()
-    {
-        string connectionString = LeerConnectionString();
-        string esquema = $"test_mensajeria_sql_{Guid.NewGuid():N}";
-        MigradorMensajeria migrador = new();
-        await migrador.MigrarAsync(
-            MotorBaseDatosMigracion.SqlServer,
-            connectionString,
-            esquema,
-            incluirInfobip: false);
-
-        return new SqlServerPrueba(connectionString, esquema);
     }
 
     public override MensajeriaContextoDB CrearContexto()
@@ -306,17 +281,6 @@ public sealed class SqlServerPrueba : BaseDatosPrueba
             .Options;
 
         return new MensajeriaContextoDB(opciones, new ConfiguracionMensajeriaContextoDB { Esquema = Esquema });
-    }
-
-    private static string LeerConnectionString()
-    {
-        string? connectionString = Environment.GetEnvironmentVariable("MENSAJERIA_COMANDOS_CONEXION_SQLSERVER");
-
-        Assert.False(
-            string.IsNullOrWhiteSpace(connectionString),
-            "La variable de entorno MENSAJERIA_COMANDOS_CONEXION_SQLSERVER es obligatoria para los tests funcionales con SQL Server.");
-
-        return connectionString!;
     }
 }
 

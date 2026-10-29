@@ -11,7 +11,7 @@ public class RenovarLineaContextoAplicacionTest
 {
     public static IEnumerable<object[]> Motores => BaseDatosPrueba.Motores;
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(Motores))]
     public async Task EjecutarAsync_DebeRenovarLineaMoverProcesamientoActualYSerIdempotente(
         MotorBaseDatosPrueba motor)
@@ -117,7 +117,7 @@ public class RenovarLineaContextoAplicacionTest
         Assert.Equal(unitOfWorkFactory.AlcancesCreados, unitOfWorkFactory.AlcancesDispuestos);
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(Motores))]
     public async Task EjecutarAsync_LoteMensajes_DebeMoverTodosLosMensajesYProcesamientos(
         MotorBaseDatosPrueba motor)
@@ -177,7 +177,7 @@ public class RenovarLineaContextoAplicacionTest
         Assert.Equal(unitOfWorkFactory.AlcancesCreados, unitOfWorkFactory.AlcancesDispuestos);
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(Motores))]
     public async Task EjecutarAsync_SegundaCompactacion_DebeCrearVersionAcumulativa(
         MotorBaseDatosPrueba motor)

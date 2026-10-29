@@ -24,6 +24,7 @@ public class HistorialMigracionesConLineaBaseSqlServer : SqlServerHistoryReposit
 
     public override IReadOnlyList<HistoryRow> GetAppliedMigrations()
     {
+        LineaBaseHistorialMigraciones.ExigirEsquema(Dependencies.CurrentContext.Context);
         return LineaBaseHistorialMigraciones.Completar(
             this,
             Dependencies.CurrentContext.Context,
@@ -54,6 +55,7 @@ public class HistorialMigracionesConLineaBaseSqlServer : SqlServerHistoryReposit
 
     private async Task<IReadOnlyList<HistoryRow>> CompletarAsync(CancellationToken cancellationToken)
     {
+        LineaBaseHistorialMigraciones.ExigirEsquema(Dependencies.CurrentContext.Context);
         IReadOnlyList<HistoryRow> aplicadas = await base.GetAppliedMigrationsAsync(cancellationToken);
         return await LineaBaseHistorialMigraciones.CompletarAsync(
             this,

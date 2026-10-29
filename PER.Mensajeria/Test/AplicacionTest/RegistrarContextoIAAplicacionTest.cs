@@ -9,7 +9,7 @@ namespace AplicacionTest;
 
 public class RegistrarContextoIAAplicacionTest
 {
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task ObtenerMetadataEntradasAsync_DebeCargarTodaLaLineaConInformacionTecnicaEnOrdenSinRastreo(
         MotorBaseDatosPrueba motor)
@@ -70,7 +70,7 @@ public class RegistrarContextoIAAplicacionTest
         Assert.Empty(contexto.ChangeTracker.Entries());
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task RegistrarDecisionAsync_EntradaInvalida_DebeRevertirInformacionTecnicaYLiberarRastreo(
         MotorBaseDatosPrueba motor)
@@ -104,7 +104,7 @@ public class RegistrarContextoIAAplicacionTest
             await contexto.MetadataEntradasContextoIA.AsNoTracking().CountAsync());
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task RegistrarDecisionAsync_ConEjecucion_DebeCrearYCerrarIntentoAtomicamente(
         MotorBaseDatosPrueba motor)
@@ -144,7 +144,7 @@ public class RegistrarContextoIAAplicacionTest
         Assert.Empty(contexto.ChangeTracker.Entries());
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task RegistrarDecisionAsync_EjecucionInvalida_DebeRevertirDecisionCompleta(
         MotorBaseDatosPrueba motor)

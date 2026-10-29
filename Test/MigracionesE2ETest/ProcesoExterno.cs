@@ -1,0 +1,86 @@
+using System.Diagnostics;
+
+namespace MigracionesE2ETest;
+
+internal sealed record ResultadoProceso(int CodigoSalida, string Salida, string Error);
+
+internal static class ProcesoExterno
+{
+    /// <summary>
+    /// Ejecuta un proceso capturando stdout y stderr. Si se supera el límite se mata el
+    /// árbol de procesos y se lanza <see cref="TimeoutException"/>.
+    /// </summary>
+    public static async Task<ResultadoProceso> EjecutarAsync(
+        string archivo,
+        IReadOnlyList<string> argumentos,
+        string directorioTrabajo,
+        TimeSpan limite,
+        CancellationToken cancellationToken = default)
+    {
+        ProcessStartInfo inicio = new()
+        {
+            FileName = archivo,
+            WorkingDirectory = directorioTrabajo,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+
+        foreach (string argumento in argumentos)
+        {
+            inicio.ArgumentList.Add(argumento);
+        }
+
+        using Process proceso = new() { StartInfo = inicio };
+
+        if (!proceso.Start())
+        {
+            throw new InvalidOperationException($"No se pudo iniciar el proceso '{archivo}'.");
+        }
+
+        Task<string> salidaTask = proceso.StandardOutput.ReadToEndAsync();
+        Task<string> errorTask = proceso.StandardError.ReadToEndAsync();
+
+        using CancellationTokenSource limiteCts = new(limite);
+        using CancellationTokenSource enlace = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            limiteCts.Token);
+
+        try
+        {
+            await proceso.WaitForExitAsync(enlace.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            Matar(proceso);
+            throw new TimeoutException(
+                $"El proceso '{Path.GetFileName(archivo)}' superó el límite de {limite}.");
+        }
+        catch (OperationCanceledException)
+        {
+            Matar(proceso);
+            throw;
+        }
+
+        string salida = await salidaTask;
+        string error = await errorTask;
+        return new ResultadoProceso(proceso.ExitCode, salida, error);
+    }
+
+    private static void Matar(Process proceso)
+    {
+        try
+        {
+            if (!proceso.HasExited)
+            {
+                proceso.Kill(entireProcessTree: true);
+                proceso.WaitForExit(TimeSpan.FromSeconds(30));
+            }
+        }
+        catch
+        {
+            // El proceso pudo terminar justo antes de matarlo.
+        }
+    }
+}

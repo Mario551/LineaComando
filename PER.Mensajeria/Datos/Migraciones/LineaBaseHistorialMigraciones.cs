@@ -15,6 +15,24 @@ internal static class LineaBaseHistorialMigraciones
 {
     private const string SufijoInicial = "_0000_Inicial";
 
+    /// <summary>
+    /// Aplicar migraciones exige un esquema destino. La generacion de migraciones no pasa
+    /// por el historial (solo usa el modelo de diseno), asi que este control no afecta a
+    /// <c>migrations add</c> ni a <c>migrations bundle</c>; impide que un bundle sin
+    /// <c>--esquema</c> cree las tablas en el esquema por defecto del proveedor.
+    /// </summary>
+    public static void ExigirEsquema(DbContext contexto)
+    {
+        if (contexto is IContextoConEsquema { Esquema: { Length: > 0 } })
+        {
+            return;
+        }
+
+        throw new InvalidOperationException(
+            "Falta el argumento --esquema: aplicar migraciones exige el esquema destino. "
+            + "Ejecute el bundle con -- --esquema <nombre>.");
+    }
+
     public static IReadOnlyList<HistoryRow> Completar(
         IHistoryRepository historial,
         DbContext contexto,

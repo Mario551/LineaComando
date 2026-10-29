@@ -12,7 +12,7 @@ namespace AplicacionTest;
 
 public class RegistrarIntentoEnvioInfobipAplicacionTest
 {
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task IniciarYFinalizar_DebePersistirIntentoAceptado(
         MotorBaseDatosPrueba motor)
@@ -60,7 +60,7 @@ public class RegistrarIntentoEnvioInfobipAplicacionTest
         Assert.Null(intento.Error);
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task Iniciar_IntentoAnteriorAbierto_DebeMarcarloIncierto(
         MotorBaseDatosPrueba motor)
@@ -117,7 +117,7 @@ public class RegistrarIntentoEnvioInfobipAplicacionTest
             });
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task RegistrarFalloAdaptacion_DebeCrearIntentoTerminal(
         MotorBaseDatosPrueba motor)
@@ -166,19 +166,9 @@ public class RegistrarIntentoEnvioInfobipAplicacionTest
         };
     }
 
-    private static async Task<BaseDatosPrueba> CrearBaseDatosInfobipAsync(
+    private static Task<BaseDatosPrueba> CrearBaseDatosInfobipAsync(
         MotorBaseDatosPrueba motor)
     {
-        BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
-        MotorBaseDatosMigracion motorMigracion = motor == MotorBaseDatosPrueba.PostgreSql
-            ? MotorBaseDatosMigracion.PostgreSql
-            : MotorBaseDatosMigracion.SqlServer;
-        MigradorMensajeria migrador = new();
-        await migrador.MigrarAsync(
-            motorMigracion,
-            baseDatos.ConnectionString,
-            baseDatos.Esquema,
-            incluirInfobip: true);
-        return baseDatos;
+        return BaseDatosPrueba.CrearAsync(motor, incluirInfobip: true);
     }
 }

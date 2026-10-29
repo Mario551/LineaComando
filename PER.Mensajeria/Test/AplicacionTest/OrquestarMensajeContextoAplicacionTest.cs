@@ -15,7 +15,7 @@ namespace AplicacionTest;
 
 public class OrquestarMensajeContextoAplicacionTest
 {
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_ContextoDevuelveSalidas_DebeRegistrarSalidaEnvioYMarcarProcesado(MotorBaseDatosPrueba motor)
     {
@@ -51,7 +51,7 @@ public class OrquestarMensajeContextoAplicacionTest
         registroLogger.AssertSinErrores();
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_MultiplesSalidas_DebePersistirYPublicarCadaEnvio(
         MotorBaseDatosPrueba motor)
@@ -91,7 +91,7 @@ public class OrquestarMensajeContextoAplicacionTest
         registroLogger.AssertSinErrores();
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_RegistroSalidaFalla_DebeNoPublicarYMarcarProcesamientoError(
         MotorBaseDatosPrueba motor)
@@ -132,7 +132,7 @@ public class OrquestarMensajeContextoAplicacionTest
         registroLogger.AssertContieneError("fallo persistencia salida");
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_ContextoDevuelveSinSalidas_DebeNoRegistrarSalidaNiEnvioYMarcarProcesado(MotorBaseDatosPrueba motor)
     {
@@ -157,7 +157,7 @@ public class OrquestarMensajeContextoAplicacionTest
         registroLogger.AssertSinErrores();
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_ContextoDevuelveError_DebeNoCrearSalidaYMarcarProcesamientoError(MotorBaseDatosPrueba motor)
     {
@@ -182,7 +182,7 @@ public class OrquestarMensajeContextoAplicacionTest
         registroLogger.AssertContieneError("Error final del contexto");
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_ContextoLanzaExcepcion_DebeNoCrearSalidaYMarcarProcesamientoError(MotorBaseDatosPrueba motor)
     {
@@ -207,7 +207,7 @@ public class OrquestarMensajeContextoAplicacionTest
         registroLogger.AssertContieneError("Fallo contexto fake");
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_HostCancela_DebeConservarProcesamientoEnProcesoYPropagarCancelacion(
         MotorBaseDatosPrueba motor)
@@ -239,7 +239,7 @@ public class OrquestarMensajeContextoAplicacionTest
         registroLogger.AssertSinErrores();
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_DebeEnviarSolicitudContextoConIDsYDatosCargadosDesdeBD(MotorBaseDatosPrueba motor)
     {
@@ -264,7 +264,7 @@ public class OrquestarMensajeContextoAplicacionTest
         registroLogger.AssertSinErrores();
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_LoteMensajes_DebeEnviarMensajesOrdenadosYMarcarTodosProcesados(
         MotorBaseDatosPrueba motor)
@@ -317,7 +317,7 @@ public class OrquestarMensajeContextoAplicacionTest
         registroLogger.AssertSinErrores();
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_LimiteVentana_DebeRetornarRenovarLineaSinCerrarProcesamiento(
         MotorBaseDatosPrueba motor)
@@ -356,7 +356,7 @@ public class OrquestarMensajeContextoAplicacionTest
         registroLogger.AssertSinErrores();
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_MensajeEnLineaInactiva_DebeRealinearloALineaActiva(
         MotorBaseDatosPrueba motor)
@@ -405,7 +405,7 @@ public class OrquestarMensajeContextoAplicacionTest
         registroLogger.AssertSinErrores();
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_ProcesamientoTerminal_DebeIgnorarRedelivery(
         MotorBaseDatosPrueba motor)
@@ -442,7 +442,7 @@ public class OrquestarMensajeContextoAplicacionTest
         registroLogger.AssertSinErrores();
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_ContextoSimulaComandoIntermedio_DebeProcesarSoloResultadoFinal(MotorBaseDatosPrueba motor)
     {
@@ -462,7 +462,7 @@ public class OrquestarMensajeContextoAplicacionTest
         registroLogger.AssertSinErrores();
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_ContextoSimulaConsultaMensajesAnteriores_DebeProcesarSoloResultadoFinal(MotorBaseDatosPrueba motor)
     {
@@ -482,7 +482,7 @@ public class OrquestarMensajeContextoAplicacionTest
         registroLogger.AssertSinErrores();
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_DebeDisponerUnitOfWorkAntesDeResolverContexto(
         MotorBaseDatosPrueba motor)

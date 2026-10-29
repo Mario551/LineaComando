@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using BuilderTest.Infraestructura;
+using Comun;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,12 +32,12 @@ public class IntegracionFlujoBidireccionalInfobipTest
         }
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(Motores))]
     public async Task WebhookContextoYEnvio_DebePersistirIntentoAceptado(
         MotorInfobipPrueba motor)
     {
-        ConfiguracionBaseDatosInfobipPrueba baseDatos =
+        await using ConfiguracionBaseDatosInfobipPrueba baseDatos =
             await CrearBaseDatosAsync(motor);
         HttpInfobipPrueba handler = new();
         RegistroLoggerPrueba registroLogger = new();
@@ -134,37 +135,16 @@ public class IntegracionFlujoBidireccionalInfobipTest
         CrearBaseDatosAsync(MotorInfobipPrueba motor)
     {
         string cuenta = $"cuenta_infobip_{Guid.NewGuid():N}";
-        string variable = motor == MotorInfobipPrueba.PostgreSql
-            ? "MENSAJERIA_COMANDOS_CONEXION_POSTGRESQL"
-            : "MENSAJERIA_COMANDOS_CONEXION_SQLSERVER";
-        string conexion = LeerVariableObligatoria(variable);
-        string esquema = motor == MotorInfobipPrueba.PostgreSql
-            ? $"test_mensajeria_infobip_{Guid.NewGuid():N}"
-            : $"test_mensajeria_infobip_sql_{Guid.NewGuid():N}";
-
-        if (motor == MotorInfobipPrueba.PostgreSql)
-        {
-            MigradorMensajeria migrador = new();
-            await migrador.MigrarAsync(
-                MotorBaseDatosMigracion.PostgreSql,
-                conexion,
-                esquema,
-                incluirInfobip: true);
-        }
-        else
-        {
-            MigradorMensajeria migrador = new();
-            await migrador.MigrarAsync(
-                MotorBaseDatosMigracion.SqlServer,
-                conexion,
-                esquema,
-                incluirInfobip: true);
-        }
+        EsquemaPruebaMensajeria esquemaPrueba = await MigracionesPrueba.CrearAsync(
+            motor == MotorInfobipPrueba.PostgreSql
+                ? MotorBaseDatosMigracion.PostgreSql
+                : MotorBaseDatosMigracion.SqlServer,
+            "infobip",
+            incluirInfobip: true);
 
         return new ConfiguracionBaseDatosInfobipPrueba(
             motor,
-            conexion,
-            esquema,
+            esquemaPrueba,
             cuenta);
     }
 
@@ -332,9 +312,15 @@ public class IntegracionFlujoBidireccionalInfobipTest
 
     private sealed record ConfiguracionBaseDatosInfobipPrueba(
         MotorInfobipPrueba Motor,
-        string Conexion,
-        string Esquema,
-        string Cuenta);
+        EsquemaPruebaMensajeria EsquemaPrueba,
+        string Cuenta) : IAsyncDisposable
+    {
+        public string Conexion => EsquemaPrueba.ConnectionStringBase;
+
+        public string Esquema => EsquemaPrueba.Esquema;
+
+        public ValueTask DisposeAsync() => EsquemaPrueba.DisposeAsync();
+    }
 
     private sealed record EstadoPersistidoPrueba(
         long IDEnvioMensaje,

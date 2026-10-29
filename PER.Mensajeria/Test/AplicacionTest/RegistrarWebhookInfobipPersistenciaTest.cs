@@ -87,7 +87,7 @@ public class RegistrarWebhookInfobipPersistenciaTest
         }
         """;
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task RegistrarImagen_DebePersistirGrafoInfobipCompleto(
         MotorBaseDatosPrueba motor)
@@ -135,7 +135,7 @@ public class RegistrarWebhookInfobipPersistenciaTest
         Assert.Empty(await contexto.Mensajes.AsNoTracking().ToListAsync());
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task RegistrarTexto_DebePersistirGrafoInfobipCompleto(
         MotorBaseDatosPrueba motor)
@@ -182,7 +182,7 @@ public class RegistrarWebhookInfobipPersistenciaTest
         Assert.Empty(await contexto.Mensajes.AsNoTracking().ToListAsync());
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task RegistrarTextoDosVeces_DebeConservarUnSoloGrafoInfobip(
         MotorBaseDatosPrueba motor)
@@ -230,23 +230,10 @@ public class RegistrarWebhookInfobipPersistenciaTest
         return Assert.Single(webhook.Results);
     }
 
-    private static async Task<BaseDatosPrueba> CrearBaseDatosInfobipAsync(
+    private static Task<BaseDatosPrueba> CrearBaseDatosInfobipAsync(
         MotorBaseDatosPrueba motor)
     {
-        BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
-        MotorBaseDatosMigracion motorMigracion = motor switch
-        {
-            MotorBaseDatosPrueba.PostgreSql => MotorBaseDatosMigracion.PostgreSql,
-            MotorBaseDatosPrueba.SqlServer => MotorBaseDatosMigracion.SqlServer,
-            _ => throw new NotSupportedException($"Motor de base de datos no soportado: {motor}.")
-        };
-        MigradorMensajeria migrador = new();
-        await migrador.MigrarAsync(
-            motorMigracion,
-            baseDatos.ConnectionString,
-            baseDatos.Esquema,
-            incluirInfobip: true);
-        return baseDatos;
+        return BaseDatosPrueba.CrearAsync(motor, incluirInfobip: true);
     }
 
     private static async Task<DTOResultadoRecepcionMensajeInfobip> RegistrarAsync(

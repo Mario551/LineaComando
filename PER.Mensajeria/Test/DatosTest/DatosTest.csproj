@@ -21,6 +21,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Datos\Datos.csproj" />
+    <ProjectReference Include="..\..\..\LineaComando\LineaComando.Migraciones\LineaComando.Migraciones.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Comun\**\*.cs" LinkBase="Comun" />
   </ItemGroup>
 
 </Project>

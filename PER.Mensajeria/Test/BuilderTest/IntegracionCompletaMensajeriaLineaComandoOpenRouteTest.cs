@@ -54,7 +54,7 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenRouteTest
         }
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(Motores))]
     public async Task FlujoCompleto_BuilderLineaComandoMensajeriaOpenRoute_DebeRegistrarSalida(MotorIntegracionCompletaPrueba motor)
     {
@@ -62,7 +62,8 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenRouteTest
             "OPENROUTE_MENSAJERIA",
             "La variable de entorno OPENROUTE_MENSAJERIA es obligatoria para el test de integración real con OpenRouter.");
         string promptAgente = CrearPromptAgenteIntegracionOpenRouter();
-        ConfiguracionBaseDatosPrueba baseDatos = CrearConfiguracionBaseDatos(motor);
+        await using ConfiguracionBaseDatosPrueba baseDatos =
+            await CrearConfiguracionBaseDatosAsync(motor);
         RegistroIntegracionMensajeriaPrueba registro = new();
         RegistroLoggerPrueba registroLogger = new(output);
         ServiceCollection servicios = new();
@@ -106,19 +107,6 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenRouteTest
         lineaComandoBuilder.Build();
 
         await using ServiceProvider serviceProvider = servicios.BuildServiceProvider();
-        await new MigradorLineaComando(
-            baseDatos.Motor == MotorIntegracionCompletaPrueba.PostgreSql
-                ? MotorBaseDatosLineaComando.PostgreSql
-                : MotorBaseDatosLineaComando.SqlServer,
-            baseDatos.ConnectionStringBase,
-            baseDatos.Esquema).MigrarAsync();
-        await new MigradorMensajeria().MigrarAsync(
-            baseDatos.Motor == MotorIntegracionCompletaPrueba.PostgreSql
-                ? MotorBaseDatosMigracion.PostgreSql
-                : MotorBaseDatosMigracion.SqlServer,
-            baseDatos.ConnectionStringBase,
-            baseDatos.Esquema,
-            incluirInfobip: false);
         await serviceProvider.InicializarLineaComandoAsync();
         await CrearCuentaCanalAsync(serviceProvider, baseDatos.CuentaCanal);
         CicloAnteriorPrueba cicloAnterior = await CrearCicloAnteriorAsync(

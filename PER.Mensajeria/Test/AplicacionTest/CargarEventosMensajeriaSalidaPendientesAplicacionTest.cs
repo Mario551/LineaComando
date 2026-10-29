@@ -10,7 +10,7 @@ namespace AplicacionTest;
 
 public class CargarEventosMensajeriaSalidaPendientesAplicacionTest
 {
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_DebeCargarSoloPendientesEnOrden(
         MotorBaseDatosPrueba motor)

@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using PER.Mensajeria.Datos.Infobip.Migraciones;
 
 namespace PER.Mensajeria.Datos.Migraciones;
@@ -38,6 +40,47 @@ public sealed class MigradorMensajeria
             cadenaConexion,
             esquemaNormalizado);
         await contextoInfobip.Database.MigrateAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Aplica las migraciones de un componente hasta <paramref name="migracionDestino"/> (incluida).
+    /// El nombre no lleva el prefijo de fecha, por ejemplo <c>0000_Inicial</c>.
+    /// </summary>
+    public async Task MigrarHastaAsync(
+        MotorBaseDatosMigracion motor,
+        string cadenaConexion,
+        string esquema,
+        ComponenteMigracion componente,
+        string migracionDestino,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(cadenaConexion);
+        ArgumentException.ThrowIfNullOrWhiteSpace(esquema);
+        ArgumentException.ThrowIfNullOrWhiteSpace(migracionDestino);
+        string esquemaNormalizado = esquema.Trim();
+
+        await using DbContext contexto = componente == ComponenteMigracion.Infobip
+            ? CrearContextoInfobip(motor, cadenaConexion, esquemaNormalizado)
+            : CrearContextoMensajeria(motor, cadenaConexion, esquemaNormalizado);
+
+        IReadOnlyDictionary<string, System.Reflection.TypeInfo> migraciones = contexto
+            .GetService<IMigrationsAssembly>()
+            .Migrations;
+        string? idCompleto = migraciones.Keys.FirstOrDefault(migracion =>
+            string.Equals(migracion, migracionDestino, StringComparison.Ordinal)
+            || migracion.EndsWith("_" + migracionDestino, StringComparison.Ordinal));
+
+        if (idCompleto is null)
+        {
+            string disponibles = string.Join(
+                ", ",
+                migraciones.Keys.Select(QuitarPrefijoFecha).Order(StringComparer.Ordinal));
+            throw new InvalidOperationException(
+                $"La migracion '{migracionDestino}' no existe en el componente {componente}. "
+                + $"Migraciones disponibles: {disponibles}.");
+        }
+
+        await contexto.GetService<IMigrator>().MigrateAsync(idCompleto, cancellationToken);
     }
 
     public async Task<IReadOnlyList<string>> ObtenerPendientesAsync(

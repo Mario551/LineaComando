@@ -37,7 +37,7 @@ public class EjecucionComandoContextoAplicacionTest
         }
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task ReanudarActivaAsync_Preparada_DebeEncolarYCompletar(
         MotorBaseDatosPrueba motor)
@@ -61,7 +61,7 @@ public class EjecucionComandoContextoAplicacionTest
         await AssertIntentosAsync(baseDatos, contextoPrueba.Solicitud.IDProcesamientoInternoMensaje, 1, "completada");
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(MotoresYEstadosRecuperables))]
     public async Task ReanudarActivaAsync_EncoladaRecuperable_DebeEsperarMismoIdentificadorSinReencolar(
         MotorBaseDatosPrueba motor,
@@ -90,7 +90,7 @@ public class EjecucionComandoContextoAplicacionTest
         await AssertIntentosAsync(baseDatos, contextoPrueba.Solicitud.IDProcesamientoInternoMensaje, 1, "completada");
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task ReanudarActivaAsync_ExternaFallida_DebeRegistrarToolYNoReencolar(
         MotorBaseDatosPrueba motor)
@@ -117,7 +117,7 @@ public class EjecucionComandoContextoAplicacionTest
         await AssertIntentosAsync(baseDatos, contextoPrueba.Solicitud.IDProcesamientoInternoMensaje, 1, "fallida");
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(MotoresYEscenariosReintento))]
     public async Task ReanudarActivaAsync_EjecucionNoContinuable_DebeCrearHijaYRelanzar(
         MotorBaseDatosPrueba motor,
@@ -176,7 +176,7 @@ public class EjecucionComandoContextoAplicacionTest
         Assert.NotEqual(identificador, intentos[1].IdentificadorExterno);
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task ReanudarActivaAsync_DebeDisponerUnitOfWorkAntesDeLlamadasExternas(
         MotorBaseDatosPrueba motor)

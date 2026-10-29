@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Threading.Channels;
+using Comun;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +17,7 @@ using PER.Comandos.LineaComandos.Registro;
 using PER.Mensajeria.API.Comunicacion;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Datos.Contexto;
+using PER.Mensajeria.Datos.Migraciones;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.DTO;
 using Xunit;
@@ -437,25 +439,21 @@ public static class IntegracionCompletaMensajeriaLineaComandoEscenarioPrueba
         }
     }
 
-    internal static ConfiguracionBaseDatosPrueba CrearConfiguracionBaseDatos(MotorIntegracionCompletaPrueba motor)
+    internal static async Task<ConfiguracionBaseDatosPrueba> CrearConfiguracionBaseDatosAsync(
+        MotorIntegracionCompletaPrueba motor,
+        CancellationToken ct = default)
     {
-        if (motor == MotorIntegracionCompletaPrueba.PostgreSql)
-        {
-            return new ConfiguracionBaseDatosPrueba(
-                motor,
-                LeerVariableObligatoria(
-                    "MENSAJERIA_COMANDOS_CONEXION_POSTGRESQL",
-                    "La variable de entorno MENSAJERIA_COMANDOS_CONEXION_POSTGRESQL es obligatoria para el test completo con PostgreSQL."),
-                $"test_mensajeria_full_{Guid.NewGuid():N}",
-                $"cuenta_full_{Guid.NewGuid():N}");
-        }
+        EsquemaPruebaMensajeria esquemaPrueba = await MigracionesPrueba.CrearAsync(
+            motor == MotorIntegracionCompletaPrueba.PostgreSql
+                ? MotorBaseDatosMigracion.PostgreSql
+                : MotorBaseDatosMigracion.SqlServer,
+            "full",
+            incluirLineaComando: true,
+            ct: ct);
 
         return new ConfiguracionBaseDatosPrueba(
             motor,
-            LeerVariableObligatoria(
-                "MENSAJERIA_COMANDOS_CONEXION_SQLSERVER",
-                "La variable de entorno MENSAJERIA_COMANDOS_CONEXION_SQLSERVER es obligatoria para el test completo con SQL Server."),
-            $"test_mensajeria_full_sql_{Guid.NewGuid():N}",
+            esquemaPrueba,
             $"cuenta_full_{Guid.NewGuid():N}");
     }
 
@@ -475,9 +473,15 @@ public static class IntegracionCompletaMensajeriaLineaComandoEscenarioPrueba
 
     internal sealed record ConfiguracionBaseDatosPrueba(
         MotorIntegracionCompletaPrueba Motor,
-        string ConnectionStringBase,
-        string Esquema,
-        string CuentaCanal);
+        EsquemaPruebaMensajeria EsquemaPrueba,
+        string CuentaCanal) : IAsyncDisposable
+    {
+        public string ConnectionStringBase => EsquemaPrueba.ConnectionStringBase;
+
+        public string Esquema => EsquemaPrueba.Esquema;
+
+        public ValueTask DisposeAsync() => EsquemaPrueba.DisposeAsync();
+    }
 
     internal sealed record ResultadoFlujoCompletoPrueba(
         DAOProcesamientoInternoMensaje Procesamiento,

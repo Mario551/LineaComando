@@ -10,7 +10,7 @@ namespace AplicacionTest;
 
 public class RegistrarMensajeEntranteAplicacionTest
 {
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_MensajeNuevo_DebePersistirMensajeYCrearProcesamientoPendiente(MotorBaseDatosPrueba motor)
     {
@@ -39,7 +39,7 @@ public class RegistrarMensajeEntranteAplicacionTest
         Assert.Equal(1, await contexto.ConversacionesParticipantes.CountAsync());
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_MensajeDuplicado_NoDebeDuplicarMensajeNiProcesamiento(MotorBaseDatosPrueba motor)
     {
@@ -62,7 +62,7 @@ public class RegistrarMensajeEntranteAplicacionTest
         Assert.Equal(1, await contexto.ProcesamientosInternosMensaje.CountAsync());
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_MensajeMultimedia_DebeRegistrarReferenciaDeArchivo(MotorBaseDatosPrueba motor)
     {
@@ -91,7 +91,7 @@ public class RegistrarMensajeEntranteAplicacionTest
         Assert.Equal("s3", archivo.ProveedorAlmacenamiento);
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_LineaActivaDentroDelUmbral_DebeReutilizarLinea(MotorBaseDatosPrueba motor)
     {
@@ -115,7 +115,7 @@ public class RegistrarMensajeEntranteAplicacionTest
         Assert.Equal(1, await contexto.LineasConversacion.CountAsync(lineaActual => lineaActual.Activa));
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_LineaActivaFueraDelUmbral_DebeInactivarLineaAnteriorYCrearNueva(MotorBaseDatosPrueba motor)
     {

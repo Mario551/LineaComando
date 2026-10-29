@@ -9,7 +9,7 @@ namespace AplicacionTest;
 
 public class CargarEventosMensajeriaPendientesAplicacionTest
 {
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_ProcesamientoPendiente_DebeCrearEventoMensajeriaEntrada(MotorBaseDatosPrueba motor)
     {
@@ -27,7 +27,7 @@ public class CargarEventosMensajeriaPendientesAplicacionTest
         Assert.True(evento.IDConversacion > 0);
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_ProcesamientoEnProceso_DebeCrearEventoMensajeriaEntrada(MotorBaseDatosPrueba motor)
     {
@@ -43,7 +43,7 @@ public class CargarEventosMensajeriaPendientesAplicacionTest
         Assert.Equal("en_proceso", evento.IDEstadoProcesamientoInternoMensaje);
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_ProcesadoYError_NoDebeCrearEventosMensajeria(MotorBaseDatosPrueba motor)
     {
@@ -57,7 +57,7 @@ public class CargarEventosMensajeriaPendientesAplicacionTest
         Assert.Empty(eventos);
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_ProcesamientosPendientes_DebeConservarOrdenPorFechaEId(MotorBaseDatosPrueba motor)
     {

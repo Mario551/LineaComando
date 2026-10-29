@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/Test/">
+    <Project Path="../Test/MigracionesE2ETest/MigracionesE2ETest.csproj" />
     <Project Path="Test/APITest/APITest.csproj" />
     <Project Path="Test/AplicacionTest/AplicacionTest.csproj" />
     <Project Path="Test/BuilderTest/BuilderTest.csproj" />

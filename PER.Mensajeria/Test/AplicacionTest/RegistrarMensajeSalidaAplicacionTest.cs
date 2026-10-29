@@ -8,7 +8,7 @@ namespace AplicacionTest;
 
 public class RegistrarMensajeSalidaAplicacionTest
 {
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_MensajeSalida_DebeCrearMensajeSalidaYEnvioPendiente(MotorBaseDatosPrueba motor)
     {
@@ -31,7 +31,7 @@ public class RegistrarMensajeSalidaAplicacionTest
         Assert.Equal("pendiente", envio.IDEstadoEnvioMensaje);
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_LineaNoPerteneceAConversacion_DebeFallar(MotorBaseDatosPrueba motor)
     {

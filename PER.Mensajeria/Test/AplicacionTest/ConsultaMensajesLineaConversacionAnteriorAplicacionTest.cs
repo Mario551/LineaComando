@@ -8,7 +8,7 @@ namespace AplicacionTest;
 
 public class ConsultaMensajesLineaConversacionAnteriorAplicacionTest
 {
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task ObtenerCicloAsync_DebeRecuperarProcesamientosAnterioresCompletosSinCopiarMensajes(
         MotorBaseDatosPrueba motor)

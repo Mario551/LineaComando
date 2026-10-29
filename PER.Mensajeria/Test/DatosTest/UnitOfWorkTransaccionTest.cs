@@ -1,6 +1,6 @@
+using Comun;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Npgsql;
 using PER.Mensajeria.Datos.Configuracion;
 using PER.Mensajeria.Datos.Contexto;
 using PER.Mensajeria.Datos.Migraciones;
@@ -20,11 +20,11 @@ public class UnitOfWorkTransaccionTest
         }
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(Motores))]
     public async Task BeginTransactionAsync_ConTransaccionActiva_DebeFallar(MotorBaseDatosTransaccionPrueba motor)
     {
-        BaseDatosTransaccionPrueba baseDatos = await CrearBaseDePruebaAsync(motor);
+        await using BaseDatosTransaccionPrueba baseDatos = await CrearBaseDePruebaAsync(motor);
 
         await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
         UnitOfWork unitOfWork = new(contexto);
@@ -37,11 +37,11 @@ public class UnitOfWorkTransaccionTest
         await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(Motores))]
     public async Task CommitTransactionAsync_DebePersistirCambios(MotorBaseDatosTransaccionPrueba motor)
     {
-        BaseDatosTransaccionPrueba baseDatos = await CrearBaseDePruebaAsync(motor);
+        await using BaseDatosTransaccionPrueba baseDatos = await CrearBaseDePruebaAsync(motor);
         string cuenta = $"commit_{Guid.NewGuid():N}";
 
         await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
@@ -79,11 +79,11 @@ public class UnitOfWorkTransaccionTest
         Assert.True(existe);
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(Motores))]
     public async Task RollbackTransactionAsync_DebeRevertirCambios(MotorBaseDatosTransaccionPrueba motor)
     {
-        BaseDatosTransaccionPrueba baseDatos = await CrearBaseDePruebaAsync(motor);
+        await using BaseDatosTransaccionPrueba baseDatos = await CrearBaseDePruebaAsync(motor);
         string cuenta = $"rollback_{Guid.NewGuid():N}";
 
         await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
@@ -111,75 +111,20 @@ public class UnitOfWorkTransaccionTest
         Assert.False(existe);
     }
 
-    private static Task<BaseDatosTransaccionPrueba> CrearBaseDePruebaAsync(MotorBaseDatosTransaccionPrueba motor)
+    private static async Task<BaseDatosTransaccionPrueba> CrearBaseDePruebaAsync(
+        MotorBaseDatosTransaccionPrueba motor)
     {
-        return motor switch
+        MotorBaseDatosMigracion motorMigracion = motor switch
         {
-            MotorBaseDatosTransaccionPrueba.PostgreSql => CrearPostgreSqlPruebaAsync(),
-            MotorBaseDatosTransaccionPrueba.SqlServer => CrearSqlServerPruebaAsync(),
+            MotorBaseDatosTransaccionPrueba.PostgreSql => MotorBaseDatosMigracion.PostgreSql,
+            MotorBaseDatosTransaccionPrueba.SqlServer => MotorBaseDatosMigracion.SqlServer,
             _ => throw new NotSupportedException($"Motor de base de datos no soportado: {motor}.")
         };
-    }
+        EsquemaPruebaMensajeria esquemaPrueba = await MigracionesPrueba.CrearAsync(
+            motorMigracion,
+            "transaccion");
 
-    private static async Task<BaseDatosTransaccionPrueba> CrearPostgreSqlPruebaAsync()
-    {
-        string connectionString = LeerConnectionStringPostgreSql();
-        string esquema = $"test_mensajeria_{Guid.NewGuid():N}";
-        MigradorMensajeria migrador = new();
-        await migrador.MigrarAsync(
-            MotorBaseDatosMigracion.PostgreSql,
-            connectionString,
-            esquema,
-            incluirInfobip: false);
-
-        NpgsqlConnectionStringBuilder builder = new(connectionString)
-        {
-            SearchPath = esquema
-        };
-
-        return new BaseDatosTransaccionPrueba(
-            MotorBaseDatosTransaccionPrueba.PostgreSql,
-            builder.ConnectionString,
-            esquema);
-    }
-
-    private static async Task<BaseDatosTransaccionPrueba> CrearSqlServerPruebaAsync()
-    {
-        string connectionString = LeerConnectionStringSqlServer();
-        string esquema = $"test_mensajeria_sql_{Guid.NewGuid():N}";
-        MigradorMensajeria migrador = new();
-        await migrador.MigrarAsync(
-            MotorBaseDatosMigracion.SqlServer,
-            connectionString,
-            esquema,
-            incluirInfobip: false);
-
-        return new BaseDatosTransaccionPrueba(
-            MotorBaseDatosTransaccionPrueba.SqlServer,
-            connectionString,
-            esquema);
-    }
-
-    private static string LeerConnectionStringPostgreSql()
-    {
-        string? connectionString = Environment.GetEnvironmentVariable("MENSAJERIA_COMANDOS_CONEXION_POSTGRESQL");
-
-        Assert.False(
-            string.IsNullOrWhiteSpace(connectionString),
-            "La variable de entorno MENSAJERIA_COMANDOS_CONEXION_POSTGRESQL es obligatoria para los tests funcionales con PostgreSQL.");
-
-        return connectionString!;
-    }
-
-    private static string LeerConnectionStringSqlServer()
-    {
-        string? connectionString = Environment.GetEnvironmentVariable("MENSAJERIA_COMANDOS_CONEXION_SQLSERVER");
-
-        Assert.False(
-            string.IsNullOrWhiteSpace(connectionString),
-            "La variable de entorno MENSAJERIA_COMANDOS_CONEXION_SQLSERVER es obligatoria para los tests funcionales con SQL Server.");
-
-        return connectionString!;
+        return new BaseDatosTransaccionPrueba(motor, esquemaPrueba);
     }
 
     public enum MotorBaseDatosTransaccionPrueba
@@ -188,20 +133,28 @@ public class UnitOfWorkTransaccionTest
         SqlServer
     }
 
-    private sealed class BaseDatosTransaccionPrueba
+    private sealed class BaseDatosTransaccionPrueba : IAsyncDisposable
     {
-        public BaseDatosTransaccionPrueba(MotorBaseDatosTransaccionPrueba motor, string connectionString, string esquema)
+        private readonly EsquemaPruebaMensajeria _esquemaPrueba;
+
+        public BaseDatosTransaccionPrueba(
+            MotorBaseDatosTransaccionPrueba motor,
+            EsquemaPruebaMensajeria esquemaPrueba)
         {
             Motor = motor;
-            ConnectionString = connectionString;
-            Esquema = esquema;
+            _esquemaPrueba = esquemaPrueba;
         }
 
         public MotorBaseDatosTransaccionPrueba Motor { get; }
 
-        public string ConnectionString { get; }
+        public string ConnectionString => _esquemaPrueba.ConnectionString;
 
-        public string Esquema { get; }
+        public string Esquema => _esquemaPrueba.Esquema;
+
+        public ValueTask DisposeAsync()
+        {
+            return _esquemaPrueba.DisposeAsync();
+        }
 
         public MensajeriaContextoDB CrearContexto()
         {

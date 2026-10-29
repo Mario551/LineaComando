@@ -10,7 +10,7 @@ namespace AplicacionTest;
 
 public class RegistrarResultadoEnvioMensajeAplicacionTest
 {
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_ResultadoEnviado_DebeCerrarEnvio(
         MotorBaseDatosPrueba motor)
@@ -39,7 +39,7 @@ public class RegistrarResultadoEnvioMensajeAplicacionTest
         Assert.Null(envioActual.Error);
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_ResultadoFallido_DebeCerrarEnvioConError(
         MotorBaseDatosPrueba motor)
@@ -69,7 +69,7 @@ public class RegistrarResultadoEnvioMensajeAplicacionTest
         Assert.Null(envioActual.FechaEnviado);
     }
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_EnvioYaTerminal_DebeSerIdempotente(
         MotorBaseDatosPrueba motor)
