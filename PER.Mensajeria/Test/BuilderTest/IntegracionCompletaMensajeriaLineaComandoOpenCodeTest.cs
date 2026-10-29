@@ -165,9 +165,6 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenCodeTest
             .AgregarWorkerMensajeria<
                 ComunicacionMensajeriaIntegracionPrueba>());
 
-        ReconfigurarMensajeriaContextoDBParaEsquemaPrueba(
-            servicios,
-            baseDatos);
         lineaComandoBuilder.Build();
 
         await using ServiceProvider serviceProvider =

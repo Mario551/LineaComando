@@ -4,11 +4,9 @@ using System.Text.Json;
 using BuilderTest.Infraestructura;
 using Comun;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Npgsql;
 using PER.Mensajeria.API.Infobip;
 using PER.Mensajeria.API.Comunicacion;
 using PER.Mensajeria.Aplicacion.Contexto;
@@ -61,8 +59,6 @@ public class IntegracionFlujoBidireccionalInfobipTest
         servicios
             .AddHttpClient<IInfobipWhatsAppCliente, InfobipWhatsAppCliente>()
             .ConfigurePrimaryHttpMessageHandler(() => handler);
-        ReconfigurarContextoPorEsquema(servicios, baseDatos);
-
         await using ServiceProvider proveedor = servicios.BuildServiceProvider(
             new ServiceProviderOptions
             {
@@ -162,8 +158,6 @@ public class IntegracionFlujoBidireccionalInfobipTest
         servicios
             .AddHttpClient<IInfobipWhatsAppCliente, InfobipWhatsAppCliente>()
             .ConfigurePrimaryHttpMessageHandler(() => handler);
-        ReconfigurarContextoPorEsquema(servicios, baseDatos);
-
         await using ServiceProvider proveedor = servicios.BuildServiceProvider(
             new ServiceProviderOptions
             {
@@ -260,41 +254,6 @@ public class IntegracionFlujoBidireccionalInfobipTest
         }
 
         builder.UsarSqlServer(baseDatos.Conexion, baseDatos.Esquema);
-    }
-
-    private static void ReconfigurarContextoPorEsquema(
-        IServiceCollection servicios,
-        ConfiguracionBaseDatosInfobipPrueba baseDatos)
-    {
-        for (int indice = servicios.Count - 1; indice >= 0; indice--)
-        {
-            Type tipo = servicios[indice].ServiceType;
-
-            if (tipo == typeof(MensajeriaContextoDB)
-                || tipo == typeof(DbContextOptions<MensajeriaContextoDB>)
-                || tipo == typeof(DbContextOptions))
-            {
-                servicios.RemoveAt(indice);
-            }
-        }
-
-        servicios.AddDbContext<MensajeriaContextoDB>(opciones =>
-        {
-            opciones.ReplaceService<IModelCacheKeyFactory,
-                ModeloCacheInfobipPrueba>();
-
-            if (baseDatos.Motor == MotorInfobipPrueba.PostgreSql)
-            {
-                NpgsqlConnectionStringBuilder builder = new(baseDatos.Conexion)
-                {
-                    SearchPath = baseDatos.Esquema
-                };
-                opciones.UseNpgsql(builder.ConnectionString);
-                return;
-            }
-
-            opciones.UseSqlServer(baseDatos.Conexion);
-        });
     }
 
     private static async Task CrearCuentaCanalAsync(
@@ -628,12 +587,4 @@ public class IntegracionFlujoBidireccionalInfobipTest
         string? EsquemaAutorizacion,
         string? CredencialAutorizacion,
         string Cuerpo);
-
-    private sealed class ModeloCacheInfobipPrueba : IModelCacheKeyFactory
-    {
-        public object Create(DbContext context, bool designTime)
-        {
-            return (context.GetType(), context.ContextId.InstanceId, designTime);
-        }
-    }
 }

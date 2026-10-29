@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
@@ -592,6 +593,103 @@ public class MensajeriaBuilderTest
         Assert.Equal("mensajeria_test", builderConexion.SearchPath);
         Assert.Equal("mensajeria_test", contexto.Model.GetDefaultSchema());
         Assert.Single(lineaComandoBuilder.InicializadoresExternos);
+    }
+
+    [Fact]
+    public void AgregarMensajeria_ConEsquemaPropio_DebeUsarloYRegistrarUnSoloContexto()
+    {
+        ServiceCollection servicios = new();
+        LineaComandoBuilder lineaComandoBuilder = new(servicios);
+        lineaComandoBuilder.UsePostgresql(
+            "Host=localhost;Database=lineacomando;Username=postgres;Password=123456789;Application Name=linea_comando",
+            "mensajeria_linea_comando");
+
+        lineaComandoBuilder.AgregarMensajeria(mensajeria =>
+            mensajeria.UsarPostgreSQL(
+                "Host=localhost;Database=lineacomando;Username=postgres;Password=123456789;Application Name=mensajeria_propia",
+                "msj"));
+
+        Assert.Single(
+            servicios,
+            descriptor => descriptor.ServiceType == typeof(DbContextOptions<MensajeriaContextoDB>));
+        Assert.Single(
+            servicios,
+            descriptor => descriptor.ServiceType == typeof(MensajeriaContextoDB));
+        Assert.Single(
+            servicios,
+            descriptor => descriptor.ServiceType
+                == typeof(IDbContextOptionsConfiguration<MensajeriaContextoDB>));
+        Assert.Single(
+            servicios,
+            descriptor => descriptor.ServiceType == typeof(DbContextOptions));
+
+        using ServiceProvider serviceProvider = servicios.BuildServiceProvider();
+        using MensajeriaContextoDB contexto =
+            serviceProvider.GetRequiredService<MensajeriaContextoDB>();
+        NpgsqlConnectionStringBuilder conexion =
+            new(contexto.Database.GetDbConnection().ConnectionString);
+
+        Assert.Equal("msj", conexion.SearchPath);
+        Assert.Equal("mensajeria_propia", conexion.ApplicationName);
+        Assert.Equal("msj", contexto.Model.GetDefaultSchema());
+    }
+
+    [Fact]
+    public void UsarPostgreSQL_DosVeces_DebeQuedarSoloLaUltima()
+    {
+        ServiceCollection servicios = new();
+        servicios.AgregarMensajeria(mensajeria =>
+        {
+            mensajeria.UsarPostgreSQL(
+                "Host=localhost;Database=primera;Username=postgres;Password=123456789;Application Name=primera",
+                "esquema_primero");
+            mensajeria.UsarPostgreSQL(
+                "Host=localhost;Database=segunda;Username=postgres;Password=123456789;Application Name=segunda",
+                "esquema_segundo");
+        });
+
+        Assert.Single(
+            servicios,
+            descriptor => descriptor.ServiceType == typeof(DbContextOptions<MensajeriaContextoDB>));
+        Assert.Single(
+            servicios,
+            descriptor => descriptor.ServiceType == typeof(MensajeriaContextoDB));
+        Assert.Single(
+            servicios,
+            descriptor => descriptor.ServiceType
+                == typeof(IDbContextOptionsConfiguration<MensajeriaContextoDB>));
+        Assert.Single(
+            servicios,
+            descriptor => descriptor.ServiceType == typeof(DbContextOptions));
+
+        using ServiceProvider serviceProvider = servicios.BuildServiceProvider();
+        using MensajeriaContextoDB contexto =
+            serviceProvider.GetRequiredService<MensajeriaContextoDB>();
+        NpgsqlConnectionStringBuilder conexion =
+            new(contexto.Database.GetDbConnection().ConnectionString);
+
+        Assert.Equal("segunda", conexion.Database);
+        Assert.Equal("segunda", conexion.ApplicationName);
+        Assert.Equal("esquema_segundo", conexion.SearchPath);
+        Assert.Equal("esquema_segundo", contexto.Model.GetDefaultSchema());
+    }
+
+    [Fact]
+    public void AgregarMensajeria_MotorDistintoAlDeLineaComando_DebeFallar()
+    {
+        ServiceCollection servicios = new();
+        LineaComandoBuilder lineaComandoBuilder = new(servicios);
+        lineaComandoBuilder.UsePostgresql(
+            "Host=localhost;Database=lineacomando;Username=postgres;Password=123456789",
+            "linea_comando");
+
+        InvalidOperationException excepcion = Assert.Throws<InvalidOperationException>(() =>
+            lineaComandoBuilder.AgregarMensajeria(mensajeria =>
+                mensajeria.UsarSqlServer(
+                    "Server=localhost;Database=lineacomando;User Id=sa;Password=ClaveTemporal123;TrustServerCertificate=True",
+                    "mensajeria_sql")));
+
+        Assert.Contains("mismo motor", excepcion.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

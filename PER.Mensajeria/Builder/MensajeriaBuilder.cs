@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
@@ -28,6 +29,7 @@ using PER.Mensajeria.Builder.Worker;
 using PER.Mensajeria.Datos.Contexto;
 using PER.Mensajeria.Datos.Esquema;
 using PER.Mensajeria.Datos.Infobip.Esquema;
+using PER.Mensajeria.Datos.Migraciones;
 using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Servicio.Infobip;
 using PER.Mensajeria.Servicio.Mensaje;
@@ -38,12 +40,18 @@ namespace PER.Mensajeria.Builder;
 public class MensajeriaBuilder : IMensajeriaBuilder
 {
     private readonly IServiceCollection servicios;
+    private readonly List<ServiceDescriptor> descriptoresOpcionesDbContext = [];
 
     public MensajeriaBuilder(IServiceCollection servicios)
     {
         this.servicios = servicios;
         RegistrarServiciosBase();
     }
+
+    internal bool BaseDatosConfigurada { get; private set; }
+
+    internal ProveedorBaseDatosMensajeria ProveedorBaseDatos { get; private set; } =
+        ProveedorBaseDatosMensajeria.NoConfigurado;
 
     public IMensajeriaBuilder UsarPostgreSQL(string cadenaConexion)
     {
@@ -60,7 +68,13 @@ public class MensajeriaBuilder : IMensajeriaBuilder
             CadenaConexion = cadenaConexion,
             Esquema = esquema
         });
-        servicios.AddDbContext<MensajeriaContextoDB>(opciones => opciones.UseNpgsql(cadenaConexionFinal));
+        RegistrarContexto(opciones =>
+        {
+            opciones.UseNpgsql(cadenaConexionFinal);
+            opciones.ReplaceService<IModelCacheKeyFactory, ModeloCachePorEsquema>();
+        });
+        BaseDatosConfigurada = true;
+        ProveedorBaseDatos = ProveedorBaseDatosMensajeria.PostgreSql;
         return this;
     }
 
@@ -78,7 +92,13 @@ public class MensajeriaBuilder : IMensajeriaBuilder
             CadenaConexion = cadenaConexion,
             Esquema = esquema
         });
-        servicios.AddDbContext<MensajeriaContextoDB>(opciones => opciones.UseSqlServer(cadenaConexion));
+        RegistrarContexto(opciones =>
+        {
+            opciones.UseSqlServer(cadenaConexion);
+            opciones.ReplaceService<IModelCacheKeyFactory, ModeloCachePorEsquema>();
+        });
+        BaseDatosConfigurada = true;
+        ProveedorBaseDatos = ProveedorBaseDatosMensajeria.SqlServer;
         return this;
     }
 
@@ -349,6 +369,43 @@ public class MensajeriaBuilder : IMensajeriaBuilder
             if (servicios[indice].ServiceType == tipoServicio)
             {
                 servicios.RemoveAt(indice);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Registra un unico <see cref="MensajeriaContextoDB"/>. Si ya habia uno (por ejemplo,
+    /// porque el host llamo dos veces a <c>UsarPostgreSQL</c>/<c>UsarSqlServer</c>), quita
+    /// todo lo que registro <c>AddDbContext</c> antes de volver a registrarlo, de modo que
+    /// solo quede la ultima configuracion.
+    /// </summary>
+    private void RegistrarContexto(Action<DbContextOptionsBuilder> configurarOpciones)
+    {
+        RemoverServicios<MensajeriaContextoDB>();
+        RemoverServicios<DbContextOptions<MensajeriaContextoDB>>();
+        RemoverServicios<IDbContextOptionsConfiguration<MensajeriaContextoDB>>();
+
+        foreach (ServiceDescriptor descriptor in descriptoresOpcionesDbContext)
+        {
+            servicios.Remove(descriptor);
+        }
+
+        descriptoresOpcionesDbContext.Clear();
+
+        HashSet<ServiceDescriptor> opcionesPrevias = servicios
+            .Where(descriptor => descriptor.ServiceType == typeof(DbContextOptions))
+            .ToHashSet();
+
+        servicios.AddDbContext<MensajeriaContextoDB>(configurarOpciones);
+
+        // AddDbContext anade un DbContextOptions no generico por cada registro y no lo
+        // reemplaza; se recuerda el de este contexto para quitarlo en la proxima llamada.
+        foreach (ServiceDescriptor descriptor in servicios)
+        {
+            if (descriptor.ServiceType == typeof(DbContextOptions)
+                && !opcionesPrevias.Contains(descriptor))
+            {
+                descriptoresOpcionesDbContext.Add(descriptor);
             }
         }
     }

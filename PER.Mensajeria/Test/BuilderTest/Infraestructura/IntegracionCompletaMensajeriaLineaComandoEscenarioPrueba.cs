@@ -2,11 +2,9 @@ using System.Text.Json;
 using System.Threading.Channels;
 using Comun;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Npgsql;
 using PER.Comandos.LineaComandos.Atributo;
 using PER.Comandos.LineaComandos.Builder;
 using PER.Comandos.LineaComandos.BuilderInicializador;
@@ -56,37 +54,6 @@ public static class IntegracionCompletaMensajeriaLineaComandoEscenarioPrueba
         }
 
         builder.UseSqlServer(baseDatos.ConnectionStringBase, baseDatos.Esquema);
-    }
-
-    internal static void ReconfigurarMensajeriaContextoDBParaEsquemaPrueba(IServiceCollection servicios, ConfiguracionBaseDatosPrueba baseDatos)
-    {
-        for (int indice = servicios.Count - 1; indice >= 0; indice--)
-        {
-            Type tipoServicio = servicios[indice].ServiceType;
-            if (tipoServicio == typeof(MensajeriaContextoDB)
-                || tipoServicio == typeof(DbContextOptions<MensajeriaContextoDB>)
-                || tipoServicio == typeof(DbContextOptions))
-            {
-                servicios.RemoveAt(indice);
-            }
-        }
-
-        servicios.AddDbContext<MensajeriaContextoDB>(opciones =>
-        {
-            opciones.ReplaceService<IModelCacheKeyFactory, ModeloCachePorContextoIntegracionPrueba>();
-
-            if (baseDatos.Motor == MotorIntegracionCompletaPrueba.PostgreSql)
-            {
-                NpgsqlConnectionStringBuilder builderConexion = new(baseDatos.ConnectionStringBase)
-                {
-                    SearchPath = baseDatos.Esquema
-                };
-                opciones.UseNpgsql(builderConexion.ConnectionString);
-                return;
-            }
-
-            opciones.UseSqlServer(baseDatos.ConnectionStringBase);
-        });
     }
 
     internal static async Task CrearCuentaCanalAsync(IServiceProvider serviceProvider, string cuenta)
@@ -559,14 +526,6 @@ public static class IntegracionCompletaMensajeriaLineaComandoEscenarioPrueba
                 IDEnvioMensaje = mensaje.IDEnvioMensaje,
                 Estado = "enviado"
             });
-        }
-    }
-
-    internal sealed class ModeloCachePorContextoIntegracionPrueba : IModelCacheKeyFactory
-    {
-        public object Create(DbContext context, bool designTime)
-        {
-            return (context.GetType(), context.ContextId.InstanceId, designTime);
         }
     }
 

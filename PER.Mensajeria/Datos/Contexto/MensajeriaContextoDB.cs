@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 
 namespace PER.Mensajeria.Datos.Contexto;
 
-public class MensajeriaContextoDB : DbContext
+public class MensajeriaContextoDB : DbContext, IContextoConEsquema
 {
     private readonly ConfiguracionMensajeriaContextoDB configuracion;
 
@@ -20,6 +20,9 @@ public class MensajeriaContextoDB : DbContext
     {
         this.configuracion = configuracion ?? new ConfiguracionMensajeriaContextoDB();
     }
+
+    /// <summary>Esquema del modelo; forma parte de la clave de cache del modelo de EF.</summary>
+    public string? Esquema => configuracion.Esquema;
 
     public DbSet<DAOCanalComunicacion> CanalesComunicacion { get; set; }
     public DbSet<DAOCuentaCanal> CuentasCanal { get; set; }

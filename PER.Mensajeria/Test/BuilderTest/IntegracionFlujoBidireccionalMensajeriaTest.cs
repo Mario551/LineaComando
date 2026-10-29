@@ -2,11 +2,9 @@ using System.Threading.Channels;
 using BuilderTest.Infraestructura;
 using Comun;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Npgsql;
 using PER.Mensajeria.API.Comunicacion;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Builder;
@@ -52,7 +50,6 @@ public class IntegracionFlujoBidireccionalMensajeriaTest
                 .AgregarWorkerOrquestador()
                 .AgregarWorkerMensajeria<ComunicacionMensajeriaPrueba>();
         });
-        ReconfigurarContextoPorEsquema(servicios, baseDatos);
 
         await using ServiceProvider proveedor = servicios.BuildServiceProvider(
             new ServiceProviderOptions
@@ -140,40 +137,6 @@ public class IntegracionFlujoBidireccionalMensajeriaTest
         }
 
         builder.UsarSqlServer(baseDatos.ConnectionString, baseDatos.Esquema);
-    }
-
-    private static void ReconfigurarContextoPorEsquema(
-        IServiceCollection servicios,
-        ConfiguracionBaseDatosPrueba baseDatos)
-    {
-        for (int indice = servicios.Count - 1; indice >= 0; indice--)
-        {
-            Type tipoServicio = servicios[indice].ServiceType;
-
-            if (tipoServicio == typeof(MensajeriaContextoDB)
-                || tipoServicio == typeof(DbContextOptions<MensajeriaContextoDB>)
-                || tipoServicio == typeof(DbContextOptions))
-            {
-                servicios.RemoveAt(indice);
-            }
-        }
-
-        servicios.AddDbContext<MensajeriaContextoDB>(opciones =>
-        {
-            opciones.ReplaceService<IModelCacheKeyFactory, ModeloCachePorContextoPrueba>();
-
-            if (baseDatos.Motor == MotorFlujoBidireccionalPrueba.PostgreSql)
-            {
-                NpgsqlConnectionStringBuilder builder = new(baseDatos.ConnectionString)
-                {
-                    SearchPath = baseDatos.Esquema
-                };
-                opciones.UseNpgsql(builder.ConnectionString);
-                return;
-            }
-
-            opciones.UseSqlServer(baseDatos.ConnectionString);
-        });
     }
 
     private static async Task CrearCuentaCanalAsync(
@@ -330,14 +293,6 @@ public class IntegracionFlujoBidireccionalMensajeriaTest
                 IDEnvioMensaje = mensaje.IDEnvioMensaje,
                 Estado = "enviado"
             });
-        }
-    }
-
-    private sealed class ModeloCachePorContextoPrueba : IModelCacheKeyFactory
-    {
-        public object Create(DbContext context, bool designTime)
-        {
-            return (context.GetType(), context.ContextId.InstanceId, designTime);
         }
     }
 }

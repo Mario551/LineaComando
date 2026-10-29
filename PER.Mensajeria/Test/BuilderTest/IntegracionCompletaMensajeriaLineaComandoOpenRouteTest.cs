@@ -103,7 +103,6 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenRouteTest
             .AgregarWorkerOrquestador()
             .AgregarWorkerMensajeria<ComunicacionMensajeriaIntegracionPrueba>());
 
-        ReconfigurarMensajeriaContextoDBParaEsquemaPrueba(servicios, baseDatos);
         lineaComandoBuilder.Build();
 
         await using ServiceProvider serviceProvider = servicios.BuildServiceProvider();

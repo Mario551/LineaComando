@@ -1,5 +1,11 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using PER.Comandos.LineaComandos.Migraciones;
+using PER.Mensajeria.Aplicacion.RegistrarMensajeEntrante;
+using PER.Mensajeria.Datos.Contexto;
 using PER.Mensajeria.Datos.Migraciones;
+using PER.Mensajeria.Entidad.DAO;
+using PER.Mensajeria.Entidad.DTO;
 using static MigracionesE2ETest.BaseDatosE2E;
 
 namespace MigracionesE2ETest;
@@ -410,6 +416,60 @@ public class MigrarShE2ETest : IClassFixture<MigradoresGenerados>
 
     [Theory]
     [MemberData(nameof(Motores))]
+    public async Task MigrarSh_EsquemasDistintos_HostDebeArrancarYEscribirEnElDeMensajeria(
+        MotorE2E motor)
+    {
+        SaltarSiNoDisponible(motor);
+        migradores.ExigirGeneracion();
+
+        await using EsquemasPruebaE2E esquemas = new(motor);
+        using DirectorioTemporalE2E temporal = new();
+        string conexion = CadenaConexion(motor);
+        string proveedor = Proveedor(motor);
+        string esquemaLineaComando = esquemas.Nuevo("host_lc");
+        string esquemaMensajeria = esquemas.Nuevo("host_msj");
+        string destinos = temporal.Escribir(
+            "destinos.conf",
+            $"{esquemaLineaComando} {esquemaMensajeria} infobip{Environment.NewLine}");
+
+        ResultadoProceso resultado = await MigrarSh.EjecutarAsync(
+            migradores,
+            ["--proveedor", proveedor, "--conexion", conexion, "--destinos", destinos],
+            temporal.Ruta);
+
+        Assert.True(
+            resultado.CodigoSalida == 0,
+            $"La migración con esquemas distintos falló con código {resultado.CodigoSalida}."
+            + Environment.NewLine
+            + "STDOUT:"
+            + Environment.NewLine
+            + resultado.Salida
+            + Environment.NewLine
+            + "STDERR:"
+            + Environment.NewLine
+            + resultado.Error);
+
+        await HostE2E.InicializarAsync(
+            motor,
+            conexion,
+            esquemaLineaComando,
+            esquemaMensajeria,
+            proveedorHost => RegistrarMensajeAsync(
+                proveedorHost,
+                "e2e-esquemas-distintos"));
+
+        Assert.True(await ExisteTablaAsync(motor, esquemaMensajeria, "per_mensajes"));
+        Assert.False(await ExisteTablaAsync(motor, esquemaLineaComando, "per_mensajes"));
+        Assert.Equal(
+            1,
+            await ContarMensajesAsync(
+                motor,
+                esquemaMensajeria,
+                "e2e-esquemas-distintos"));
+    }
+
+    [Theory]
+    [MemberData(nameof(Motores))]
     public async Task Arrancar_SinMigrar_DebeFallarConComandoMigrarSh(MotorE2E motor)
     {
         SaltarSiNoDisponible(motor);
@@ -425,6 +485,65 @@ public class MigrarShE2ETest : IClassFixture<MigradoresGenerados>
 
         Assert.Contains("./migrar.sh", error.Message);
         Assert.Equal(0, await ContarTablasAsync(motor, esquema));
+    }
+
+    private static async Task RegistrarMensajeAsync(
+        IServiceProvider proveedor,
+        string identificadorExterno)
+    {
+        using IServiceScope alcance = proveedor.CreateScope();
+        MensajeriaContextoDB contexto = alcance.ServiceProvider
+            .GetRequiredService<MensajeriaContextoDB>();
+        string cuenta = $"cuenta_{identificadorExterno}";
+        DAOCanalComunicacion canal = await contexto.CanalesComunicacion
+            .SingleAsync(canalActual => canalActual.Canal == "whatsapp");
+
+        contexto.CuentasCanal.Add(new DAOCuentaCanal
+        {
+            IDCanalComunicacion = canal.ID,
+            Cuenta = cuenta,
+            Descripcion = cuenta,
+            Activa = true
+        });
+        await contexto.SaveChangesAsync();
+
+        IRegistrarMensajeEntranteAplicacion registrar = alcance.ServiceProvider
+            .GetRequiredService<IRegistrarMensajeEntranteAplicacion>();
+        DTORegistrarMensajeEntranteRespuesta respuesta = await registrar.EjecutarAsync(
+            new DTORegistrarMensajeEntranteSolicitud
+            {
+                Mensaje = new DTOMensajeEntrante
+                {
+                    Canal = "whatsapp",
+                    Cuenta = cuenta,
+                    IdentificadorParticipante = "3001234567",
+                    TipoParticipante = "telefono",
+                    TipoMensaje = "texto",
+                    TelefonoOrigen = "3001234567",
+                    TelefonoDestino = "6011234567",
+                    Contenido = "mensaje e2e de esquemas distintos",
+                    IdentificadorExternoMensaje = identificadorExterno,
+                    FechaMensaje = DateTime.Now
+                }
+            },
+            TestContext.Current.CancellationToken);
+
+        Assert.True(respuesta.Registrado);
+    }
+
+    private static Task<long> ContarMensajesAsync(
+        MotorE2E motor,
+        string esquema,
+        string identificadorExterno)
+    {
+        string tabla = motor == MotorE2E.PostgreSql
+            ? $"\"{esquema}\".\"per_mensajes\""
+            : $"[{esquema}].[per_mensajes]";
+
+        return EscalarAsync(
+            motor,
+            $"SELECT COUNT(*) FROM {tabla} WHERE identificador_externo_mensaje = @identificador;",
+            ("identificador", identificadorExterno));
     }
 
     private static int ContarMigraciones(MotorE2E motor, ComponenteMigracion componente)
