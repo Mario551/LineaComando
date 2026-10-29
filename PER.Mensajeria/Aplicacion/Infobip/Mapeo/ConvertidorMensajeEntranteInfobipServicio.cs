@@ -7,7 +7,22 @@ namespace PER.Mensajeria.Aplicacion.Infobip.Mapeo;
 public class ConvertidorMensajeEntranteInfobipServicio :
     IConvertidorMensajeEntranteInfobipServicio
 {
-    private static readonly IReadOnlyDictionary<(string Tipo, string Extension), string> TiposContenido =
+    /// <summary>
+    /// MIME que se usa cuando la URL del medio no trae extension o la extension no
+    /// es coherente con el tipo Infobip. Las URLs reales de medios de Infobip no
+    /// suelen tener extension.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> MimePorDefecto =
+        new Dictionary<string, string>
+        {
+            ["IMAGE"] = "image/jpeg",
+            ["VIDEO"] = "video/mp4",
+            ["VOICE"] = "audio/ogg",
+            ["AUDIO"] = "application/octet-stream",
+            ["DOCUMENT"] = "application/octet-stream"
+        };
+
+    public static readonly IReadOnlyDictionary<(string Tipo, string Extension), string> TiposContenido =
         new Dictionary<(string Tipo, string Extension), string>
         {
             [("IMAGE", ".jpg")] = "image/jpeg",
@@ -147,8 +162,11 @@ public class ConvertidorMensajeEntranteInfobipServicio :
         if (string.IsNullOrWhiteSpace(extension)
             || !TiposContenido.TryGetValue((tipoInfobip, extension), out string? tipoContenido))
         {
-            return ResultadoConversionMensajeEntranteInfobip.Fallo(
-                $"La extension '{extension}' no esta admitida para el tipo Infobip '{tipoInfobip}'.");
+            if (!MimePorDefecto.TryGetValue(tipoInfobip, out tipoContenido))
+            {
+                return ResultadoConversionMensajeEntranteInfobip.Fallo(
+                    $"El tipo Infobip '{tipoInfobip}' no tiene un MIME por defecto.");
+            }
         }
 
         DTOArchivoMensaje archivo = new()

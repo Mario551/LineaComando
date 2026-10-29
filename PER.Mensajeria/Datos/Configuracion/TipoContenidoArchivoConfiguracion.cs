@@ -1,3 +1,4 @@
+using PER.Mensajeria.Entidad.Catalogos;
 using PER.Mensajeria.Entidad.DAO;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -22,13 +23,12 @@ public class TipoContenidoArchivoConfiguracion : IEntityTypeConfiguration<DAOTip
 
         if (incluirDatos)
         {
-            builder.HasData(
-                new DAOTipoContenidoArchivo { ID = "image/jpeg", Descripcion = "Imagen JPEG" },
-                new DAOTipoContenidoArchivo { ID = "image/png", Descripcion = "Imagen PNG" },
-                new DAOTipoContenidoArchivo { ID = "audio/ogg", Descripcion = "Audio OGG" },
-                new DAOTipoContenidoArchivo { ID = "audio/mpeg", Descripcion = "Audio MPEG" },
-                new DAOTipoContenidoArchivo { ID = "video/mp4", Descripcion = "Video MP4" },
-                new DAOTipoContenidoArchivo { ID = "application/pdf", Descripcion = "Documento PDF" });
+            builder.HasData(CatalogoTiposContenidoArchivo.Tipos.Select(tipo =>
+                new DAOTipoContenidoArchivo
+                {
+                    ID = tipo.Mime,
+                    Descripcion = tipo.Descripcion
+                }));
         }
     }
 }

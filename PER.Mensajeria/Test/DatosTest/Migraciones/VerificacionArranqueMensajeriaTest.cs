@@ -96,8 +96,11 @@ public class VerificacionArranqueMensajeriaTest
                 () => CrearInicializador(motor, cadena, esquema, incluirInfobip: false)
                     .InicializarAsync());
 
+            IReadOnlyList<string> migraciones = new MigradorMensajeria().ObtenerMigraciones(
+                motor,
+                ComponenteMigracion.Mensajeria);
             Assert.Contains("Faltan migraciones en el esquema", error.Message);
-            Assert.Contains("mensajeria: 0000_Inicial, 0001_CachedTokens", error.Message);
+            Assert.Contains($"mensajeria: {string.Join(", ", migraciones)}", error.Message);
             Assert.Empty(await AyudasMigracionesTest.LeerTablasAsync(motor, cadena, esquema));
         });
     }

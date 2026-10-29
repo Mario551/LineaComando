@@ -1079,6 +1079,61 @@ namespace PER.Mensajeria.Datos.Migraciones.PostgreSql
                         },
                         new
                         {
+                            ID = "image/gif",
+                            Descripcion = "Imagen GIF"
+                        },
+                        new
+                        {
+                            ID = "image/webp",
+                            Descripcion = "Imagen WebP"
+                        },
+                        new
+                        {
+                            ID = "application/pdf",
+                            Descripcion = "Documento PDF"
+                        },
+                        new
+                        {
+                            ID = "text/plain",
+                            Descripcion = "Texto plano"
+                        },
+                        new
+                        {
+                            ID = "text/csv",
+                            Descripcion = "Valores separados por comas"
+                        },
+                        new
+                        {
+                            ID = "application/msword",
+                            Descripcion = "Documento Word"
+                        },
+                        new
+                        {
+                            ID = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                            Descripcion = "Documento Word Open XML"
+                        },
+                        new
+                        {
+                            ID = "application/vnd.ms-excel",
+                            Descripcion = "Hoja de calculo Excel"
+                        },
+                        new
+                        {
+                            ID = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            Descripcion = "Hoja de calculo Excel Open XML"
+                        },
+                        new
+                        {
+                            ID = "application/vnd.ms-powerpoint",
+                            Descripcion = "Presentacion PowerPoint"
+                        },
+                        new
+                        {
+                            ID = "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                            Descripcion = "Presentacion PowerPoint Open XML"
+                        },
+                        new
+                        {
                             ID = "audio/ogg",
                             Descripcion = "Audio OGG"
                         },
@@ -1089,13 +1144,48 @@ namespace PER.Mensajeria.Datos.Migraciones.PostgreSql
                         },
                         new
                         {
+                            ID = "audio/aac",
+                            Descripcion = "Audio AAC"
+                        },
+                        new
+                        {
+                            ID = "audio/amr",
+                            Descripcion = "Audio AMR"
+                        },
+                        new
+                        {
+                            ID = "audio/opus",
+                            Descripcion = "Audio Opus"
+                        },
+                        new
+                        {
+                            ID = "audio/wav",
+                            Descripcion = "Audio WAV"
+                        },
+                        new
+                        {
+                            ID = "audio/mp4",
+                            Descripcion = "Audio MP4"
+                        },
+                        new
+                        {
                             ID = "video/mp4",
                             Descripcion = "Video MP4"
                         },
                         new
                         {
-                            ID = "application/pdf",
-                            Descripcion = "Documento PDF"
+                            ID = "video/3gpp",
+                            Descripcion = "Video 3GPP"
+                        },
+                        new
+                        {
+                            ID = "video/quicktime",
+                            Descripcion = "Video QuickTime"
+                        },
+                        new
+                        {
+                            ID = "application/octet-stream",
+                            Descripcion = "Archivo binario"
                         });
                 });
 

@@ -103,11 +103,20 @@ public class MigracionesPruebaTest
             esquema.Esquema,
             "0001_CachedTokens");
 
-        Assert.Empty(await migrador.ObtenerPendientesAsync(
+        IReadOnlyList<string> migraciones = migrador.ObtenerMigraciones(
             motor,
-            esquema.ConnectionStringBase,
-            esquema.Esquema,
-            ComponenteMigracion.Mensajeria));
+            ComponenteMigracion.Mensajeria);
+        int indiceCachedTokens = migraciones
+            .ToList()
+            .IndexOf("0001_CachedTokens");
+        Assert.True(indiceCachedTokens >= 0);
+        Assert.Equal(
+            migraciones.Skip(indiceCachedTokens + 1),
+            await migrador.ObtenerPendientesAsync(
+                motor,
+                esquema.ConnectionStringBase,
+                esquema.Esquema,
+                ComponenteMigracion.Mensajeria));
         Assert.True(await MigracionesPrueba.ColumnaExisteAsync(
             motor,
             esquema.Esquema,

@@ -1,3 +1,5 @@
+using PER.Comandos.LineaComandos.Migraciones;
+using PER.Mensajeria.Datos.Migraciones;
 using static MigracionesE2ETest.BaseDatosE2E;
 
 namespace MigracionesE2ETest;
@@ -236,6 +238,10 @@ public class MigrarShE2ETest : IClassFixture<MigradoresGenerados>
             + Environment.NewLine
             + primeraPasada.Error);
 
+        int scriptsLineaComando = await ContarScriptsLineaComandoAsync(motor);
+        int migracionesMensajeria = ContarMigraciones(motor, ComponenteMigracion.Mensajeria);
+        int migracionesInfobip = ContarMigraciones(motor, ComponenteMigracion.Infobip);
+
         List<string> lcA = await LeerHistorialLineaComandoAsync(motor, esquemaA);
         List<string> msjA = await LeerHistorialAsync(
             motor,
@@ -245,9 +251,9 @@ public class MigrarShE2ETest : IClassFixture<MigradoresGenerados>
             motor,
             esquemaA,
             TablaHistorialInfobip);
-        Assert.Equal(2, lcA.Count);
-        Assert.Equal(2, msjA.Count);
-        Assert.Single(infA);
+        Assert.Equal(scriptsLineaComando, lcA.Count);
+        Assert.Equal(migracionesMensajeria, msjA.Count);
+        Assert.Equal(migracionesInfobip, infA.Count);
 
         List<string> lcB = await LeerHistorialLineaComandoAsync(motor, esquemaB);
         List<string> msjB = await LeerHistorialAsync(
@@ -258,11 +264,11 @@ public class MigrarShE2ETest : IClassFixture<MigradoresGenerados>
             motor,
             esquemaB,
             TablaHistorialInfobip);
-        Assert.Equal(2, lcB.Count);
-        Assert.Equal(2, msjB.Count);
+        Assert.Equal(scriptsLineaComando, lcB.Count);
+        Assert.Equal(migracionesMensajeria, msjB.Count);
         Assert.Contains(msjB, id => id.EndsWith("_0000_Inicial", StringComparison.Ordinal));
         Assert.Contains(msjB, id => id.EndsWith("_0001_CachedTokens", StringComparison.Ordinal));
-        Assert.Single(infB);
+        Assert.Equal(migracionesInfobip, infB.Count);
         Assert.Contains(infB, id => id.EndsWith("_0000_Inicial", StringComparison.Ordinal));
         Assert.True(
             await ExisteColumnaAsync(
@@ -343,6 +349,10 @@ public class MigrarShE2ETest : IClassFixture<MigradoresGenerados>
             + Environment.NewLine
             + resultado.Error);
 
+        int scriptsLineaComando = await ContarScriptsLineaComandoAsync(motor);
+        int migracionesMensajeria = ContarMigraciones(motor, ComponenteMigracion.Mensajeria);
+        int migracionesInfobip = ContarMigraciones(motor, ComponenteMigracion.Infobip);
+
         Assert.True(await ExisteTablaAsync(
             motor,
             esquemaLineaComando,
@@ -352,7 +362,7 @@ public class MigrarShE2ETest : IClassFixture<MigradoresGenerados>
             esquemaLineaComando,
             "per_comandos_registrados"));
         Assert.Equal(
-            2,
+            scriptsLineaComando,
             (await LeerHistorialLineaComandoAsync(motor, esquemaLineaComando)).Count);
         Assert.False(await ExisteTablaAsync(
             motor,
@@ -373,15 +383,17 @@ public class MigrarShE2ETest : IClassFixture<MigradoresGenerados>
             esquemaMensajeria,
             "per_webhook_receipts_infobip"));
         Assert.Equal(
-            2,
+            migracionesMensajeria,
             (await LeerHistorialAsync(
                 motor,
                 esquemaMensajeria,
                 TablaHistorialMensajeria)).Count);
-        Assert.Single(await LeerHistorialAsync(
-            motor,
-            esquemaMensajeria,
-            TablaHistorialInfobip));
+        Assert.Equal(
+            migracionesInfobip,
+            (await LeerHistorialAsync(
+                motor,
+                esquemaMensajeria,
+                TablaHistorialInfobip)).Count);
         Assert.False(await ExisteTablaAsync(
             motor,
             esquemaMensajeria,
@@ -415,8 +427,54 @@ public class MigrarShE2ETest : IClassFixture<MigradoresGenerados>
         Assert.Equal(0, await ContarTablasAsync(motor, esquema));
     }
 
+    private static int ContarMigraciones(MotorE2E motor, ComponenteMigracion componente)
+    {
+        MotorBaseDatosMigracion motorMigracion = motor == MotorE2E.PostgreSql
+            ? MotorBaseDatosMigracion.PostgreSql
+            : MotorBaseDatosMigracion.SqlServer;
+
+        return new MigradorMensajeria()
+            .ObtenerMigraciones(motorMigracion, componente)
+            .Count;
+    }
+
+    private static async Task<int> ContarScriptsLineaComandoAsync(MotorE2E motor)
+    {
+        MotorBaseDatosLineaComando motorLineaComando = motor == MotorE2E.PostgreSql
+            ? MotorBaseDatosLineaComando.PostgreSql
+            : MotorBaseDatosLineaComando.SqlServer;
+
+        // Un esquema inexistente devuelve todos los scripts embebidos como pendientes.
+        string esquemaInexistente = $"test_e2e_esperados_{Guid.NewGuid():N}";
+        MigradorLineaComando migrador = new(
+            motorLineaComando,
+            CadenaConexion(motor),
+            esquemaInexistente);
+
+        return (await migrador.ObtenerPendientesAsync()).Count;
+    }
+
     private static async Task ConvertirEnV0Async(MotorE2E motor, string esquema)
     {
+        // Deshace lo posterior al esquema v0 (columnas y datos añadidos por las
+        // migraciones) para que el segundo destino sea una base v0 real.
+        MotorBaseDatosMigracion motorMigracion = motor == MotorE2E.PostgreSql
+            ? MotorBaseDatosMigracion.PostgreSql
+            : MotorBaseDatosMigracion.SqlServer;
+        MigradorMensajeria migrador = new();
+        await migrador.MigrarHastaAsync(
+            motorMigracion,
+            CadenaConexion(motor),
+            esquema,
+            ComponenteMigracion.Mensajeria,
+            "0001_CachedTokens");
+        await migrador.MigrarHastaAsync(
+            motorMigracion,
+            CadenaConexion(motor),
+            esquema,
+            ComponenteMigracion.Infobip,
+            "0000_Inicial");
+
         foreach (string tabla in new[]
         {
             TablaHistorialLineaComando,

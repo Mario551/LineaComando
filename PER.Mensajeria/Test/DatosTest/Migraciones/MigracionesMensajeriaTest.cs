@@ -14,7 +14,7 @@ public class MigracionesMensajeriaTest
         ["per_tipos_participante_conversacion"] = 4,
         ["per_tipos_mensaje"] = 6,
         ["per_direcciones_mensaje"] = 2,
-        ["per_tipos_contenido_archivo"] = 6,
+        ["per_tipos_contenido_archivo"] = 24,
         ["per_tipos_procesamiento_interno_mensaje"] = 1,
         ["per_estados_procesamiento_interno_mensaje"] = 4,
         ["per_estados_envio_mensaje"] = 5,
@@ -44,7 +44,9 @@ public class MigracionesMensajeriaTest
             await migrador.MigrarAsync(motor, cadena, esquema, incluirInfobip: false);
 
             Assert.Equal(1, await ContarColumnaCachedTokensAsync(motor, cadena, esquema));
-            Assert.Equal(2, await ContarHistorialAsync(motor, cadena, esquema));
+            Assert.Equal(
+                ContarMigracionesEsperadas(motor, ComponenteMigracion.Mensajeria),
+                await ContarHistorialAsync(motor, cadena, esquema));
 
             foreach ((string tabla, long filas) in FilasEsperadas)
             {
@@ -122,7 +124,7 @@ public class MigracionesMensajeriaTest
             // La verificacion es de solo lectura: sin escribir la linea base, 0000_Inicial
             // sigue pendiente aunque el esquema v0 ya este completo.
             Assert.Equal(
-                ["0000_Inicial", "0001_CachedTokens"],
+                MigracionesEsperadas(motor, ComponenteMigracion.Mensajeria),
                 await migrador.ObtenerPendientesAsync(
                     motor,
                     cadena,
@@ -132,7 +134,9 @@ public class MigracionesMensajeriaTest
             await migrador.MigrarAsync(motor, cadena, esquema, incluirInfobip: false);
 
             Assert.Equal(1, await ContarColumnaCachedTokensAsync(motor, cadena, esquema));
-            Assert.Equal(2, await ContarHistorialAsync(motor, cadena, esquema));
+            Assert.Equal(
+                ContarMigracionesEsperadas(motor, ComponenteMigracion.Mensajeria),
+                await ContarHistorialAsync(motor, cadena, esquema));
             Assert.Empty(await migrador.ObtenerPendientesAsync(
                 motor,
                 cadena,
@@ -205,7 +209,9 @@ public class MigracionesMensajeriaTest
                 cadena,
                 esquema,
                 ComponenteMigracion.Mensajeria));
-            Assert.Equal(2, await ContarHistorialAsync(motor, cadena, esquema));
+            Assert.Equal(
+                ContarMigracionesEsperadas(motor, ComponenteMigracion.Mensajeria),
+                await ContarHistorialAsync(motor, cadena, esquema));
             Assert.Equal(1, await ContarColumnaCachedTokensAsync(motor, cadena, esquema));
         });
     }
@@ -228,7 +234,9 @@ public class MigracionesMensajeriaTest
 
             foreach (string esquema in new[] { esquemaA, esquemaB })
             {
-                Assert.Equal(2, await ContarHistorialAsync(motor, cadena, esquema));
+                Assert.Equal(
+                    ContarMigracionesEsperadas(motor, ComponenteMigracion.Mensajeria),
+                    await ContarHistorialAsync(motor, cadena, esquema));
                 Assert.Equal(
                     1,
                     await AyudasMigracionesTest.EscalarAsync(
@@ -301,9 +309,11 @@ public class MigracionesMensajeriaTest
                 cadena,
                 esquema,
                 ComponenteMigracion.Infobip));
-            Assert.Equal(2, await ContarHistorialAsync(motor, cadena, esquema));
             Assert.Equal(
-                1,
+                ContarMigracionesEsperadas(motor, ComponenteMigracion.Mensajeria),
+                await ContarHistorialAsync(motor, cadena, esquema));
+            Assert.Equal(
+                ContarMigracionesEsperadas(motor, ComponenteMigracion.Infobip),
                 await AyudasMigracionesTest.EscalarAsync(
                     motor,
                     cadena,
@@ -352,7 +362,18 @@ public class MigracionesMensajeriaTest
         try
         {
             MigradorMensajeria migrador = new();
-            await migrador.MigrarAsync(motor, cadena, esquemaMigrado, incluirInfobip: true);
+            await migrador.MigrarHastaAsync(
+                motor,
+                cadena,
+                esquemaMigrado,
+                ComponenteMigracion.Mensajeria,
+                "0001_CachedTokens");
+            await migrador.MigrarHastaAsync(
+                motor,
+                cadena,
+                esquemaMigrado,
+                ComponenteMigracion.Infobip,
+                "0000_Inicial");
             await AyudasMigracionesTest.CrearEsquemaV0Async(
                 motor,
                 esquemaV0,
@@ -373,6 +394,20 @@ public class MigracionesMensajeriaTest
         Skip.If(
             !AyudasMigracionesTest.EstaDisponible(motor),
             $"El motor {motor} no esta disponible en esta maquina.");
+    }
+
+    private static IReadOnlyList<string> MigracionesEsperadas(
+        MotorBaseDatosMigracion motor,
+        ComponenteMigracion componente)
+    {
+        return new MigradorMensajeria().ObtenerMigraciones(motor, componente);
+    }
+
+    private static int ContarMigracionesEsperadas(
+        MotorBaseDatosMigracion motor,
+        ComponenteMigracion componente)
+    {
+        return MigracionesEsperadas(motor, componente).Count;
     }
 
     private static Task<long> ContarColumnaCachedTokensAsync(

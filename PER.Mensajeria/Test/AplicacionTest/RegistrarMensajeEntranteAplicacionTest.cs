@@ -93,6 +93,38 @@ public class RegistrarMensajeEntranteAplicacionTest
 
     [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task RegistrarMensajeEntrante_ArchivoDocx_NoDebeViolarFK(MotorBaseDatosPrueba motor)
+    {
+        const string mimeDocx =
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        string cuenta = $"cuenta_{Guid.NewGuid():N}";
+        await baseDatos.CrearCuentaCanalAsync(cuenta);
+        IRegistrarMensajeEntranteAplicacion aplicacion = CrearAplicacion(baseDatos);
+        DTORegistrarMensajeEntranteSolicitud solicitud = CrearSolicitud(cuenta, "externo-docx-1");
+
+        solicitud.Mensaje.Archivos.Add(new DTOArchivoMensaje
+        {
+            TipoContenido = mimeDocx,
+            UbicacionArchivo = "https://api.infobip.com/whatsapp/1/senders/34600/media/abc123",
+            ProveedorAlmacenamiento = "infobip"
+        });
+
+        DTORegistrarMensajeEntranteRespuesta respuesta = await aplicacion.EjecutarAsync(
+            solicitud,
+            CancellationToken.None);
+
+        await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
+        DAOArchivoMensaje archivo = await contexto.ArchivosMensaje.SingleAsync();
+
+        Assert.True(respuesta.Registrado);
+        Assert.Equal(respuesta.IDMensaje, archivo.IDMensaje);
+        Assert.Equal(mimeDocx, archivo.IDTipoContenidoArchivo);
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_LineaActivaDentroDelUmbral_DebeReutilizarLinea(MotorBaseDatosPrueba motor)
     {
         await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);

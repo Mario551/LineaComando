@@ -83,6 +83,29 @@ public sealed class MigradorMensajeria
         await contexto.GetService<IMigrator>().MigrateAsync(idCompleto, cancellationToken);
     }
 
+    /// <summary>
+    /// Devuelve los nombres, sin prefijo de fecha y en orden, de las migraciones que
+    /// existen en el ensamblado para el componente indicado. No abre conexion ni
+    /// consulta el historial: sirve para que las pruebas no fijen la lista a mano.
+    /// </summary>
+    public IReadOnlyList<string> ObtenerMigraciones(
+        MotorBaseDatosMigracion motor,
+        ComponenteMigracion componente)
+    {
+        string cadenaConexion = motor == MotorBaseDatosMigracion.PostgreSql
+            ? OpcionesContextoMigracion.CadenaConexionRellenoPostgreSql
+            : OpcionesContextoMigracion.CadenaConexionRellenoSqlServer;
+
+        using DbContext contexto = componente == ComponenteMigracion.Infobip
+            ? CrearContextoInfobip(motor, cadenaConexion, string.Empty)
+            : CrearContextoMensajeria(motor, cadenaConexion, string.Empty);
+
+        return contexto.Database
+            .GetMigrations()
+            .Select(QuitarPrefijoFecha)
+            .ToList();
+    }
+
     public async Task<IReadOnlyList<string>> ObtenerPendientesAsync(
         MotorBaseDatosMigracion motor,
         string cadenaConexion,

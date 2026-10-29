@@ -55,7 +55,12 @@ public class MigracionesModeloTest
             AssertSinEsquema(migracion.DownOperations, tipo.Name);
         }
 
-        int esperadas = componente == "Mensajeria" ? 2 : 1;
+        ComponenteMigracion componenteMigracion = componente == "Mensajeria"
+            ? ComponenteMigracion.Mensajeria
+            : ComponenteMigracion.Infobip;
+        int esperadas = new MigradorMensajeria()
+            .ObtenerMigraciones(motor, componenteMigracion)
+            .Count;
         Assert.Equal(esperadas, migraciones);
     }
 
