@@ -27,6 +27,7 @@ public class EstadoEnvioMensajeConfiguracion : IEntityTypeConfiguration<DAOEstad
                 new DAOEstadoEnvioMensaje { ID = "enviado", Descripcion = "Enviado" },
                 new DAOEstadoEnvioMensaje { ID = "entregado", Descripcion = "Entregado" },
                 new DAOEstadoEnvioMensaje { ID = "leido", Descripcion = "Leido" },
+                new DAOEstadoEnvioMensaje { ID = "no_entregado", Descripcion = "No entregado" },
                 new DAOEstadoEnvioMensaje { ID = "fallido", Descripcion = "Fallido" });
         }
     }

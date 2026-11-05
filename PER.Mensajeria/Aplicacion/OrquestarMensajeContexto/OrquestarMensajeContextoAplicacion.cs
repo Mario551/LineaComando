@@ -7,6 +7,7 @@ using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.RegistrarMensajeSalida;
 using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DAO;
+using PER.Mensajeria.Entidad.DTO;
 
 public class OrquestarMensajeContextoAplicacion : IOrquestarMensajeContextoAplicacion
 {
@@ -282,6 +283,68 @@ public class OrquestarMensajeContextoAplicacion : IOrquestarMensajeContextoAplic
             })
             .ToListAsync(cancellationToken);
 
+        List<DAOContacto> contactos = await unitOfWork.ContactoRepositorio.GetNoTracking()
+            .Where(contacto => idsMensajes.Contains(contacto.IDMensaje))
+            .ToListAsync(cancellationToken);
+        List<long> idsContactos = contactos
+            .Select(contacto => contacto.ID)
+            .ToList();
+        List<DAODatoContacto> datosContacto = await unitOfWork.DatoContactoRepositorio.GetNoTracking()
+            .Where(dato => idsContactos.Contains(dato.IDContacto))
+            .ToListAsync(cancellationToken);
+        List<DAODireccionContacto> direccionesContacto = await unitOfWork.DireccionContactoRepositorio.GetNoTracking()
+            .Where(direccion => idsContactos.Contains(direccion.IDContacto))
+            .ToListAsync(cancellationToken);
+
+        List<DAORespuestaInteractivaMensaje> respuestasInteractivas =
+            await unitOfWork.RespuestaInteractivaMensajeRepositorio.GetNoTracking()
+                .Where(respuesta => idsMensajes.Contains(respuesta.IDMensaje))
+                .ToListAsync(cancellationToken);
+        List<DAOCampoFormularioMensaje> camposFormulario = await unitOfWork.CampoFormularioMensajeRepositorio.GetNoTracking()
+            .Where(campo => idsMensajes.Contains(campo.IDMensaje))
+            .ToListAsync(cancellationToken);
+
+        List<DAOPedidoMensaje> pedidos = await unitOfWork.PedidoMensajeRepositorio.GetNoTracking()
+            .Where(pedido => idsMensajes.Contains(pedido.IDMensaje))
+            .ToListAsync(cancellationToken);
+        List<long> idsPedidos = pedidos
+            .Select(pedido => pedido.ID)
+            .ToList();
+        List<DAOProductoPedidoMensaje> productosPedido = await unitOfWork.ProductoPedidoMensajeRepositorio.GetNoTracking()
+            .Where(producto => idsPedidos.Contains(producto.IDPedidoMensaje))
+            .ToListAsync(cancellationToken);
+
+        List<DAOConfirmacionPagoMensaje> confirmacionesPago =
+            await unitOfWork.ConfirmacionPagoMensajeRepositorio.GetNoTracking()
+                .Where(confirmacion => idsMensajes.Contains(confirmacion.IDMensaje))
+                .ToListAsync(cancellationToken);
+        List<DAOPermisoLlamadaMensaje> permisosLlamada =
+            await unitOfWork.PermisoLlamadaMensajeRepositorio.GetNoTracking()
+                .Where(permiso => idsMensajes.Contains(permiso.IDMensaje))
+                .ToListAsync(cancellationToken);
+        List<DAOAutenticacionMensaje> autenticaciones =
+            await unitOfWork.AutenticacionMensajeRepositorio.GetNoTracking()
+                .Where(autenticacion => idsMensajes.Contains(autenticacion.IDMensaje))
+                .ToListAsync(cancellationToken);
+
+        List<long> idsMensajesReferidos = mensajesEntrada
+            .Where(mensaje => mensaje.IDMensajeReferido.HasValue)
+            .Select(mensaje => mensaje.IDMensajeReferido!.Value)
+            .Distinct()
+            .ToList();
+        Dictionary<long, MensajeReferidoContexto> mensajesReferidos = (
+            await unitOfWork.MensajeRepositorio.GetNoTracking()
+                .Where(mensaje => idsMensajesReferidos.Contains(mensaje.ID))
+                .Select(mensaje => new MensajeReferidoContexto
+                {
+                    IDMensaje = mensaje.ID,
+                    TipoMensaje = mensaje.IDTipoMensaje,
+                    Contenido = mensaje.Contenido,
+                    Direccion = mensaje.IDDireccionMensaje
+                })
+                .ToListAsync(cancellationToken))
+            .ToDictionary(mensaje => mensaje.IDMensaje);
+
         foreach (DAOProcesamientoInternoMensaje procesamiento in procesamientosActivos)
         {
             procesamiento.IDEstadoProcesamientoInternoMensaje = EstadoEnProceso;
@@ -303,11 +366,130 @@ public class OrquestarMensajeContextoAplicacion : IOrquestarMensajeContextoAplic
                 TelefonoDestino = mensaje.TelefonoDestino,
                 Contenido = mensaje.Contenido,
                 IdentificadorExternoMensaje = mensaje.IdentificadorExternoMensaje,
+                IDMensajeReferido = mensaje.IDMensajeReferido,
+                IdentificadorExternoMensajeReferido = mensaje.IdentificadorExternoMensajeReferido,
+                MensajeReferido = mensaje.IDMensajeReferido.HasValue
+                    ? mensajesReferidos.GetValueOrDefault(mensaje.IDMensajeReferido.Value)
+                    : null,
                 FechaMensaje = mensaje.FechaMensaje,
                 Archivos = archivos
                     .Where(archivo => archivo.IDMensaje == mensaje.ID)
                     .Select(archivo => archivo.Archivo)
-                    .ToList()
+                    .ToList(),
+                Contactos = contactos
+                    .Where(contacto => contacto.IDMensaje == mensaje.ID)
+                    .OrderBy(contacto => contacto.Orden)
+                    .ThenBy(contacto => contacto.ID)
+                    .Select(contacto => new DTOContactoMensaje
+                    {
+                        Orden = contacto.Orden,
+                        NombreFormateado = contacto.NombreFormateado,
+                        Nombres = contacto.Nombres,
+                        Apellidos = contacto.Apellidos,
+                        Organizacion = contacto.Organizacion,
+                        Departamento = contacto.Departamento,
+                        Cargo = contacto.Cargo,
+                        FechaNacimiento = contacto.FechaNacimiento,
+                        Datos = datosContacto
+                            .Where(dato => dato.IDContacto == contacto.ID)
+                            .OrderBy(dato => dato.Orden)
+                            .ThenBy(dato => dato.ID)
+                            .Select(dato => new DTODatoContactoMensaje
+                            {
+                                Tipo = dato.IDTipoDatoContacto,
+                                Orden = dato.Orden,
+                                Etiqueta = dato.Etiqueta,
+                                Valor = dato.Valor,
+                                IdentificadorWhatsApp = dato.IdentificadorWhatsapp
+                            })
+                            .ToList(),
+                        Direcciones = direccionesContacto
+                            .Where(direccion => direccion.IDContacto == contacto.ID)
+                            .OrderBy(direccion => direccion.Orden)
+                            .ThenBy(direccion => direccion.ID)
+                            .Select(direccion => new DTODireccionContactoMensaje
+                            {
+                                Orden = direccion.Orden,
+                                Etiqueta = direccion.Etiqueta,
+                                Calle = direccion.Calle,
+                                Ciudad = direccion.Ciudad,
+                                DepartamentoEstado = direccion.DepartamentoEstado,
+                                CodigoPostal = direccion.CodigoPostal,
+                                Pais = direccion.Pais,
+                                CodigoPais = direccion.CodigoPais
+                            })
+                            .ToList()
+                    })
+                    .ToList(),
+                RespuestaInteractiva = respuestasInteractivas
+                    .Where(respuesta => respuesta.IDMensaje == mensaje.ID)
+                    .Select(respuesta => new DTORespuestaInteractivaMensaje
+                    {
+                        IdentificadorOpcion = respuesta.IdentificadorOpcion,
+                        TituloOpcion = respuesta.TituloOpcion,
+                        DescripcionOpcion = respuesta.DescripcionOpcion
+                    })
+                    .SingleOrDefault(),
+                CamposFormulario = camposFormulario
+                    .Where(campo => campo.IDMensaje == mensaje.ID)
+                    .OrderBy(campo => campo.Orden)
+                    .ThenBy(campo => campo.ID)
+                    .Select(campo => new DTOCampoFormularioMensaje
+                    {
+                        Orden = campo.Orden,
+                        Ruta = campo.Ruta,
+                        Valor = campo.Valor
+                    })
+                    .ToList(),
+                Pedido = pedidos
+                    .Where(pedido => pedido.IDMensaje == mensaje.ID)
+                    .Select(pedido => new DTOPedidoMensaje
+                    {
+                        IdentificadorCatalogo = pedido.IdentificadorCatalogo,
+                        Productos = productosPedido
+                            .Where(producto => producto.IDPedidoMensaje == pedido.ID)
+                            .OrderBy(producto => producto.Orden)
+                            .ThenBy(producto => producto.ID)
+                            .Select(producto => new DTOProductoPedidoMensaje
+                            {
+                                Orden = producto.Orden,
+                                IdentificadorProducto = producto.IdentificadorProducto,
+                                Cantidad = producto.Cantidad,
+                                PrecioUnitario = producto.PrecioUnitario,
+                                Moneda = producto.Moneda
+                            })
+                            .ToList()
+                    })
+                    .SingleOrDefault(),
+                ConfirmacionPago = confirmacionesPago
+                    .Where(confirmacion => confirmacion.IDMensaje == mensaje.ID)
+                    .Select(confirmacion => new DTOConfirmacionPagoMensaje
+                    {
+                        Referencia = confirmacion.Referencia,
+                        IdentificadorPago = confirmacion.IdentificadorPago,
+                        Estado = confirmacion.Estado,
+                        Importe = confirmacion.Importe,
+                        Moneda = confirmacion.Moneda,
+                        IdentificadorTransaccion = confirmacion.IdentificadorTransaccion,
+                        TipoTransaccion = confirmacion.TipoTransaccion
+                    })
+                    .SingleOrDefault(),
+                PermisoLlamada = permisosLlamada
+                    .Where(permiso => permiso.IDMensaje == mensaje.ID)
+                    .Select(permiso => new DTOPermisoLlamadaMensaje
+                    {
+                        Respuesta = permiso.Respuesta,
+                        FechaExpiracion = permiso.FechaExpiracion
+                    })
+                    .SingleOrDefault(),
+                Autenticacion = autenticaciones
+                    .Where(autenticacion => autenticacion.IDMensaje == mensaje.ID)
+                    .Select(autenticacion => new DTOAutenticacionMensaje
+                    {
+                        Estado = autenticacion.Estado,
+                        HashPasskey = autenticacion.HashPasskey
+                    })
+                    .SingleOrDefault()
             })
             .ToList();
         DAOProcesamientoInternoMensaje procesamientoCoordinador = procesamientosActivos
@@ -345,8 +527,18 @@ public class OrquestarMensajeContextoAplicacion : IOrquestarMensajeContextoAplic
                 TelefonoDestino = mensajeCoordinador.TelefonoDestino,
                 Contenido = mensajeCoordinador.Contenido,
                 IdentificadorExternoMensaje = mensajeCoordinador.IdentificadorExternoMensaje,
+                IDMensajeReferido = mensajeCoordinador.IDMensajeReferido,
+                IdentificadorExternoMensajeReferido = mensajeCoordinador.IdentificadorExternoMensajeReferido,
+                MensajeReferido = mensajeCoordinador.MensajeReferido,
                 FechaMensaje = mensajeCoordinador.FechaMensaje,
                 Archivos = mensajeCoordinador.Archivos,
+                Contactos = mensajeCoordinador.Contactos,
+                RespuestaInteractiva = mensajeCoordinador.RespuestaInteractiva,
+                CamposFormulario = mensajeCoordinador.CamposFormulario,
+                Pedido = mensajeCoordinador.Pedido,
+                ConfirmacionPago = mensajeCoordinador.ConfirmacionPago,
+                PermisoLlamada = mensajeCoordinador.PermisoLlamada,
+                Autenticacion = mensajeCoordinador.Autenticacion,
                 MensajesEntrantes = mensajesContexto
             }
         };

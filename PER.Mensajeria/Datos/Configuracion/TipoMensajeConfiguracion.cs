@@ -29,7 +29,16 @@ public class TipoMensajeConfiguracion : IEntityTypeConfiguration<DAOTipoMensaje>
                 new DAOTipoMensaje { ID = "video", Descripcion = "Video" },
                 new DAOTipoMensaje { ID = "documento", Descripcion = "Documento" },
                 new DAOTipoMensaje { ID = "ubicacion", Descripcion = "Ubicacion" },
-                new DAOTipoMensaje { ID = "no_soportado", Descripcion = "No soportado" });
+                new DAOTipoMensaje { ID = "no_soportado", Descripcion = "No soportado" },
+                new DAOTipoMensaje { ID = "contacto", Descripcion = "Contacto" },
+                new DAOTipoMensaje { ID = "reaccion", Descripcion = "Reacción" },
+                new DAOTipoMensaje { ID = "respuesta_interactiva", Descripcion = "Respuesta interactiva" },
+                new DAOTipoMensaje { ID = "formulario", Descripcion = "Formulario" },
+                new DAOTipoMensaje { ID = "sticker", Descripcion = "Sticker" },
+                new DAOTipoMensaje { ID = "pedido", Descripcion = "Pedido" },
+                new DAOTipoMensaje { ID = "confirmacion_pago", Descripcion = "Confirmación de pago" },
+                new DAOTipoMensaje { ID = "permiso_llamada", Descripcion = "Permiso de llamada" },
+                new DAOTipoMensaje { ID = "autenticacion", Descripcion = "Autenticación" });
         }
     }
 }

@@ -12,23 +12,25 @@ using PER.Mensajeria.Entidad.DTO;
 
 public class RegistrarMensajeEntranteAplicacion : IRegistrarMensajeEntranteAplicacion
 {
-    private const string TipoMensajeNoSoportado = "no_soportado";
     private const string ClaveTipoProveedor = "tipo_proveedor";
 
     private readonly IUnitOfWork unitOfWork;
     private readonly ConfiguracionLineaConversacion configuracionLineaConversacion;
     private readonly IRegistroNotificacionAdministrador registroNotificacionAdministrador;
+    private readonly IReglaProcesamientoMensajeEntrante reglaProcesamientoMensajeEntrante;
     private readonly ILogger<RegistrarMensajeEntranteAplicacion> logger;
 
     public RegistrarMensajeEntranteAplicacion(
         IUnitOfWork unitOfWork,
         ConfiguracionLineaConversacion configuracionLineaConversacion,
         IRegistroNotificacionAdministrador registroNotificacionAdministrador,
+        IReglaProcesamientoMensajeEntrante reglaProcesamientoMensajeEntrante,
         ILogger<RegistrarMensajeEntranteAplicacion> logger)
     {
         this.unitOfWork = unitOfWork;
         this.configuracionLineaConversacion = configuracionLineaConversacion;
         this.registroNotificacionAdministrador = registroNotificacionAdministrador;
+        this.reglaProcesamientoMensajeEntrante = reglaProcesamientoMensajeEntrante;
         this.logger = logger;
     }
 
@@ -55,6 +57,10 @@ public class RegistrarMensajeEntranteAplicacion : IRegistrarMensajeEntranteAplic
             DAOParticipanteConversacion participante = await ObtenerOCrearParticipanteAsync(mensajeSolicitud, cancellationToken);
             DAOConversacion conversacion = await ObtenerOCrearConversacionAsync(cuentaCanal.ID, participante.ID, fecha, cancellationToken);
             DAOLineaConversacion linea = await ObtenerOCrearLineaAsync(conversacion.ID, fecha, cancellationToken);
+            long? idMensajeReferido = await ResolverMensajeReferidoAsync(
+                conversacion.ID,
+                mensajeSolicitud.IdentificadorExternoMensajeReferido,
+                cancellationToken);
             List<DAOArchivoMensaje> archivos = [];
 
             DAOMensaje mensaje = new()
@@ -66,6 +72,8 @@ public class RegistrarMensajeEntranteAplicacion : IRegistrarMensajeEntranteAplic
                 TelefonoDestino = mensajeSolicitud.TelefonoDestino,
                 Contenido = mensajeSolicitud.Contenido,
                 IdentificadorExternoMensaje = mensajeSolicitud.IdentificadorExternoMensaje,
+                IDMensajeReferido = idMensajeReferido,
+                IdentificadorExternoMensajeReferido = mensajeSolicitud.IdentificadorExternoMensajeReferido,
                 FechaMensaje = ObtenerFechaMensaje(mensajeSolicitud.FechaMensaje, fecha),
                 FechaCreacion = fecha,
                 FechaActualizacion = fecha
@@ -73,6 +81,10 @@ public class RegistrarMensajeEntranteAplicacion : IRegistrarMensajeEntranteAplic
 
             await unitOfWork.MensajeRepositorio.AgregarAsync(mensaje, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
+
+            AccionProcesamientoMensajeEntrante accion =
+                reglaProcesamientoMensajeEntrante.ObtenerAccion(mensajeSolicitud.TipoMensaje);
+            await GuardarDatosNuevosAsync(mensajeSolicitud, mensaje.ID, cancellationToken);
 
             foreach (DTOArchivoMensaje archivoSolicitud in mensajeSolicitud.Archivos)
             {
@@ -98,27 +110,35 @@ public class RegistrarMensajeEntranteAplicacion : IRegistrarMensajeEntranteAplic
             DAOProcesamientoInternoMensaje? procesamiento = null;
             long? idNotificacionAdministrador = null;
 
-            if (mensajeSolicitud.TipoMensaje == TipoMensajeNoSoportado)
+            switch (accion)
             {
-                idNotificacionAdministrador = await RegistrarNotificacionNoSoportadoAsync(
-                    mensajeSolicitud,
-                    mensaje,
-                    conversacion,
-                    linea,
-                    cancellationToken);
-            }
-            else
-            {
-                procesamiento = new DAOProcesamientoInternoMensaje
-                {
-                    IDMensaje = mensaje.ID,
-                    IDTipoProcesamientoInternoMensaje = "orquestar_entrada",
-                    IDEstadoProcesamientoInternoMensaje = "pendiente",
-                    Intentos = 0,
-                    FechaCreacion = fecha
-                };
+                case AccionProcesamientoMensajeEntrante.NotificarAdministrador:
+                    idNotificacionAdministrador = await RegistrarNotificacionNoSoportadoAsync(
+                        mensajeSolicitud,
+                        mensaje,
+                        conversacion,
+                        linea,
+                        cancellationToken);
+                    break;
 
-                await unitOfWork.ProcesamientoInternoMensajeRepositorio.AgregarAsync(procesamiento, cancellationToken);
+                case AccionProcesamientoMensajeEntrante.Orquestar:
+                    procesamiento = new DAOProcesamientoInternoMensaje
+                    {
+                        IDMensaje = mensaje.ID,
+                        IDTipoProcesamientoInternoMensaje = "orquestar_entrada",
+                        IDEstadoProcesamientoInternoMensaje = "pendiente",
+                        Intentos = 0,
+                        FechaCreacion = fecha
+                    };
+
+                    await unitOfWork.ProcesamientoInternoMensajeRepositorio.AgregarAsync(
+                        procesamiento,
+                        cancellationToken);
+                    break;
+
+                case AccionProcesamientoMensajeEntrante.Ninguna:
+                default:
+                    break;
             }
 
             await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -158,6 +178,144 @@ public class RegistrarMensajeEntranteAplicacion : IRegistrarMensajeEntranteAplic
                 await unitOfWork.RollbackTransactionAsync(cancellationToken);
 
             throw;
+        }
+    }
+
+    private async Task GuardarDatosNuevosAsync(
+        DTOMensajeEntrante mensajeSolicitud,
+        long idMensaje,
+        CancellationToken cancellationToken)
+    {
+        foreach (DTOContactoMensaje contactoDto in mensajeSolicitud.Contactos.OrderBy(contacto => contacto.Orden))
+        {
+            DAOContacto contacto = new()
+            {
+                IDMensaje = idMensaje,
+                Orden = contactoDto.Orden,
+                NombreFormateado = contactoDto.NombreFormateado,
+                Nombres = contactoDto.Nombres,
+                Apellidos = contactoDto.Apellidos,
+                Organizacion = contactoDto.Organizacion,
+                Departamento = contactoDto.Departamento,
+                Cargo = contactoDto.Cargo,
+                FechaNacimiento = contactoDto.FechaNacimiento,
+                Datos = contactoDto.Datos
+                    .OrderBy(dato => dato.Orden)
+                    .Select(dato => new DAODatoContacto
+                    {
+                        IDTipoDatoContacto = dato.Tipo,
+                        Orden = dato.Orden,
+                        Etiqueta = dato.Etiqueta,
+                        Valor = dato.Valor,
+                        IdentificadorWhatsapp = dato.IdentificadorWhatsApp
+                    })
+                    .ToList(),
+                Direcciones = contactoDto.Direcciones
+                    .OrderBy(direccion => direccion.Orden)
+                    .Select(direccion => new DAODireccionContacto
+                    {
+                        Orden = direccion.Orden,
+                        Etiqueta = direccion.Etiqueta,
+                        Calle = direccion.Calle,
+                        Ciudad = direccion.Ciudad,
+                        DepartamentoEstado = direccion.DepartamentoEstado,
+                        CodigoPostal = direccion.CodigoPostal,
+                        Pais = direccion.Pais,
+                        CodigoPais = direccion.CodigoPais
+                    })
+                    .ToList()
+            };
+
+            await unitOfWork.ContactoRepositorio.AgregarAsync(contacto, cancellationToken);
+        }
+
+        if (mensajeSolicitud.RespuestaInteractiva is DTORespuestaInteractivaMensaje respuestaInteractiva)
+        {
+            await unitOfWork.RespuestaInteractivaMensajeRepositorio.AgregarAsync(
+                new DAORespuestaInteractivaMensaje
+                {
+                    IDMensaje = idMensaje,
+                    IdentificadorOpcion = respuestaInteractiva.IdentificadorOpcion,
+                    TituloOpcion = respuestaInteractiva.TituloOpcion,
+                    DescripcionOpcion = respuestaInteractiva.DescripcionOpcion
+                },
+                cancellationToken);
+        }
+
+        foreach (DTOCampoFormularioMensaje campoDto in mensajeSolicitud.CamposFormulario.OrderBy(campo => campo.Orden))
+        {
+            await unitOfWork.CampoFormularioMensajeRepositorio.AgregarAsync(
+                new DAOCampoFormularioMensaje
+                {
+                    IDMensaje = idMensaje,
+                    Orden = campoDto.Orden,
+                    Ruta = campoDto.Ruta,
+                    Valor = campoDto.Valor
+                },
+                cancellationToken);
+        }
+
+        if (mensajeSolicitud.Pedido is DTOPedidoMensaje pedidoDto)
+        {
+            DAOPedidoMensaje pedido = new()
+            {
+                IDMensaje = idMensaje,
+                IdentificadorCatalogo = pedidoDto.IdentificadorCatalogo,
+                Productos = pedidoDto.Productos
+                    .OrderBy(producto => producto.Orden)
+                    .Select(producto => new DAOProductoPedidoMensaje
+                    {
+                        Orden = producto.Orden,
+                        IdentificadorProducto = producto.IdentificadorProducto,
+                        Cantidad = producto.Cantidad,
+                        PrecioUnitario = producto.PrecioUnitario,
+                        Moneda = producto.Moneda
+                    })
+                    .ToList()
+            };
+
+            await unitOfWork.PedidoMensajeRepositorio.AgregarAsync(pedido, cancellationToken);
+        }
+
+        if (mensajeSolicitud.ConfirmacionPago is DTOConfirmacionPagoMensaje confirmacionPago)
+        {
+            await unitOfWork.ConfirmacionPagoMensajeRepositorio.AgregarAsync(
+                new DAOConfirmacionPagoMensaje
+                {
+                    IDMensaje = idMensaje,
+                    Referencia = confirmacionPago.Referencia,
+                    IdentificadorPago = confirmacionPago.IdentificadorPago,
+                    Estado = confirmacionPago.Estado,
+                    Importe = confirmacionPago.Importe,
+                    Moneda = confirmacionPago.Moneda,
+                    IdentificadorTransaccion = confirmacionPago.IdentificadorTransaccion,
+                    TipoTransaccion = confirmacionPago.TipoTransaccion
+                },
+                cancellationToken);
+        }
+
+        if (mensajeSolicitud.PermisoLlamada is DTOPermisoLlamadaMensaje permisoLlamada)
+        {
+            await unitOfWork.PermisoLlamadaMensajeRepositorio.AgregarAsync(
+                new DAOPermisoLlamadaMensaje
+                {
+                    IDMensaje = idMensaje,
+                    Respuesta = permisoLlamada.Respuesta,
+                    FechaExpiracion = permisoLlamada.FechaExpiracion
+                },
+                cancellationToken);
+        }
+
+        if (mensajeSolicitud.Autenticacion is DTOAutenticacionMensaje autenticacion)
+        {
+            await unitOfWork.AutenticacionMensajeRepositorio.AgregarAsync(
+                new DAOAutenticacionMensaje
+                {
+                    IDMensaje = idMensaje,
+                    Estado = autenticacion.Estado,
+                    HashPasskey = autenticacion.HashPasskey
+                },
+                cancellationToken);
         }
     }
 
@@ -294,6 +452,27 @@ public class RegistrarMensajeEntranteAplicacion : IRegistrarMensajeEntranteAplic
             IDProcesamientoInternoMensaje = idProcesamientoInternoMensaje,
             Registrado = false
         };
+    }
+
+    private async Task<long?> ResolverMensajeReferidoAsync(
+        long idConversacion,
+        string? identificadorExternoMensajeReferido,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(identificadorExternoMensajeReferido))
+        {
+            return null;
+        }
+
+        return await (
+            from mensaje in unitOfWork.MensajeRepositorio.GetNoTracking()
+            join linea in unitOfWork.LineaConversacionRepositorio.GetNoTracking()
+                on mensaje.IDLineaConversacion equals linea.ID
+            where linea.IDConversacion == idConversacion
+                && mensaje.IdentificadorExternoMensaje == identificadorExternoMensajeReferido
+            orderby mensaje.ID descending
+            select (long?)mensaje.ID)
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     private async Task<DAOParticipanteConversacion> ObtenerOCrearParticipanteAsync(

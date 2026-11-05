@@ -1,4 +1,5 @@
 using PER.Mensajeria.Aplicacion.Infobip.Mapeo.Estrategias;
+using PER.Mensajeria.Aplicacion.RegistrarMensajeEntrante;
 using PER.Mensajeria.Entidad.Infobip.DAO;
 
 namespace PER.Mensajeria.Aplicacion.Infobip.Mapeo;
@@ -8,11 +9,14 @@ public class ConvertidorMensajeEntranteInfobipServicio :
 {
     private readonly IReadOnlyDictionary<string, IEstrategiaConversionMensajeInfobip> estrategias;
     private readonly IEstrategiaConversionMensajeInfobip estrategiaPorDefecto;
+    private readonly ConfiguracionTiposMensajeEntrada configuracion;
 
     public ConvertidorMensajeEntranteInfobipServicio(
-        IEnumerable<IEstrategiaConversionMensajeInfobip> estrategias)
+        IEnumerable<IEstrategiaConversionMensajeInfobip> estrategias,
+        ConfiguracionTiposMensajeEntrada? configuracion = null)
     {
         ArgumentNullException.ThrowIfNull(estrategias);
+        this.configuracion = configuracion ?? new ConfiguracionTiposMensajeEntrada();
 
         Dictionary<string, IEstrategiaConversionMensajeInfobip> indice =
             new(StringComparer.Ordinal);
@@ -62,6 +66,22 @@ public class ConvertidorMensajeEntranteInfobipServicio :
                 ? encontrada
                 : estrategiaPorDefecto;
 
-        return estrategia.Convertir(recepcion);
+        ResultadoConversionMensajeEntranteInfobip resultado =
+            estrategia.Convertir(recepcion);
+
+        if (!resultado.Convertido || resultado.Solicitud is null)
+        {
+            return resultado;
+        }
+
+        string tipoGenerico = resultado.Solicitud.Mensaje.TipoMensaje;
+        if (!configuracion.EstaDesactivado(tipoGenerico))
+        {
+            return resultado;
+        }
+
+        return ConversionNoSoportadoInfobip.ConvertirTipoDesactivado(
+            recepcion,
+            tipoGenerico);
     }
 }

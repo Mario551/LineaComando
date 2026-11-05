@@ -15,6 +15,7 @@ public class ConversionNoSoportadoInfobip : IEstrategiaConversionMensajeInfobip
     public const string MotivoNoSoportadoPorWhatsApp = "no_soportado_por_whatsapp";
     public const string MotivoContenidoInfectado = "contenido_infectado";
     public const string MotivoSinEstrategia = "sin_estrategia";
+    public const string MotivoTipoDesactivado = "tipo_desactivado";
     public const string AvisoNoSoportado =
         "[El usuario envi\u00f3 un mensaje de tipo UNSUPPORTED que no se puede procesar]";
     public const string AvisoContenidoInfectado =
@@ -84,6 +85,40 @@ public class ConversionNoSoportadoInfobip : IEstrategiaConversionMensajeInfobip
         }
 
         return datos;
+    }
+
+    /// <summary>
+    /// Convierte en <c>no_soportado</c> un mensaje cuyo tipo generico el host
+    /// desactivo por configuracion. Conserva solo los datos del proveedor; los
+    /// datos propios del tipo (pedido, contactos, etc.) se descartan.
+    /// </summary>
+    public static ResultadoConversionMensajeEntranteInfobip ConvertirTipoDesactivado(
+        WebhookReceiptInfobip recepcion,
+        string tipoGenerico)
+    {
+        ArgumentNullException.ThrowIfNull(recepcion);
+        ArgumentException.ThrowIfNullOrWhiteSpace(tipoGenerico);
+
+        InboundMessageInfobip mensaje = recepcion.InboundMessageInfobip;
+        string aviso =
+            $"[El usuario envi\u00f3 un mensaje de tipo {mensaje.Type} ({tipoGenerico}), "
+            + "que est\u00e1 desactivado]";
+        List<DTODatoProveedor> datos = ConstruirDatosProveedor(
+            recepcion,
+            MotivoTipoDesactivado);
+        datos.Add(new DTODatoProveedor
+        {
+            Clave = "tipo_generico",
+            Valor = tipoGenerico
+        });
+
+        return ResultadoConversionMensajeEntranteInfobip.Exito(
+            CreacionSolicitudMensajeEntranteInfobip.Crear(
+                recepcion,
+                TipoMensaje,
+                aviso,
+                [],
+                datos));
     }
 
     private static void Agregar(List<DTODatoProveedor> datos, string clave, string? valor)

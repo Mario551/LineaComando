@@ -39,6 +39,64 @@ public class ComunicacionInfobipServicioEnvioTest
     }
 
     [Fact]
+    public async Task ComunicacionInfobip_EnvioAceptado_DebeDevolverMessageId()
+    {
+        List<string> pasos = [];
+        RegistroIntentosPrueba registroIntentos = new(pasos);
+        IAdaptadorMensajeSalidaInfobip adaptador = new AdaptadorPrueba(pasos, exitosa: true);
+        IInfobipWhatsAppCliente cliente = new ClientePrueba(
+            pasos,
+            CrearResultadoAceptado());
+        RegistroLoggerPrueba registroLogger = new();
+        using ServiceProvider proveedor = CrearProveedor(
+            adaptador,
+            cliente,
+            registroIntentos);
+        ComunicacionInfobipServicio servicio = CrearServicio(proveedor, registroLogger);
+
+        DTOResultadoEnvioMensaje resultado = await servicio.EnviarMensajeAsync(
+            CrearMensaje(),
+            CancellationToken.None);
+
+        Assert.Equal("enviado", resultado.Estado);
+        Assert.Equal("infobip-71", resultado.IdentificadorExternoMensaje);
+        registroLogger.AssertSinErrores();
+    }
+
+    [Fact]
+    public async Task ComunicacionInfobip_EnvioFallido_NoDebeDevolverIdentificador()
+    {
+        List<string> pasos = [];
+        RegistroIntentosPrueba registroIntentos = new(pasos);
+        IAdaptadorMensajeSalidaInfobip adaptador = new AdaptadorPrueba(pasos, exitosa: true);
+        IInfobipWhatsAppCliente cliente = new ClientePrueba(
+            pasos,
+            new DTOResultadoEnvioInfobipCliente
+            {
+                EsExitosoHttp = false,
+                StatusHttp = 400,
+                ErrorRespuesta = new DTOInfobipError
+                {
+                    Message = "Mensaje rechazado por Infobip"
+                }
+            });
+        RegistroLoggerPrueba registroLogger = new();
+        using ServiceProvider proveedor = CrearProveedor(
+            adaptador,
+            cliente,
+            registroIntentos);
+        ComunicacionInfobipServicio servicio = CrearServicio(proveedor, registroLogger);
+
+        DTOResultadoEnvioMensaje resultado = await servicio.EnviarMensajeAsync(
+            CrearMensaje(),
+            CancellationToken.None);
+
+        Assert.Equal("fallido", resultado.Estado);
+        Assert.Null(resultado.IdentificadorExternoMensaje);
+        registroLogger.AssertSinErrores();
+    }
+
+    [Fact]
     public async Task EnviarMensajeAsync_AdaptacionFalla_NoDebeLlamarHttp()
     {
         List<string> pasos = [];

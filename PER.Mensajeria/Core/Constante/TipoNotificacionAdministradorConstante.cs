@@ -3,4 +3,5 @@ namespace PER.Mensajeria.Core.Constante;
 public static class TipoNotificacionAdministradorConstante
 {
     public const string MensajeNoSoportado = "mensaje_no_soportado";
+    public const string MensajeNoEntregado = "mensaje_no_entregado";
 }

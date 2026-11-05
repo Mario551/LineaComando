@@ -28,6 +28,11 @@ public class TipoNotificacionAdministradorConfiguracion
                 {
                     ID = "mensaje_no_soportado",
                     Descripcion = "Mensaje no soportado"
+                },
+                new DAOTipoNotificacionAdministrador
+                {
+                    ID = "mensaje_no_entregado",
+                    Descripcion = "Mensaje no entregado"
                 });
         }
     }

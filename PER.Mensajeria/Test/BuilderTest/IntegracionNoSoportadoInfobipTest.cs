@@ -13,6 +13,7 @@ using PER.Mensajeria.API.Infobip;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Infobip.Mapeo.Estrategias;
 using PER.Mensajeria.Aplicacion.Notificacion;
+using PER.Mensajeria.Aplicacion.RegistrarMensajeEntrante;
 using PER.Mensajeria.Builder;
 using PER.Mensajeria.Core.Constante;
 using PER.Mensajeria.Core.Notificacion;
@@ -250,6 +251,92 @@ public class IntegracionNoSoportadoInfobipTest
         }
     }
 
+    [SkippableTheory]
+    [MemberData(nameof(Motores))]
+    public async Task PedidoDesactivado_NoDebeResponderYDebeNotificar(
+        MotorBaseDatosMigracion motor)
+    {
+        string messageId = $"infobip-pedido-desactivado-{Guid.NewGuid():N}";
+        await using EscenarioNoSoportadoPrueba escenario =
+            await EscenarioNoSoportadoPrueba.CrearAsync(
+                motor,
+                builder => builder.ConfigurarTiposMensajeEntrada(
+                    new ConfiguracionTiposMensajeEntrada
+                    {
+                        Desactivados = new HashSet<string>(StringComparer.Ordinal)
+                        {
+                            "pedido"
+                        }
+                    }));
+        using CancellationTokenSource timeout = new(EsperaMaxima);
+
+        try
+        {
+            await escenario.IniciarAsync(timeout.Token);
+
+            DTOResultadoRecepcionWebhookInfobip resultadoRecepcion =
+                await escenario.Receptor.RecibirAsync(
+                    CrearWebhookPedido(escenario.Cuenta, messageId),
+                    timeout.Token);
+
+            EstadoNoSoportadoPrueba estado = await escenario.EsperarEstadoAsync(
+                cantidadMensajes: 1,
+                cantidadProcesamientosInternos: 0,
+                cantidadEnvios: 0,
+                timeout.Token);
+            NotificacionAdministrador notificacion = await escenario.Pasarela
+                .PrimeraNotificacion
+                .WaitAsync(timeout.Token);
+
+            DTOResultadoRecepcionMensajeInfobip recepcion = Assert.Single(
+                resultadoRecepcion.Resultados);
+            Assert.True(recepcion.Registrado);
+            Assert.NotEqual("error", recepcion.Estado);
+
+            DAOMensaje mensaje = Assert.Single(estado.Mensajes);
+            Assert.Equal("no_soportado", mensaje.IDTipoMensaje);
+            Assert.Equal(
+                "[El usuario envi\u00f3 un mensaje de tipo ORDER (pedido), "
+                + "que est\u00e1 desactivado]",
+                mensaje.Contenido);
+
+            Assert.Empty(estado.Pedidos);
+            Assert.Empty(estado.ProcesamientosInternos);
+            Assert.Empty(estado.Envios);
+            Assert.Empty(escenario.Ia.Solicitudes);
+            Assert.Empty(escenario.Http.Peticiones);
+
+            Assert.Equal(
+                TipoNotificacionAdministradorConstante.MensajeNoSoportado,
+                notificacion.Tipo);
+            Dictionary<string, string> datos = notificacion.Datos.ToDictionary(
+                dato => dato.Clave,
+                dato => dato.Valor,
+                StringComparer.OrdinalIgnoreCase);
+            Assert.Equal("ORDER", datos["tipo_proveedor"]);
+            Assert.Equal("pedido", datos["tipo_generico"]);
+            Assert.Equal("tipo_desactivado", datos["motivo"]);
+            Assert.Equal(Remitente, datos["remitente"]);
+            Assert.Equal(
+                recepcion.IDWebhookReceiptInfobip.ToString(CultureInfo.InvariantCulture),
+                datos["id_recepcion_infobip"]);
+
+            DAONotificacionAdministrador guardada = Assert.Single(
+                estado.Notificaciones);
+            Assert.Equal(
+                EstadoNotificacionAdministradorConstante.Enviada,
+                guardada.IDEstadoNotificacionAdministrador);
+            Assert.Equal(mensaje.ID, guardada.IDMensaje);
+            Assert.Single(escenario.Pasarela.Recibidas);
+
+            escenario.RegistroLogger.AssertSinErrores();
+        }
+        finally
+        {
+            await escenario.DetenerAsync();
+        }
+    }
+
     private static DTOInfobipWebhook CrearWebhookNoSoportado(
         string cuenta,
         string messageId)
@@ -264,6 +351,39 @@ public class IntegracionNoSoportadoInfobipTest
                     cuenta,
                     messageId,
                     new DTOInfobipMessage { Type = "UNSUPPORTED" })
+            ]
+        };
+    }
+
+    private static DTOInfobipWebhook CrearWebhookPedido(
+        string cuenta,
+        string messageId)
+    {
+        return new DTOInfobipWebhook
+        {
+            MessageCount = 1,
+            PendingMessageCount = 0,
+            Results =
+            [
+                CrearResultadoInfobip(
+                    cuenta,
+                    messageId,
+                    new DTOInfobipMessage
+                    {
+                        Type = "ORDER",
+                        CatalogId = "catalogo-1",
+                        Text = "Nota del pedido",
+                        ProductItems =
+                        [
+                            new DTOInfobipOrderProductItem
+                            {
+                                Currency = "COP",
+                                ItemPrice = 10000m,
+                                ProductRetailerId = "prod-1",
+                                Quantity = 1
+                            }
+                        ]
+                    })
             ]
         };
     }
@@ -327,7 +447,8 @@ public class IntegracionNoSoportadoInfobipTest
         IReadOnlyList<DAOProcesamientoMensajeEntranteInfobip> ProcesamientosInfobip,
         IReadOnlyList<DAOProcesamientoInternoMensaje> ProcesamientosInternos,
         IReadOnlyList<DAOEnvioMensaje> Envios,
-        IReadOnlyList<DAONotificacionAdministrador> Notificaciones);
+        IReadOnlyList<DAONotificacionAdministrador> Notificaciones,
+        IReadOnlyList<DAOPedidoMensaje> Pedidos);
 
     private sealed class EscenarioNoSoportadoPrueba : IAsyncDisposable
     {
@@ -370,7 +491,8 @@ public class IntegracionNoSoportadoInfobipTest
             .GetRequiredService<IRecepcionWebhookInfobipAPI>();
 
         public static async Task<EscenarioNoSoportadoPrueba> CrearAsync(
-            MotorBaseDatosMigracion motor)
+            MotorBaseDatosMigracion motor,
+            Action<IMensajeriaBuilder>? configurar = null)
         {
             string cuenta = $"cuenta_nosoportado_{Guid.NewGuid():N}";
             EsquemaPruebaMensajeria esquema = await MigracionesPrueba.CrearAsync(
@@ -421,6 +543,8 @@ public class IntegracionNoSoportadoInfobipTest
                     .AgregarWorkerMensajeriaInfobip(
                         new Uri("https://api.infobip.test"),
                         "api-key-prueba");
+
+                configurar?.Invoke(builder);
             });
             servicios
                 .AddHttpClient<IInfobipWhatsAppCliente, InfobipWhatsAppCliente>()
@@ -506,6 +630,9 @@ public class IntegracionNoSoportadoInfobipTest
                     .AsNoTracking()
                     .Include(notificacion => notificacion.Datos)
                     .ToListAsync(cancellationToken);
+                List<DAOPedidoMensaje> pedidos = await contexto.PedidosMensaje
+                    .AsNoTracking()
+                    .ToListAsync(cancellationToken);
 
                 LanzarSiHayError(procesamientosInfobip, "Infobip");
                 LanzarSiHayError(procesamientosInternos, "interno");
@@ -532,7 +659,8 @@ public class IntegracionNoSoportadoInfobipTest
                         procesamientosInfobip,
                         procesamientosInternos,
                         envios,
-                        notificaciones);
+                        notificaciones,
+                        pedidos);
                 }
 
                 await Task.Delay(IntervaloSondeo, cancellationToken);

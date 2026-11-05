@@ -23,7 +23,9 @@ internal sealed class ContextoInfobipInicializacionDBV0 : DbContext
             typeof(WebhookReceiptInfobipConfiguracion).Assembly,
             tipo => tipo.Namespace == typeof(WebhookReceiptInfobipConfiguracion).Namespace
                 && tipo != typeof(ProcesamientoMensajeEntranteInfobipConfiguracion)
-                && tipo != typeof(IntentoEnvioMensajeInfobipConfiguracion));
+                && tipo != typeof(IntentoEnvioMensajeInfobipConfiguracion)
+                // La tabla de informes de entrega llego despues de la linea base v0.
+                && tipo != typeof(InformeEntregaInfobipConfiguracion));
         modelBuilder.ApplyConfiguration(
             new ProcesamientoMensajeEntranteInfobipConfiguracion(false));
         modelBuilder.ApplyConfiguration(

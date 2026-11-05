@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AplicacionTest.Infraestructura;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 
@@ -1009,6 +1010,7 @@ public class ContextoConversacionServicioTest
             new EjecucionComandoContextoAplicacionFake(ejecutorFinal, registrar, recuperacionEjecucion),
             consultaMensajesAnteriores ?? ConsultaMensajesLineaAnteriorFake.SinResultados(),
             registrar,
+            RenderizadorMensajeContextoPrueba.Crear(),
             new CompactacionContextoConversacionAplicacionFake(compactacionContextoInicial),
             new ConfiguracionContextoConversacion
             {

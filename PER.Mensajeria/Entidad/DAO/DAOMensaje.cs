@@ -12,6 +12,8 @@ public class DAOMensaje
     public string? TelefonoDestino { get; set; }
     public string? Contenido { get; set; }
     public string? IdentificadorExternoMensaje { get; set; }
+    public long? IDMensajeReferido { get; set; }
+    public string? IdentificadorExternoMensajeReferido { get; set; }
     public DateTime FechaMensaje
     {
         get => fechaMensaje;

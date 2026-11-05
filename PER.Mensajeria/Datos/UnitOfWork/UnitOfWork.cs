@@ -1,16 +1,26 @@
 using PER.Mensajeria.Datos.Contexto;
 using PER.Mensajeria.Datos.Repositorio.ArchivoMensaje;
+using PER.Mensajeria.Datos.Repositorio.AutenticacionMensaje;
+using PER.Mensajeria.Datos.Repositorio.CampoFormularioMensaje;
 using PER.Mensajeria.Datos.Repositorio.CanalComunicacion;
+using PER.Mensajeria.Datos.Repositorio.ConfirmacionPagoMensaje;
+using PER.Mensajeria.Datos.Repositorio.Contacto;
 using PER.Mensajeria.Datos.Repositorio.Conversacion;
 using PER.Mensajeria.Datos.Repositorio.ConversacionParticipante;
 using PER.Mensajeria.Datos.Repositorio.CuentaCanal;
+using PER.Mensajeria.Datos.Repositorio.DatoContacto;
+using PER.Mensajeria.Datos.Repositorio.DireccionContacto;
 using PER.Mensajeria.Datos.Repositorio.EnvioMensaje;
 using PER.Mensajeria.Datos.Repositorio.Infobip;
 using PER.Mensajeria.Datos.Repositorio.LineaConversacion;
 using PER.Mensajeria.Datos.Repositorio.Mensaje;
 using PER.Mensajeria.Datos.Repositorio.NotificacionAdministrador;
 using PER.Mensajeria.Datos.Repositorio.ParticipanteConversacion;
+using PER.Mensajeria.Datos.Repositorio.PedidoMensaje;
+using PER.Mensajeria.Datos.Repositorio.PermisoLlamadaMensaje;
 using PER.Mensajeria.Datos.Repositorio.ProcesamientoInternoMensaje;
+using PER.Mensajeria.Datos.Repositorio.ProductoPedidoMensaje;
+using PER.Mensajeria.Datos.Repositorio.RespuestaInteractivaMensaje;
 using PER.Mensajeria.Datos.Repositorio;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -37,7 +47,18 @@ public class UnitOfWork : IUnitOfWork
     private IWebhookReceiptInfobipRepositorio? webhookReceiptInfobipRepositorio;
     private IProcesamientoMensajeEntranteInfobipRepositorio? procesamientoMensajeEntranteInfobipRepositorio;
     private IIntentoEnvioMensajeInfobipRepositorio? intentoEnvioMensajeInfobipRepositorio;
+    private IInformeEntregaInfobipRepositorio? informeEntregaInfobipRepositorio;
     private INotificacionAdministradorRepositorio? notificacionAdministradorRepositorio;
+    private IContactoRepositorio? contactoRepositorio;
+    private IDatoContactoRepositorio? datoContactoRepositorio;
+    private IDireccionContactoRepositorio? direccionContactoRepositorio;
+    private IRespuestaInteractivaMensajeRepositorio? respuestaInteractivaMensajeRepositorio;
+    private ICampoFormularioMensajeRepositorio? campoFormularioMensajeRepositorio;
+    private IPedidoMensajeRepositorio? pedidoMensajeRepositorio;
+    private IProductoPedidoMensajeRepositorio? productoPedidoMensajeRepositorio;
+    private IConfirmacionPagoMensajeRepositorio? confirmacionPagoMensajeRepositorio;
+    private IPermisoLlamadaMensajeRepositorio? permisoLlamadaMensajeRepositorio;
+    private IAutenticacionMensajeRepositorio? autenticacionMensajeRepositorio;
 
     public UnitOfWork(MensajeriaContextoDB contexto)
     {
@@ -182,12 +203,107 @@ public class UnitOfWork : IUnitOfWork
         }
     }
 
+    public IInformeEntregaInfobipRepositorio InformeEntregaInfobipRepositorio
+    {
+        get
+        {
+            return informeEntregaInfobipRepositorio ??=
+                new InformeEntregaInfobipRepositorio(contexto);
+        }
+    }
+
     public INotificacionAdministradorRepositorio NotificacionAdministradorRepositorio
     {
         get
         {
             return notificacionAdministradorRepositorio ??=
                 new NotificacionAdministradorRepositorio(contexto);
+        }
+    }
+
+    public IContactoRepositorio ContactoRepositorio
+    {
+        get
+        {
+            return contactoRepositorio ??= new ContactoRepositorio(contexto);
+        }
+    }
+
+    public IDatoContactoRepositorio DatoContactoRepositorio
+    {
+        get
+        {
+            return datoContactoRepositorio ??= new DatoContactoRepositorio(contexto);
+        }
+    }
+
+    public IDireccionContactoRepositorio DireccionContactoRepositorio
+    {
+        get
+        {
+            return direccionContactoRepositorio ??= new DireccionContactoRepositorio(contexto);
+        }
+    }
+
+    public IRespuestaInteractivaMensajeRepositorio RespuestaInteractivaMensajeRepositorio
+    {
+        get
+        {
+            return respuestaInteractivaMensajeRepositorio ??=
+                new RespuestaInteractivaMensajeRepositorio(contexto);
+        }
+    }
+
+    public ICampoFormularioMensajeRepositorio CampoFormularioMensajeRepositorio
+    {
+        get
+        {
+            return campoFormularioMensajeRepositorio ??=
+                new CampoFormularioMensajeRepositorio(contexto);
+        }
+    }
+
+    public IPedidoMensajeRepositorio PedidoMensajeRepositorio
+    {
+        get
+        {
+            return pedidoMensajeRepositorio ??= new PedidoMensajeRepositorio(contexto);
+        }
+    }
+
+    public IProductoPedidoMensajeRepositorio ProductoPedidoMensajeRepositorio
+    {
+        get
+        {
+            return productoPedidoMensajeRepositorio ??=
+                new ProductoPedidoMensajeRepositorio(contexto);
+        }
+    }
+
+    public IConfirmacionPagoMensajeRepositorio ConfirmacionPagoMensajeRepositorio
+    {
+        get
+        {
+            return confirmacionPagoMensajeRepositorio ??=
+                new ConfirmacionPagoMensajeRepositorio(contexto);
+        }
+    }
+
+    public IPermisoLlamadaMensajeRepositorio PermisoLlamadaMensajeRepositorio
+    {
+        get
+        {
+            return permisoLlamadaMensajeRepositorio ??=
+                new PermisoLlamadaMensajeRepositorio(contexto);
+        }
+    }
+
+    public IAutenticacionMensajeRepositorio AutenticacionMensajeRepositorio
+    {
+        get
+        {
+            return autenticacionMensajeRepositorio ??=
+                new AutenticacionMensajeRepositorio(contexto);
         }
     }
 

@@ -1,5 +1,6 @@
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Contexto.IntencionOpenCode;
+using PER.Mensajeria.Aplicacion.Contexto.Renderizado;
 
 namespace PER.Mensajeria.Builder;
 
@@ -7,6 +8,9 @@ public interface IContextoMensajeriaBuilder
 {
     IContextoMensajeriaBuilder AgregarFiltro<TFiltro>()
         where TFiltro : class, IFiltroContextoConversacion;
+
+    IContextoMensajeriaBuilder AgregarEstrategiaRenderizado<TEstrategia>()
+        where TEstrategia : class, IEstrategiaRenderizadoMensajeContexto;
 
     IContextoMensajeriaBuilder UsarIntencion<TIntencion>()
         where TIntencion : class, IIntencionContextoConversacionServicio;

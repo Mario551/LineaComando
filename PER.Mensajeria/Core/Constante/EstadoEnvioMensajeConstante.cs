@@ -6,5 +6,6 @@ public static class EstadoEnvioMensajeConstante
     public const string Enviado = "enviado";
     public const string Entregado = "entregado";
     public const string Leido = "leido";
+    public const string NoEntregado = "no_entregado";
     public const string Fallido = "fallido";
 }

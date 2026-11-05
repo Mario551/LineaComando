@@ -1,11 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using System.Text.Json;
 using PER.Mensajeria.API.Comunicacion;
 using PER.Mensajeria.API.Infobip;
 using PER.Mensajeria.Aplicacion.Infobip.CargarPendientes;
 using PER.Mensajeria.Aplicacion.Infobip.Cola;
 using PER.Mensajeria.Aplicacion.Infobip.ConfirmarMensajeEntrante;
 using PER.Mensajeria.Aplicacion.Infobip.Envio;
+using PER.Mensajeria.Aplicacion.Infobip.InformeEntrega;
 using PER.Mensajeria.Aplicacion.Infobip.ObtenerMensajeEntrante;
 using PER.Mensajeria.Aplicacion.Infobip.RegistrarWebhook;
 using PER.Mensajeria.Entidad.DTO;
@@ -24,6 +26,12 @@ public class ComunicacionInfobipServicio :
     private const string EstadoIncierto = "incierto";
     private const string EstadoGenericoEnviado = "enviado";
     private const string EstadoGenericoFallido = "fallido";
+
+    private static readonly JsonSerializerOptions OpcionesJsonWebhook = new(
+        JsonSerializerDefaults.Web)
+    {
+        PropertyNameCaseInsensitive = true
+    };
 
     private readonly IServiceScopeFactory serviceScopeFactory;
     private readonly IColaRecepcionesInfobipServicio colaRecepcionesInfobipServicio;
@@ -67,6 +75,135 @@ public class ComunicacionInfobipServicio :
         }
 
         return respuesta;
+    }
+
+    public async Task<DTOResultadoRecepcionWebhookInfobip> RecibirJsonAsync(
+        string cuerpoJson,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(cuerpoJson);
+        TipoCuerpoWebhookInfobip tipo = ClasificarCuerpo(cuerpoJson);
+
+        if (tipo == TipoCuerpoWebhookInfobip.MensajeEntrante)
+        {
+            DTOInfobipWebhook? webhook = JsonSerializer.Deserialize<DTOInfobipWebhook>(
+                cuerpoJson,
+                OpcionesJsonWebhook)
+                ?? throw new InvalidOperationException(
+                    "El cuerpo del webhook Infobip no contiene mensajes entrantes validos.");
+            return await RecibirAsync(webhook, cancellationToken);
+        }
+
+        DTOInfobipInformesEntrega? contenedor = JsonSerializer
+            .Deserialize<DTOInfobipInformesEntrega>(cuerpoJson, OpcionesJsonWebhook);
+        List<DTOInfobipInformeEntrega> informes = contenedor?.Results ?? [];
+
+        if (informes.Count == 0)
+        {
+            throw new InvalidOperationException(
+                "El cuerpo del webhook Infobip no contiene informes de entrega validos.");
+        }
+
+        await using AsyncServiceScope alcance = serviceScopeFactory.CreateAsyncScope();
+        IProcesarInformeEntregaInfobipAplicacion procesar = alcance.ServiceProvider
+            .GetRequiredService<IProcesarInformeEntregaInfobipAplicacion>();
+        IReadOnlyList<DTOResultadoRecepcionInformeEntregaInfobip> resultados =
+            await procesar.EjecutarAsync(informes, cancellationToken);
+
+        return new DTOResultadoRecepcionWebhookInfobip
+        {
+            Informes = resultados.ToList()
+        };
+    }
+
+    private static TipoCuerpoWebhookInfobip ClasificarCuerpo(string cuerpoJson)
+    {
+        JsonDocument documento;
+
+        try
+        {
+            documento = JsonDocument.Parse(cuerpoJson);
+        }
+        catch (JsonException excepcion)
+        {
+            throw new InvalidOperationException(
+                "El cuerpo del webhook Infobip no es un JSON valido.",
+                excepcion);
+        }
+
+        using (documento)
+        {
+            JsonElement raiz = documento.RootElement;
+
+            if (raiz.ValueKind != JsonValueKind.Object
+                || !raiz.TryGetProperty("results", out JsonElement resultados)
+                || resultados.ValueKind != JsonValueKind.Array)
+            {
+                throw new InvalidOperationException(
+                    "El cuerpo del webhook Infobip no contiene la lista 'results'.");
+            }
+
+            List<JsonElement> elementos = resultados.EnumerateArray().ToList();
+
+            if (elementos.Count == 0)
+            {
+                throw new InvalidOperationException(
+                    "El cuerpo del webhook Infobip no contiene resultados.");
+            }
+
+            bool hayMensajesEntrantes = false;
+            bool hayInformesEntrega = false;
+
+            foreach (JsonElement elemento in elementos)
+            {
+                if (elemento.ValueKind != JsonValueKind.Object)
+                {
+                    throw new InvalidOperationException(
+                        "El webhook Infobip contiene un resultado que no es un objeto.");
+                }
+
+                bool tieneIntegrationType = elemento.TryGetProperty(
+                        "integrationType",
+                        out JsonElement integrationType)
+                    && integrationType.ValueKind == JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(integrationType.GetString());
+                bool tieneFrom = elemento.TryGetProperty("from", out _);
+                bool tieneStatus = elemento.TryGetProperty("status", out JsonElement status)
+                    && status.ValueKind == JsonValueKind.Object;
+                bool tieneMessageId = elemento.TryGetProperty(
+                        "messageId",
+                        out JsonElement messageId)
+                    && messageId.ValueKind == JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(messageId.GetString());
+
+                if (tieneIntegrationType && !tieneStatus)
+                {
+                    hayMensajesEntrantes = true;
+                    continue;
+                }
+
+                if (tieneStatus && tieneMessageId && !tieneFrom && !tieneIntegrationType)
+                {
+                    hayInformesEntrega = true;
+                    continue;
+                }
+
+                throw new InvalidOperationException(
+                    "El webhook Infobip contiene un resultado que no es un mensaje "
+                    + "entrante ni un informe de entrega reconocible.");
+            }
+
+            if (hayMensajesEntrantes && hayInformesEntrega)
+            {
+                throw new InvalidOperationException(
+                    "El webhook Infobip mezcla mensajes entrantes e informes de entrega "
+                    + "en la misma llamada; se deben enviar por separado.");
+            }
+
+            return hayInformesEntrega
+                ? TipoCuerpoWebhookInfobip.InformeEntrega
+                : TipoCuerpoWebhookInfobip.MensajeEntrante;
+        }
     }
 
     public async Task<DTORegistrarMensajeEntranteSolicitud> EsperarMensajeEntranteAsync(
@@ -199,7 +336,8 @@ public class ComunicacionInfobipServicio :
             ? new DTOResultadoEnvioMensaje
             {
                 IDEnvioMensaje = mensaje.IDEnvioMensaje,
-                Estado = EstadoGenericoEnviado
+                Estado = EstadoGenericoEnviado,
+                IdentificadorExternoMensaje = resultadoCliente.Respuesta?.MessageId
             }
             : CrearResultadoFallido(mensaje.IDEnvioMensaje, error);
     }
@@ -326,5 +464,11 @@ public class ComunicacionInfobipServicio :
                 ? "No fue posible enviar el mensaje por Infobip."
                 : error
         };
+    }
+
+    private enum TipoCuerpoWebhookInfobip
+    {
+        MensajeEntrante,
+        InformeEntrega
     }
 }

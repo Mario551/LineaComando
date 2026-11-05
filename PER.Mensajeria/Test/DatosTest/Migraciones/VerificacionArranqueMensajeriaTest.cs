@@ -5,9 +5,8 @@ using PER.Mensajeria.Datos.Migraciones;
 namespace DatosTest.Migraciones;
 
 /// <summary>
-/// El arranque de Mensajeria no crea tablas: solo verifica que las migraciones ya
-/// esten aplicadas y, si falta alguna, indica como aplicarlas. Estas pruebas cubren
-/// tanto el mensaje como el hecho de que la verificacion no escribe en la base.
+/// Pruebas de la verificacion que hace el arranque de Mensajeria. El arranque no debe
+/// crear ni modificar nada: solo comprobar que las migraciones ya se aplicaron.
 /// </summary>
 public class VerificacionArranqueMensajeriaTest
 {
@@ -28,24 +27,19 @@ public class VerificacionArranqueMensajeriaTest
 
         await AyudasMigracionesTest.ConEsquemaAsync(motor, esquema, async () =>
         {
-            await new MigradorMensajeria().MigrarAsync(
-                motor,
-                cadena,
-                esquema,
-                incluirInfobip: false);
-            await AyudasMigracionesTest.EjecutarAsync(
-                motor,
-                cadena,
-                BorrarMigracion(motor, esquema, "0001_CachedTokens"));
+            MigradorMensajeria migrador = new();
+            await migrador.MigrarAsync(motor, cadena, esquema, incluirInfobip: true);
+            await BorrarMigracionDelHistorialAsync(motor, cadena, esquema, "0001_CachedTokens");
 
             InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => CrearInicializador(motor, cadena, esquema, incluirInfobip: false)
+                () => CrearVerificacion(motor, cadena, esquema, incluirModuloInfobip: false)
                     .InicializarAsync());
 
-            Assert.Contains($"Faltan migraciones en el esquema '{esquema}'", error.Message);
-            Assert.Contains("mensajeria: 0001_CachedTokens", error.Message);
-            Assert.Contains("./migrar.sh", error.Message);
-            Assert.DoesNotContain(cadena, error.Message);
+            Assert.Contains($"'{esquema}'", error.Message, StringComparison.Ordinal);
+            Assert.Contains("mensajeria: 0001_CachedTokens", error.Message, StringComparison.Ordinal);
+            Assert.Contains("./migrar.sh", error.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(cadena, error.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("Password", error.Message, StringComparison.OrdinalIgnoreCase);
         });
     }
 
@@ -60,17 +54,14 @@ public class VerificacionArranqueMensajeriaTest
 
         await AyudasMigracionesTest.ConEsquemaAsync(motor, esquema, async () =>
         {
-            await new MigradorMensajeria().MigrarAsync(
-                motor,
-                cadena,
-                esquema,
-                incluirInfobip: true);
+            MigradorMensajeria migrador = new();
+            await migrador.MigrarAsync(motor, cadena, esquema, incluirInfobip: true);
             List<string> tablasAntes = await AyudasMigracionesTest.LeerTablasAsync(
                 motor,
                 cadena,
                 esquema);
 
-            await CrearInicializador(motor, cadena, esquema, incluirInfobip: true)
+            await CrearVerificacion(motor, cadena, esquema, incluirModuloInfobip: true)
                 .InicializarAsync();
 
             List<string> tablasDespues = await AyudasMigracionesTest.LeerTablasAsync(
@@ -93,15 +84,23 @@ public class VerificacionArranqueMensajeriaTest
         await AyudasMigracionesTest.ConEsquemaAsync(motor, esquema, async () =>
         {
             InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => CrearInicializador(motor, cadena, esquema, incluirInfobip: false)
+                () => CrearVerificacion(motor, cadena, esquema, incluirModuloInfobip: false)
                     .InicializarAsync());
 
             IReadOnlyList<string> migraciones = new MigradorMensajeria().ObtenerMigraciones(
                 motor,
                 ComponenteMigracion.Mensajeria);
-            Assert.Contains("Faltan migraciones en el esquema", error.Message);
-            Assert.Contains($"mensajeria: {string.Join(", ", migraciones)}", error.Message);
-            Assert.Empty(await AyudasMigracionesTest.LeerTablasAsync(motor, cadena, esquema));
+            Assert.Contains("mensajeria: 0000_Inicial", error.Message, StringComparison.Ordinal);
+            Assert.Contains(
+                $"mensajeria: {string.Join(", ", migraciones)}",
+                error.Message,
+                StringComparison.Ordinal);
+
+            List<string> tablas = await AyudasMigracionesTest.LeerTablasAsync(
+                motor,
+                cadena,
+                esquema);
+            Assert.Empty(tablas);
         });
     }
 
@@ -119,18 +118,22 @@ public class VerificacionArranqueMensajeriaTest
             await AyudasMigracionesTest.CrearEsquemaV0Async(
                 motor,
                 esquema,
-                incluirInfobip: false,
-                quitarCachedTokens: false);
+                incluirInfobip: true,
+                quitarCachedTokens: true);
 
             InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => CrearInicializador(motor, cadena, esquema, incluirInfobip: false)
+                () => CrearVerificacion(motor, cadena, esquema, incluirModuloInfobip: true)
                     .InicializarAsync());
 
-            Assert.Contains("Faltan migraciones en el esquema", error.Message);
-            Assert.Contains("mensajeria: 0000_Inicial", error.Message);
-            Assert.DoesNotContain(
-                "per_migraciones_mensajeria",
-                await AyudasMigracionesTest.LeerTablasAsync(motor, cadena, esquema));
+            Assert.Contains("mensajeria: 0000_Inicial", error.Message, StringComparison.Ordinal);
+            Assert.Contains("./migrar.sh", error.Message, StringComparison.Ordinal);
+
+            List<string> tablas = await AyudasMigracionesTest.LeerTablasAsync(
+                motor,
+                cadena,
+                esquema);
+            Assert.DoesNotContain("per_migraciones_mensajeria", tablas);
+            Assert.DoesNotContain("per_migraciones_infobip", tablas);
         });
     }
 
@@ -145,13 +148,10 @@ public class VerificacionArranqueMensajeriaTest
 
         await AyudasMigracionesTest.ConEsquemaAsync(motor, esquema, async () =>
         {
-            await new MigradorMensajeria().MigrarAsync(
-                motor,
-                cadena,
-                esquema,
-                incluirInfobip: false);
+            MigradorMensajeria migrador = new();
+            await migrador.MigrarAsync(motor, cadena, esquema, incluirInfobip: false);
 
-            await CrearInicializador(motor, cadena, esquema, incluirInfobip: false)
+            await CrearVerificacion(motor, cadena, esquema, incluirModuloInfobip: false)
                 .InicializarAsync();
         });
     }
@@ -167,26 +167,23 @@ public class VerificacionArranqueMensajeriaTest
 
         await AyudasMigracionesTest.ConEsquemaAsync(motor, esquema, async () =>
         {
-            await new MigradorMensajeria().MigrarAsync(
-                motor,
-                cadena,
-                esquema,
-                incluirInfobip: false);
+            MigradorMensajeria migrador = new();
+            await migrador.MigrarAsync(motor, cadena, esquema, incluirInfobip: false);
 
             InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => CrearInicializador(motor, cadena, esquema, incluirInfobip: true)
+                () => CrearVerificacion(motor, cadena, esquema, incluirModuloInfobip: true)
                     .InicializarAsync());
 
-            Assert.Contains("Faltan migraciones en el esquema", error.Message);
-            Assert.Contains("infobip: 0000_Inicial", error.Message);
+            Assert.Contains("infobip: 0000_Inicial", error.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("mensajeria:", error.Message, StringComparison.Ordinal);
         });
     }
 
-    private static InicializadorEsquemaMensajeriaCompuesto CrearInicializador(
+    private static InicializadorEsquemaMensajeriaCompuesto CrearVerificacion(
         MotorBaseDatosMigracion motor,
         string cadena,
         string esquema,
-        bool incluirInfobip)
+        bool incluirModuloInfobip)
     {
         ConfiguracionInicializacionEsquemaMensajeria configuracion = new()
         {
@@ -196,16 +193,16 @@ public class VerificacionArranqueMensajeriaTest
             CadenaConexion = cadena,
             Esquema = esquema
         };
-
-        IInicializadorModuloEsquemaMensajeria[] modulos = incluirInfobip
+        IInicializadorModuloEsquemaMensajeria[] modulos = incluirModuloInfobip
             ? [new InicializadorModuloEsquemaInfobip()]
             : [];
 
         return new InicializadorEsquemaMensajeriaCompuesto(configuracion, modulos);
     }
 
-    private static string BorrarMigracion(
+    private static Task BorrarMigracionDelHistorialAsync(
         MotorBaseDatosMigracion motor,
+        string cadena,
         string esquema,
         string migracion)
     {
@@ -217,7 +214,10 @@ public class VerificacionArranqueMensajeriaTest
             esquema,
             OpcionesContextoMigracion.TablaHistorialMensajeria);
 
-        return $"DELETE FROM {tabla} WHERE {columna} LIKE '%{migracion}';";
+        return AyudasMigracionesTest.EjecutarAsync(
+            motor,
+            cadena,
+            $"DELETE FROM {tabla} WHERE {columna} LIKE '%{migracion}';");
     }
 
     private static void SaltarSiNoDisponible(MotorBaseDatosMigracion motor)

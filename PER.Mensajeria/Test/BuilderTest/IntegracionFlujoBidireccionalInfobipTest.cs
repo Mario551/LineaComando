@@ -10,7 +10,10 @@ using Microsoft.Extensions.Logging;
 using PER.Mensajeria.API.Infobip;
 using PER.Mensajeria.API.Comunicacion;
 using PER.Mensajeria.Aplicacion.Contexto;
+using PER.Mensajeria.Aplicacion.Notificacion;
 using PER.Mensajeria.Builder;
+using PER.Mensajeria.Core.Constante;
+using PER.Mensajeria.Core.Notificacion;
 using PER.Mensajeria.Datos.Contexto;
 using PER.Mensajeria.Datos.Migraciones;
 using PER.Mensajeria.Entidad.DAO;
@@ -114,6 +117,148 @@ public class IntegracionFlujoBidireccionalInfobipTest
             Assert.Equal(
                 estado.IDEnvioMensaje.ToString(),
                 raiz.GetProperty("callbackData").GetString());
+            registroLogger.AssertSinErrores();
+        }
+        finally
+        {
+            using CancellationTokenSource apagado = new(TimeSpan.FromSeconds(10));
+
+            for (int indice = hostedServices.Count - 1; indice >= 0; indice--)
+            {
+                await hostedServices[indice].StopAsync(apagado.Token);
+            }
+        }
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(Motores))]
+    public async Task InformeEntrega7010_DebeNotificarAdministrador(
+        MotorInfobipPrueba motor)
+    {
+        await using ConfiguracionBaseDatosInfobipPrueba baseDatos =
+            await CrearBaseDatosAsync(motor);
+        HttpInfobipPrueba handler = new();
+        RegistroLoggerPrueba registroLogger = new();
+        EstadoPasarelaNotificacionAdministradorPrueba estadoPasarela = new();
+        ServiceCollection servicios = new();
+        servicios.AddLogging(builder =>
+        {
+            builder.SetMinimumLevel(LogLevel.Information);
+            builder.AddProvider(new LoggerProviderPrueba(registroLogger));
+        });
+        servicios.AddSingleton(estadoPasarela);
+        servicios.AddSingleton<IPasarelaNotificacionAdministrador,
+            PasarelaNotificacionAdministradorPrueba>();
+        servicios.AddScoped<IContextoConversacionServicio,
+            ContextoConversacionInfobipPrueba>();
+        servicios.AgregarMensajeria(builder =>
+        {
+            ConfigurarBaseDatos(builder, baseDatos);
+            builder
+                .AgregarWorkerOrquestador()
+                .AgregarWorkerMensajeriaInfobip(
+                    new Uri("https://api.infobip.test"),
+                    "api-key-prueba")
+                .ConfigurarNotificacionAdministrador(
+                    new ConfiguracionNotificacionAdministrador
+                    {
+                        IntervaloSondeo = TimeSpan.FromMilliseconds(100),
+                        EsperaReintento = TimeSpan.FromMilliseconds(100)
+                    });
+        });
+        servicios
+            .AddHttpClient<IInfobipWhatsAppCliente, InfobipWhatsAppCliente>()
+            .ConfigurePrimaryHttpMessageHandler(() => handler);
+        await using ServiceProvider proveedor = servicios.BuildServiceProvider(
+            new ServiceProviderOptions
+            {
+                ValidateScopes = true
+            });
+        await CrearCuentaCanalAsync(proveedor, baseDatos.Cuenta);
+        List<IHostedService> hostedServices = proveedor
+            .GetServices<IHostedService>()
+            .ToList();
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(40));
+
+        try
+        {
+            foreach (IHostedService hostedService in hostedServices)
+            {
+                await hostedService.StartAsync(timeout.Token);
+            }
+
+            IRecepcionWebhookInfobipAPI receptor = proveedor
+                .GetRequiredService<IRecepcionWebhookInfobipAPI>();
+            await receptor.RecibirAsync(
+                CrearWebhook(baseDatos.Cuenta),
+                timeout.Token);
+            EstadoPersistidoPrueba estado = await EsperarEstadoFinalAsync(
+                proveedor,
+                timeout.Token);
+            Assert.Equal(
+                "infobip-integracion-1",
+                estado.IntentoInfobip.MessageIDInfobip);
+
+            DTOResultadoRecepcionWebhookInfobip resultadoInforme =
+                await receptor.RecibirJsonAsync(
+                    CrearJsonInforme7010("infobip-integracion-1", "573163432479"),
+                    timeout.Token);
+
+            DTOResultadoRecepcionInformeEntregaInfobip informe = Assert.Single(
+                resultadoInforme.Informes);
+            Assert.True(informe.Registrado);
+            Assert.Equal(
+                EstadoEnvioMensajeConstante.NoEntregado,
+                informe.Estado);
+            NotificacionAdministrador notificacion = await estadoPasarela
+                .PrimeraNotificacion
+                .WaitAsync(timeout.Token);
+
+            Assert.Equal(
+                TipoNotificacionAdministradorConstante.MensajeNoEntregado,
+                notificacion.Tipo);
+            Assert.Equal(
+                "Mensaje no entregado a 573163432479: fuera de la ventana de 24 h "
+                    + "(7010 EC_NO_SESSION)",
+                notificacion.Resumen);
+            Assert.NotNull(notificacion.IDConversacion);
+            Assert.NotNull(notificacion.IDMensaje);
+            Assert.Equal(
+                [
+                    "id_mensaje",
+                    "id_conversacion",
+                    "id_envio_mensaje",
+                    "message_id_infobip",
+                    "destinatario",
+                    "estado_infobip",
+                    "grupo_estado_infobip",
+                    "id_error_infobip",
+                    "error_infobip",
+                    "descripcion_error_infobip",
+                    "error_permanente",
+                    "enviado_en",
+                    "finalizado_en",
+                    "callback_data"
+                ],
+                notificacion.Datos.Select(dato => dato.Clave));
+
+            using IServiceScope alcance = proveedor.CreateScope();
+            MensajeriaContextoDB contexto = alcance.ServiceProvider
+                .GetRequiredService<MensajeriaContextoDB>();
+            DAOEnvioMensaje envio = await contexto.EnviosMensaje
+                .AsNoTracking()
+                .SingleAsync(envioActual => envioActual.ID == estado.IDEnvioMensaje);
+            Assert.Equal(
+                EstadoEnvioMensajeConstante.NoEntregado,
+                envio.IDEstadoEnvioMensaje);
+            Assert.Contains("7010", envio.Error, StringComparison.Ordinal);
+            Assert.Contains("EC_NO_SESSION", envio.Error, StringComparison.Ordinal);
+            Assert.Equal(envio.IDMensaje, notificacion.IDMensaje);
+            Assert.Equal(
+                estado.IDEnvioMensaje.ToString(),
+                notificacion.Datos
+                    .Single(dato => dato.Clave == "id_envio_mensaje")
+                    .Valor);
             registroLogger.AssertSinErrores();
         }
         finally
@@ -348,6 +493,20 @@ public class IntegracionFlujoBidireccionalInfobipTest
                 }
             ]
         };
+    }
+
+    private static string CrearJsonInforme7010(
+        string messageId,
+        string destinatario)
+    {
+        return $$$"""
+            {"results":[{"bulkId":"","price":{"pricePerMessage":0.000000,"currency":"USD"},
+             "status":{"id":9,"groupId":2,"groupName":"UNDELIVERABLE","name":"UNDELIVERABLE_NOT_DELIVERED","description":"Message sent not delivered"},
+             "error":{"id":7010,"name":"EC_NO_SESSION","description":"No session","groupId":1,"groupName":"HANDSET_ERRORS","permanent":true},
+             "messageId":"{{{messageId}}}","doneAt":"2026-11-04T20:30:26.000+0000","messageCount":1,
+             "sentAt":"2026-11-04T20:30:24.869+0000","callbackData":"prueba3b-ventana","to":"{{{destinatario}}}","channel":"WHATSAPP",
+             "contact":{"phoneNumber":"{{{destinatario}}}","userId":"CO.0000000000000001"}}]}
+            """;
     }
 
     private static async Task<EstadoImagenPersistidaPrueba> EsperarEstadoImagenAsync(

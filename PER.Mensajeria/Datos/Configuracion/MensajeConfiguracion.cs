@@ -32,6 +32,10 @@ public class MensajeConfiguracion : IEntityTypeConfiguration<DAOMensaje>
         {
             identificadorExterno.HasMaxLength(128);
         }
+        builder.Property(mensaje => mensaje.IDMensajeReferido).HasColumnName("id_mensaje_referido");
+        builder.Property(mensaje => mensaje.IdentificadorExternoMensajeReferido)
+            .HasColumnName("identificador_externo_mensaje_referido")
+            .HasMaxLength(128);
         builder.Property(mensaje => mensaje.FechaMensaje).HasColumnName("fecha_mensaje").HasColumnType("timestamp without time zone");
         builder.Property(mensaje => mensaje.FechaCreacion).HasColumnName("fecha_creacion").HasColumnType("timestamp without time zone").HasDefaultValueSql("LOCALTIMESTAMP");
         builder.Property(mensaje => mensaje.FechaActualizacion).HasColumnName("fecha_actualizacion").HasColumnType("timestamp without time zone");
@@ -53,6 +57,16 @@ public class MensajeConfiguracion : IEntityTypeConfiguration<DAOMensaje>
             .HasForeignKey(mensaje => mensaje.IDDireccionMensaje)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_mensajes_direccion_mensaje");
+
+        // Autorreferencia: SQL Server no admite cascada, asi que se restringe el borrado.
+        builder.HasOne<DAOMensaje>()
+            .WithMany()
+            .HasForeignKey(mensaje => mensaje.IDMensajeReferido)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("per_fk_mensajes_mensaje_referido");
+
+        builder.HasIndex(mensaje => mensaje.IDMensajeReferido)
+            .HasDatabaseName("per_ix_mensajes_id_mensaje_referido");
 
         builder.HasIndex(mensaje => new { mensaje.IDLineaConversacion, mensaje.FechaCreacion, mensaje.ID })
             .HasDatabaseName("ix_mensajes_linea_fecha_id");

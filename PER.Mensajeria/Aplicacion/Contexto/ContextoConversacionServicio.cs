@@ -1,5 +1,6 @@
 using System.Text.Json;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
+using PER.Mensajeria.Aplicacion.Contexto.Renderizado;
 using PER.Mensajeria.Entidad.DTO;
 
 namespace PER.Mensajeria.Aplicacion.Contexto;
@@ -25,6 +26,7 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
     private readonly IEjecucionComandoContextoAplicacion ejecucionComandoContextoAplicacion;
     private readonly IConsultaMensajesLineaConversacionAnteriorAplicacion consultaMensajesLineaConversacionAnteriorAplicacion;
     private readonly IRegistrarContextoIAAplicacion registrarContextoIAAplicacion;
+    private readonly IRenderizadorMensajeContexto renderizadorMensajeContexto;
     private readonly ICompactacionContextoConversacionAplicacion compactacionContextoConversacionAplicacion;
     private readonly ConfiguracionContextoConversacion configuracion;
 
@@ -35,6 +37,7 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
         IEjecucionComandoContextoAplicacion ejecucionComandoContextoAplicacion,
         IConsultaMensajesLineaConversacionAnteriorAplicacion consultaMensajesLineaConversacionAnteriorAplicacion,
         IRegistrarContextoIAAplicacion registrarContextoIAAplicacion,
+        IRenderizadorMensajeContexto renderizadorMensajeContexto,
         ICompactacionContextoConversacionAplicacion compactacionContextoConversacionAplicacion,
         ConfiguracionContextoConversacion configuracion)
     {
@@ -44,6 +47,7 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
         this.ejecucionComandoContextoAplicacion = ejecucionComandoContextoAplicacion;
         this.consultaMensajesLineaConversacionAnteriorAplicacion = consultaMensajesLineaConversacionAnteriorAplicacion;
         this.registrarContextoIAAplicacion = registrarContextoIAAplicacion;
+        this.renderizadorMensajeContexto = renderizadorMensajeContexto;
         this.compactacionContextoConversacionAplicacion = compactacionContextoConversacionAplicacion;
         this.configuracion = configuracion;
     }
@@ -182,7 +186,7 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
                     IDProcesamientoInternoMensaje = mensaje.IDProcesamientoInternoMensaje,
                     IDRolContextoIA = RolUsuario,
                     IDTipoEntradaContextoIA = TipoEntradaMensajeEntrada,
-                    Contenido = mensaje.Contenido,
+                    Contenido = renderizadorMensajeContexto.Renderizar(mensaje),
                     FechaEntrada = mensaje.FechaMensaje
                 },
                 cancellationToken);
@@ -705,8 +709,18 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
                 TelefonoDestino = solicitud.TelefonoDestino,
                 Contenido = solicitud.Contenido,
                 IdentificadorExternoMensaje = solicitud.IdentificadorExternoMensaje,
+                IDMensajeReferido = solicitud.IDMensajeReferido,
+                IdentificadorExternoMensajeReferido = solicitud.IdentificadorExternoMensajeReferido,
+                MensajeReferido = solicitud.MensajeReferido,
                 FechaMensaje = solicitud.FechaMensaje,
-                Archivos = solicitud.Archivos
+                Archivos = solicitud.Archivos,
+                Contactos = solicitud.Contactos,
+                RespuestaInteractiva = solicitud.RespuestaInteractiva,
+                CamposFormulario = solicitud.CamposFormulario,
+                Pedido = solicitud.Pedido,
+                ConfirmacionPago = solicitud.ConfirmacionPago,
+                PermisoLlamada = solicitud.PermisoLlamada,
+                Autenticacion = solicitud.Autenticacion
             }
         ];
     }

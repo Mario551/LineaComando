@@ -1,6 +1,7 @@
 namespace PER.Mensajeria.Aplicacion.RegistrarResultadoEnvioMensaje;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.DTO;
@@ -12,10 +13,14 @@ public class RegistrarResultadoEnvioMensajeAplicacion : IRegistrarResultadoEnvio
     private const string EstadoFallido = "fallido";
 
     private readonly IUnitOfWork unitOfWork;
+    private readonly ILogger<RegistrarResultadoEnvioMensajeAplicacion>? logger;
 
-    public RegistrarResultadoEnvioMensajeAplicacion(IUnitOfWork unitOfWork)
+    public RegistrarResultadoEnvioMensajeAplicacion(
+        IUnitOfWork unitOfWork,
+        ILogger<RegistrarResultadoEnvioMensajeAplicacion>? logger = null)
     {
         this.unitOfWork = unitOfWork;
+        this.logger = logger;
     }
 
     public async Task EjecutarAsync(
@@ -64,8 +69,65 @@ public class RegistrarResultadoEnvioMensajeAplicacion : IRegistrarResultadoEnvio
             envio.FechaEnviado = null;
         }
 
+        DAOMensaje? mensajeActualizado = await ActualizarIdentificadorExternoMensajeAsync(
+            envio.IDMensaje,
+            resultado,
+            cancellationToken);
+
         unitOfWork.EnvioMensajeRepositorio.Actualizar(envio);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         unitOfWork.EnvioMensajeRepositorio.LiberarRastreo(envio);
+
+        if (mensajeActualizado is not null)
+        {
+            unitOfWork.MensajeRepositorio.LiberarRastreo(mensajeActualizado);
+        }
+    }
+
+    private async Task<DAOMensaje?> ActualizarIdentificadorExternoMensajeAsync(
+        long idMensaje,
+        DTOResultadoEnvioMensaje resultado,
+        CancellationToken cancellationToken)
+    {
+        if (resultado.Estado != EstadoEnviado
+            || string.IsNullOrWhiteSpace(resultado.IdentificadorExternoMensaje))
+        {
+            return null;
+        }
+
+        string identificadorExterno = resultado.IdentificadorExternoMensaje;
+        DAOMensaje? mensaje = await unitOfWork.MensajeRepositorio.Get()
+            .SingleOrDefaultAsync(
+                mensajeActual => mensajeActual.ID == idMensaje,
+                cancellationToken);
+
+        if (mensaje is null)
+        {
+            logger?.LogWarning(
+                "No se encontro el mensaje {IDMensaje} para guardar el identificador externo {IdentificadorExternoMensaje}.",
+                idMensaje,
+                identificadorExterno);
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(mensaje.IdentificadorExternoMensaje))
+        {
+            mensaje.IdentificadorExternoMensaje = identificadorExterno;
+            return mensaje;
+        }
+
+        if (!string.Equals(
+            mensaje.IdentificadorExternoMensaje,
+            identificadorExterno,
+            StringComparison.Ordinal))
+        {
+            logger?.LogWarning(
+                "El mensaje {IDMensaje} ya tenia el identificador externo {IdentificadorActual}; no se sobrescribe con {IdentificadorNuevo}.",
+                idMensaje,
+                mensaje.IdentificadorExternoMensaje,
+                identificadorExterno);
+        }
+
+        return mensaje;
     }
 }

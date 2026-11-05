@@ -27,6 +27,17 @@ internal static class ConfiguracionModeloMensajeria
         modelBuilder.ApplyConfiguration(new MensajeConfiguracion(esSqlServer));
         modelBuilder.ApplyConfiguration(new DireccionMensajeConfiguracion(incluirCatalogos));
         modelBuilder.ApplyConfiguration(new TipoMensajeConfiguracion(incluirCatalogos));
+        modelBuilder.ApplyConfiguration(new TipoDatoContactoConfiguracion(incluirCatalogos));
+        modelBuilder.ApplyConfiguration(new ContactoConfiguracion());
+        modelBuilder.ApplyConfiguration(new DatoContactoConfiguracion());
+        modelBuilder.ApplyConfiguration(new DireccionContactoConfiguracion());
+        modelBuilder.ApplyConfiguration(new RespuestaInteractivaMensajeConfiguracion());
+        modelBuilder.ApplyConfiguration(new CampoFormularioMensajeConfiguracion());
+        modelBuilder.ApplyConfiguration(new PedidoMensajeConfiguracion());
+        modelBuilder.ApplyConfiguration(new ProductoPedidoMensajeConfiguracion());
+        modelBuilder.ApplyConfiguration(new ConfirmacionPagoMensajeConfiguracion());
+        modelBuilder.ApplyConfiguration(new PermisoLlamadaMensajeConfiguracion());
+        modelBuilder.ApplyConfiguration(new AutenticacionMensajeConfiguracion());
         modelBuilder.ApplyConfiguration(new ArchivoMensajeConfiguracion());
         modelBuilder.ApplyConfiguration(new TipoContenidoArchivoConfiguracion(incluirCatalogos));
         modelBuilder.ApplyConfiguration(new ProcesamientoInternoMensajeConfiguracion());

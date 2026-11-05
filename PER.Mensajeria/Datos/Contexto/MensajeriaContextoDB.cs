@@ -35,6 +35,17 @@ public class MensajeriaContextoDB : DbContext, IContextoConEsquema
     public DbSet<DAOMensaje> Mensajes { get; set; }
     public DbSet<DAODireccionMensaje> DireccionesMensaje { get; set; }
     public DbSet<DAOTipoMensaje> TiposMensaje { get; set; }
+    public DbSet<DAOTipoDatoContacto> TiposDatoContacto { get; set; }
+    public DbSet<DAOContacto> Contactos { get; set; }
+    public DbSet<DAODatoContacto> DatosContacto { get; set; }
+    public DbSet<DAODireccionContacto> DireccionesContacto { get; set; }
+    public DbSet<DAORespuestaInteractivaMensaje> RespuestasInteractivasMensaje { get; set; }
+    public DbSet<DAOCampoFormularioMensaje> CamposFormularioMensaje { get; set; }
+    public DbSet<DAOPedidoMensaje> PedidosMensaje { get; set; }
+    public DbSet<DAOProductoPedidoMensaje> ProductosPedidoMensaje { get; set; }
+    public DbSet<DAOConfirmacionPagoMensaje> ConfirmacionesPagoMensaje { get; set; }
+    public DbSet<DAOPermisoLlamadaMensaje> PermisosLlamadaMensaje { get; set; }
+    public DbSet<DAOAutenticacionMensaje> AutenticacionesMensaje { get; set; }
     public DbSet<DAOArchivoMensaje> ArchivosMensaje { get; set; }
     public DbSet<DAOTipoContenidoArchivo> TiposContenidoArchivo { get; set; }
     public DbSet<DAOProcesamientoInternoMensaje> ProcesamientosInternosMensaje { get; set; }

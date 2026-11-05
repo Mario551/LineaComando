@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
@@ -33,6 +34,7 @@ using PER.Mensajeria.Aplicacion.RegistrarResultadoEnvioMensaje;
 using PER.Mensajeria.Aplicacion.RenovarLineaContexto;
 using PER.Mensajeria.Builder.Contexto.EjecutorComandos.LineaComando;
 using PER.Mensajeria.Builder.Worker;
+using PER.Mensajeria.Core.Constante;
 using PER.Mensajeria.Core.Notificacion;
 using PER.Mensajeria.Datos.Contexto;
 using PER.Mensajeria.Datos.UnitOfWork;
@@ -452,6 +454,15 @@ public class MensajeriaBuilderTest
             estrategia => Assert.IsType<ConversionTextoInfobip>(estrategia),
             estrategia => Assert.IsType<ConversionUbicacionInfobip>(estrategia),
             estrategia => Assert.IsType<ConversionMedioInfobip>(estrategia),
+            estrategia => Assert.IsType<ConversionContactoInfobip>(estrategia),
+            estrategia => Assert.IsType<ConversionReaccionInfobip>(estrategia),
+            estrategia => Assert.IsType<ConversionRespuestaInteractivaInfobip>(estrategia),
+            estrategia => Assert.IsType<ConversionFormularioInfobip>(estrategia),
+            estrategia => Assert.IsType<ConversionStickerInfobip>(estrategia),
+            estrategia => Assert.IsType<ConversionPedidoInfobip>(estrategia),
+            estrategia => Assert.IsType<ConversionConfirmacionPagoInfobip>(estrategia),
+            estrategia => Assert.IsType<ConversionPermisoLlamadaInfobip>(estrategia),
+            estrategia => Assert.IsType<ConversionAutenticacionInfobip>(estrategia),
             estrategia => Assert.IsType<ConversionNoSoportadoInfobip>(estrategia));
         Assert.IsType<ConvertidorMensajeEntranteInfobipServicio>(
             alcance.ServiceProvider
@@ -692,6 +703,115 @@ public class MensajeriaBuilderTest
 
         Assert.Equal(ServiceLifetime.Singleton, descriptor.Lifetime);
         Assert.Same(configuracionEsperada, descriptor.ImplementationInstance);
+    }
+
+    [Fact]
+    public void ConfigurarTiposMensajeEntrada_DesdeConfiguracion_DebeLeerDesactivados()
+    {
+        IConfiguration seccion = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["TiposMensajeEntrada:Desactivados:0"] = TipoMensajeConstante.Pedido,
+                ["TiposMensajeEntrada:Desactivados:1"] = TipoMensajeConstante.PermisoLlamada
+            })
+            .Build()
+            .GetSection("TiposMensajeEntrada");
+        ServiceCollection servicios = new();
+
+        servicios.AgregarMensajeria(builder =>
+            builder.ConfigurarTiposMensajeEntrada(seccion));
+
+        using ServiceProvider serviceProvider = servicios.BuildServiceProvider();
+        ConfiguracionTiposMensajeEntrada configuracion = serviceProvider
+            .GetRequiredService<ConfiguracionTiposMensajeEntrada>();
+
+        Assert.Equal(2, configuracion.Desactivados.Count);
+        Assert.True(configuracion.EstaDesactivado(TipoMensajeConstante.Pedido));
+        Assert.True(configuracion.EstaDesactivado(TipoMensajeConstante.PermisoLlamada));
+        Assert.False(configuracion.EstaDesactivado(TipoMensajeConstante.Texto));
+        Assert.False(configuracion.EstaDesactivado(TipoMensajeConstante.Imagen));
+        Assert.False(configuracion.EstaDesactivado(TipoMensajeConstante.Reaccion));
+        Assert.False(configuracion.OrquestarReacciones);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ConfigurarTiposMensajeEntrada_SeccionAusenteOVacia_DebeTenerTodosActivos(
+        bool crearSeccionVacia)
+    {
+        ConfigurationBuilder constructor = new();
+        if (crearSeccionVacia)
+        {
+            constructor.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["TiposMensajeEntrada:Desactivados"] = string.Empty
+            });
+        }
+
+        IConfiguration raiz = constructor.Build();
+        IConfiguration seccion = crearSeccionVacia
+            ? raiz.GetSection("TiposMensajeEntrada")
+            : raiz.GetSection("SeccionAusente");
+        ServiceCollection servicios = new();
+
+        servicios.AgregarMensajeria(builder =>
+            builder.ConfigurarTiposMensajeEntrada(seccion));
+
+        using ServiceProvider serviceProvider = servicios.BuildServiceProvider();
+        ConfiguracionTiposMensajeEntrada configuracion = serviceProvider
+            .GetRequiredService<ConfiguracionTiposMensajeEntrada>();
+
+        Assert.Empty(configuracion.Desactivados);
+        foreach (string tipo in TipoMensajeConstante.Todos)
+        {
+            Assert.False(configuracion.EstaDesactivado(tipo));
+        }
+
+        Assert.False(configuracion.OrquestarReacciones);
+    }
+
+    [Theory]
+    [InlineData("pedidos")]
+    [InlineData(TipoMensajeConstante.Texto)]
+    [InlineData(TipoMensajeConstante.NoSoportado)]
+    public void ConfigurarTiposMensajeEntrada_TipoNoValido_DebeFallarAlConfigurar(
+        string tipo)
+    {
+        ServiceCollection servicios = new();
+        ConfiguracionTiposMensajeEntrada configuracion = new()
+        {
+            Desactivados = new HashSet<string>(StringComparer.Ordinal) { tipo }
+        };
+
+        ArgumentException excepcion = Assert.Throws<ArgumentException>(() =>
+            servicios.AgregarMensajeria(builder =>
+                builder.ConfigurarTiposMensajeEntrada(configuracion)));
+
+        Assert.Contains(tipo, excepcion.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ConfigurarTiposMensajeEntrada_OrquestarReacciones_DebeLeerse()
+    {
+        IConfiguration seccion = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["TiposMensajeEntrada:OrquestarReacciones"] = "true"
+            })
+            .Build()
+            .GetSection("TiposMensajeEntrada");
+        ServiceCollection servicios = new();
+
+        servicios.AgregarMensajeria(builder =>
+            builder.ConfigurarTiposMensajeEntrada(seccion));
+
+        using ServiceProvider serviceProvider = servicios.BuildServiceProvider();
+        ConfiguracionTiposMensajeEntrada configuracion = serviceProvider
+            .GetRequiredService<ConfiguracionTiposMensajeEntrada>();
+
+        Assert.True(configuracion.OrquestarReacciones);
+        Assert.Empty(configuracion.Desactivados);
     }
 
     [Fact]

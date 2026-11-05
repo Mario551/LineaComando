@@ -41,6 +41,34 @@ public class RegistrarResultadoEnvioMensajeAplicacionTest
 
     [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task RegistrarResultadoEnvio_Aceptado_DebeGuardarIdentificadorExterno(
+        MotorBaseDatosPrueba motor)
+    {
+        const string identificadorExterno = "555813d1-3c0c-455c-b8e4-f1d0927b3144";
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        (DAOConversacion _, DAOLineaConversacion _, DAOMensaje mensaje, DAOEnvioMensaje envio) =
+            await baseDatos.CrearEnvioPendienteAsync();
+        await using MensajeriaContextoDB contextoAplicacion = baseDatos.CrearContexto();
+        IRegistrarResultadoEnvioMensajeAplicacion aplicacion =
+            new RegistrarResultadoEnvioMensajeAplicacion(new UnitOfWork(contextoAplicacion));
+
+        await aplicacion.EjecutarAsync(
+            new DTOResultadoEnvioMensaje
+            {
+                IDEnvioMensaje = envio.ID,
+                Estado = "enviado",
+                IdentificadorExternoMensaje = identificadorExterno
+            },
+            CancellationToken.None);
+
+        await using MensajeriaContextoDB verificacion = baseDatos.CrearContexto();
+        DAOMensaje mensajeActual = await verificacion.Mensajes
+            .SingleAsync(mensajeActual => mensajeActual.ID == mensaje.ID);
+        Assert.Equal(identificadorExterno, mensajeActual.IdentificadorExternoMensaje);
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_ResultadoFallido_DebeCerrarEnvioConError(
         MotorBaseDatosPrueba motor)
     {

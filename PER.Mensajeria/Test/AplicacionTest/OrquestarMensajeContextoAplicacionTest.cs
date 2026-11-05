@@ -511,6 +511,170 @@ public class OrquestarMensajeContextoAplicacionTest
         registroLogger.AssertSinErrores();
     }
 
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task PrepararProcesamientos_DebeCargarDatosNuevos(MotorBaseDatosPrueba motor)
+    {
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        (DAOMensaje mensaje, DAOProcesamientoInternoMensaje procesamiento) =
+            await baseDatos.CrearMensajeEntradaPendienteAsync();
+        long idMensajeSaliente;
+
+        await using (MensajeriaContextoDB contextoPreparacion = baseDatos.CrearContexto())
+        {
+            DateTime fecha = DateTime.Now;
+            DAOMensaje mensajeSaliente = new()
+            {
+                IDLineaConversacion = mensaje.IDLineaConversacion,
+                IDTipoMensaje = "texto",
+                IDDireccionMensaje = "salida",
+                TelefonoOrigen = "6011234567",
+                TelefonoDestino = "3001234567",
+                Contenido = "respuesta citada",
+                IdentificadorExternoMensaje = "saliente-citado-1",
+                FechaMensaje = fecha.AddMinutes(-1),
+                FechaCreacion = fecha,
+                FechaActualizacion = fecha
+            };
+            contextoPreparacion.Mensajes.Add(mensajeSaliente);
+            await contextoPreparacion.SaveChangesAsync();
+            idMensajeSaliente = mensajeSaliente.ID;
+
+            DAOMensaje mensajeEntrada = await contextoPreparacion.Mensajes
+                .SingleAsync(mensajeActual => mensajeActual.ID == mensaje.ID);
+            mensajeEntrada.IDMensajeReferido = idMensajeSaliente;
+            mensajeEntrada.IdentificadorExternoMensajeReferido = "saliente-citado-1";
+
+            contextoPreparacion.Contactos.Add(new DAOContacto
+            {
+                IDMensaje = mensaje.ID,
+                Orden = 1,
+                Nombres = "Ana",
+                Apellidos = "Perez",
+                Datos =
+                [
+                    new DAODatoContacto
+                    {
+                        IDTipoDatoContacto = "telefono",
+                        Orden = 1,
+                        Valor = "+34600111222",
+                        IdentificadorWhatsapp = "wa-ana"
+                    },
+                    new DAODatoContacto
+                    {
+                        IDTipoDatoContacto = "email",
+                        Orden = 2,
+                        Valor = "ana@example.com"
+                    }
+                ],
+                Direcciones =
+                [
+                    new DAODireccionContacto
+                    {
+                        Orden = 1,
+                        Calle = "Calle Mayor 1",
+                        Ciudad = "Madrid"
+                    }
+                ]
+            });
+
+            contextoPreparacion.RespuestasInteractivasMensaje.Add(
+                new DAORespuestaInteractivaMensaje
+                {
+                    IDMensaje = mensaje.ID,
+                    IdentificadorOpcion = "opcion-1",
+                    TituloOpcion = "Si",
+                    DescripcionOpcion = "Confirmar"
+                });
+
+            contextoPreparacion.CamposFormularioMensaje.AddRange(
+                new DAOCampoFormularioMensaje
+                {
+                    IDMensaje = mensaje.ID,
+                    Orden = 1,
+                    Ruta = "nombre",
+                    Valor = "Ana"
+                },
+                new DAOCampoFormularioMensaje
+                {
+                    IDMensaje = mensaje.ID,
+                    Orden = 2,
+                    Ruta = "ciudad",
+                    Valor = "Madrid"
+                });
+
+            contextoPreparacion.PedidosMensaje.Add(new DAOPedidoMensaje
+            {
+                IDMensaje = mensaje.ID,
+                IdentificadorCatalogo = "catalogo-1",
+                Productos =
+                [
+                    new DAOProductoPedidoMensaje
+                    {
+                        Orden = 1,
+                        IdentificadorProducto = "producto-1",
+                        Cantidad = 2,
+                        PrecioUnitario = 12.3456m,
+                        Moneda = "EUR"
+                    },
+                    new DAOProductoPedidoMensaje
+                    {
+                        Orden = 2,
+                        IdentificadorProducto = "producto-2",
+                        Cantidad = 1,
+                        PrecioUnitario = 0.0100m,
+                        Moneda = "USD"
+                    }
+                ]
+            });
+
+            await contextoPreparacion.SaveChangesAsync();
+        }
+
+        FakeContextoConversacionServicio contextoConversacion =
+            FakeContextoConversacionServicio.SinSalidas();
+        RegistroLoggerPrueba registroLogger = new();
+        IOrquestarMensajeContextoAplicacion aplicacion = CrearAplicacion(
+            baseDatos,
+            contextoConversacion,
+            registroLogger);
+
+        await aplicacion.EjecutarAsync(procesamiento.ID, CancellationToken.None);
+
+        SolicitudContextoConversacion solicitud = Assert.IsType<SolicitudContextoConversacion>(
+            contextoConversacion.SolicitudRecibida);
+        MensajeEntranteContexto mensajeEntrante = Assert.Single(solicitud.MensajesEntrantes);
+
+        Assert.Equal(idMensajeSaliente, solicitud.IDMensajeReferido);
+        Assert.Equal("saliente-citado-1", solicitud.IdentificadorExternoMensajeReferido);
+        Assert.NotNull(solicitud.MensajeReferido);
+        Assert.Equal(idMensajeSaliente, solicitud.MensajeReferido.IDMensaje);
+        Assert.Equal("texto", solicitud.MensajeReferido.TipoMensaje);
+        Assert.Equal("respuesta citada", solicitud.MensajeReferido.Contenido);
+        Assert.Equal("salida", solicitud.MensajeReferido.Direccion);
+        Assert.Equal(idMensajeSaliente, mensajeEntrante.IDMensajeReferido);
+        Assert.Equal("respuesta citada", mensajeEntrante.MensajeReferido?.Contenido);
+
+        var contacto = Assert.Single(solicitud.Contactos);
+        Assert.Single(mensajeEntrante.Contactos);
+        Assert.Equal("Ana", contacto.Nombres);
+        Assert.Equal(["telefono", "email"], contacto.Datos.Select(dato => dato.Tipo));
+        Assert.Equal("wa-ana", contacto.Datos[0].IdentificadorWhatsApp);
+        Assert.Equal("Calle Mayor 1", mensajeEntrante.Contactos[0].Direcciones[0].Calle);
+        Assert.Equal("Madrid", mensajeEntrante.Contactos[0].Direcciones[0].Ciudad);
+        Assert.Equal("opcion-1", solicitud.RespuestaInteractiva?.IdentificadorOpcion);
+        Assert.Equal("Si", mensajeEntrante.RespuestaInteractiva?.TituloOpcion);
+        Assert.Equal(["nombre", "ciudad"], solicitud.CamposFormulario.Select(campo => campo.Ruta));
+        Assert.Equal(["Ana", "Madrid"], mensajeEntrante.CamposFormulario.Select(campo => campo.Valor));
+        Assert.Equal("catalogo-1", solicitud.Pedido?.IdentificadorCatalogo);
+        Assert.Equal(
+            ["producto-1", "producto-2"],
+            solicitud.Pedido?.Productos.Select(producto => producto.IdentificadorProducto));
+        Assert.Equal(12.3456m, solicitud.Pedido?.Productos[0].PrecioUnitario);
+        Assert.Equal(0.0100m, mensajeEntrante.Pedido?.Productos[1].PrecioUnitario);
+        registroLogger.AssertSinErrores();
+    }
+
     private static IOrquestarMensajeContextoAplicacion CrearAplicacion(
         BaseDatosPrueba baseDatos,
         IContextoConversacionServicio contextoConversacionServicio,

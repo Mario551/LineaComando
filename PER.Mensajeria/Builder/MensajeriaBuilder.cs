@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
@@ -11,10 +12,13 @@ using PER.Mensajeria.Aplicacion.ColaMensajeria.Entrada;
 using PER.Mensajeria.Aplicacion.ColaMensajeria.Salida;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
+using PER.Mensajeria.Aplicacion.Contexto.Renderizado;
+using PER.Mensajeria.Aplicacion.Contexto.Renderizado.Estrategias;
 using PER.Mensajeria.Aplicacion.Infobip.CargarPendientes;
 using PER.Mensajeria.Aplicacion.Infobip.Cola;
 using PER.Mensajeria.Aplicacion.Infobip.ConfirmarMensajeEntrante;
 using PER.Mensajeria.Aplicacion.Infobip.Envio;
+using PER.Mensajeria.Aplicacion.Infobip.InformeEntrega;
 using PER.Mensajeria.Aplicacion.Infobip.Mapeo;
 using PER.Mensajeria.Aplicacion.Infobip.Mapeo.Estrategias;
 using PER.Mensajeria.Aplicacion.Infobip.ObtenerMensajeEntrante;
@@ -143,6 +147,48 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         return this;
     }
 
+    public IMensajeriaBuilder ConfigurarTiposMensajeEntrada(IConfiguration seccion)
+    {
+        ArgumentNullException.ThrowIfNull(seccion);
+
+        ConfiguracionTiposMensajeEntrada configuracion = new();
+
+        foreach (IConfigurationSection hijo in seccion
+            .GetSection("Desactivados")
+            .GetChildren())
+        {
+            if (!string.IsNullOrWhiteSpace(hijo.Value))
+            {
+                configuracion.Desactivados.Add(hijo.Value);
+            }
+        }
+
+        string? orquestarReacciones = seccion["OrquestarReacciones"];
+        if (!string.IsNullOrWhiteSpace(orquestarReacciones))
+        {
+            if (!bool.TryParse(orquestarReacciones, out bool valor))
+            {
+                throw new ArgumentException(
+                    $"El valor '{orquestarReacciones}' de 'OrquestarReacciones' no es "
+                    + "un booleano valido.",
+                    nameof(seccion));
+            }
+
+            configuracion.OrquestarReacciones = valor;
+        }
+
+        return ConfigurarTiposMensajeEntrada(configuracion);
+    }
+
+    public IMensajeriaBuilder ConfigurarTiposMensajeEntrada(
+        ConfiguracionTiposMensajeEntrada configuracion)
+    {
+        ArgumentNullException.ThrowIfNull(configuracion);
+        configuracion.Validar();
+        ReemplazarSingleton(configuracion);
+        return this;
+    }
+
     public IMensajeriaBuilder AgregarWorkerOrquestador()
     {
         AgregarHostedServiceSiNoExiste<OrquestadorContextoWorker>();
@@ -211,9 +257,19 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         AgregarEstrategiaConversion<ConversionTextoInfobip>();
         AgregarEstrategiaConversion<ConversionUbicacionInfobip>();
         AgregarEstrategiaConversion<ConversionMedioInfobip>();
+        AgregarEstrategiaConversion<ConversionContactoInfobip>();
+        AgregarEstrategiaConversion<ConversionReaccionInfobip>();
+        AgregarEstrategiaConversion<ConversionRespuestaInteractivaInfobip>();
+        AgregarEstrategiaConversion<ConversionFormularioInfobip>();
+        AgregarEstrategiaConversion<ConversionStickerInfobip>();
+        AgregarEstrategiaConversion<ConversionPedidoInfobip>();
+        AgregarEstrategiaConversion<ConversionConfirmacionPagoInfobip>();
+        AgregarEstrategiaConversion<ConversionPermisoLlamadaInfobip>();
+        AgregarEstrategiaConversion<ConversionAutenticacionInfobip>();
         AgregarEstrategiaConversion<ConversionNoSoportadoInfobip>();
         AgregarSiNoExisteScoped<IConvertidorMensajeEntranteInfobipServicio, ConvertidorMensajeEntranteInfobipServicio>();
         AgregarSiNoExisteScoped<IRegistrarWebhookInfobipAplicacion, RegistrarWebhookInfobipAplicacion>();
+        AgregarSiNoExisteScoped<IProcesarInformeEntregaInfobipAplicacion, ProcesarInformeEntregaInfobipAplicacion>();
         AgregarSiNoExisteScoped<IObtenerMensajeEntranteInfobipAplicacion, ObtenerMensajeEntranteInfobipAplicacion>();
         AgregarSiNoExisteScoped<IConfirmarMensajeEntranteInfobipAplicacion, ConfirmarMensajeEntranteInfobipAplicacion>();
         AgregarSiNoExisteScoped<ICargarRecepcionesInfobipPendientesAplicacion, CargarRecepcionesInfobipPendientesAplicacion>();
@@ -302,6 +358,7 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         AgregarSiNoExisteScoped<ICargarEventosMensajeriaPendientesAplicacion, CargarEventosMensajeriaPendientesAplicacion>();
         AgregarSiNoExisteScoped<ICargarEventosMensajeriaSalidaPendientesAplicacion, CargarEventosMensajeriaSalidaPendientesAplicacion>();
         AgregarSiNoExisteScoped<IRegistrarMensajeEntranteAplicacion, RegistrarMensajeEntranteAplicacion>();
+        AgregarSiNoExisteSingleton<IReglaProcesamientoMensajeEntrante, ReglaProcesamientoMensajeEntrante>();
         AgregarSiNoExisteScoped<IRegistrarMensajeSalidaAplicacion, RegistrarMensajeSalidaAplicacion>();
         AgregarSiNoExisteScoped<IObtenerMensajeSalidaPendienteAplicacion, ObtenerMensajeSalidaPendienteAplicacion>();
         AgregarSiNoExisteScoped<IRegistrarResultadoEnvioMensajeAplicacion, RegistrarResultadoEnvioMensajeAplicacion>();
@@ -311,6 +368,17 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         AgregarSiNoExisteScoped<IEjecucionComandoContextoAplicacion, EjecucionComandoContextoAplicacion>();
         AgregarSiNoExisteScoped<ICompactacionContextoConversacionAplicacion, CompactacionContextoConversacionAplicacion>();
         AgregarSiNoExisteScoped<IRenovarLineaContextoAplicacion, RenovarLineaContextoAplicacion>();
+        AgregarEstrategiaRenderizado<EstrategiaRenderizadoContenidoMensajeContexto>();
+        AgregarEstrategiaRenderizado<EstrategiaRenderizadoStickerMensajeContexto>();
+        AgregarEstrategiaRenderizado<EstrategiaRenderizadoContactoMensajeContexto>();
+        AgregarEstrategiaRenderizado<EstrategiaRenderizadoReaccionMensajeContexto>();
+        AgregarEstrategiaRenderizado<EstrategiaRenderizadoRespuestaInteractivaMensajeContexto>();
+        AgregarEstrategiaRenderizado<EstrategiaRenderizadoFormularioMensajeContexto>();
+        AgregarEstrategiaRenderizado<EstrategiaRenderizadoPedidoMensajeContexto>();
+        AgregarEstrategiaRenderizado<EstrategiaRenderizadoConfirmacionPagoMensajeContexto>();
+        AgregarEstrategiaRenderizado<EstrategiaRenderizadoPermisoLlamadaMensajeContexto>();
+        AgregarEstrategiaRenderizado<EstrategiaRenderizadoAutenticacionMensajeContexto>();
+        AgregarSiNoExisteScoped<IRenderizadorMensajeContexto, RenderizadorMensajeContexto>();
         AgregarSiNoExisteSingleton<IMensajeServicio, MensajeServicio>();
         AgregarSiNoExisteSingleton<IOrquestadorContextoServicio, OrquestadorContextoServicio>();
         AgregarSiNoExisteScoped<IContextoConversacionServicio, ContextoConversacionServicio>();
@@ -331,6 +399,7 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         AgregarSiNoExisteSingleton(new ConfiguracionContextoConversacion());
         AgregarSiNoExisteSingleton(new ConfiguracionOrquestadorContexto());
         AgregarSiNoExisteSingleton(new ConfiguracionAgrupacionMensajesEntrada());
+        AgregarSiNoExisteSingleton(new ConfiguracionTiposMensajeEntrada());
         AgregarSiNoExisteSingleton(new ConfiguracionNotificacionAdministrador());
     }
 
@@ -360,6 +429,25 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         if (!registrada)
         {
             servicios.AddScoped<IEstrategiaConversionMensajeInfobip, TImplementacion>();
+        }
+    }
+
+    /// <summary>
+    /// Registra una estrategia de renderizado como un servicio mas de
+    /// <see cref="IEstrategiaRenderizadoMensajeContexto"/>. No usa
+    /// <see cref="ExisteServicio{TServicio}"/> porque varias estrategias comparten el
+    /// mismo tipo de servicio; en su lugar evita duplicar la misma implementacion.
+    /// </summary>
+    private void AgregarEstrategiaRenderizado<TImplementacion>()
+        where TImplementacion : class, IEstrategiaRenderizadoMensajeContexto
+    {
+        Type implementacion = typeof(TImplementacion);
+        bool registrada = servicios.Any(descriptor =>
+            descriptor.ServiceType == typeof(IEstrategiaRenderizadoMensajeContexto)
+            && descriptor.ImplementationType == implementacion);
+        if (!registrada)
+        {
+            servicios.AddScoped<IEstrategiaRenderizadoMensajeContexto, TImplementacion>();
         }
     }
 

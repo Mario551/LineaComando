@@ -77,6 +77,77 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                     b.ToTable("per_archivos_mensaje", (string)null);
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOAutenticacionMensaje", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("ID"));
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("estado");
+
+                    b.Property<string>("HashPasskey")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)")
+                        .HasColumnName("hash_passkey");
+
+                    b.Property<long>("IDMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_mensaje");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_autenticaciones_mensaje");
+
+                    b.HasIndex("IDMensaje")
+                        .IsUnique()
+                        .HasDatabaseName("per_uk_autenticaciones_mensaje_mensaje");
+
+                    b.ToTable("per_autenticaciones_mensaje", (string)null);
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOCampoFormularioMensaje", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("ID"));
+
+                    b.Property<long>("IDMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_mensaje");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("int")
+                        .HasColumnName("orden");
+
+                    b.Property<string>("Ruta")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)")
+                        .HasColumnName("ruta");
+
+                    b.Property<string>("Valor")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("valor");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_campos_formulario_mensaje");
+
+                    b.HasIndex("IDMensaje", "Orden")
+                        .IsUnique()
+                        .HasDatabaseName("per_uk_campos_formulario_mensaje_mensaje_orden");
+
+                    b.ToTable("per_campos_formulario_mensaje", (string)null);
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOCanalComunicacion", b =>
                 {
                     b.Property<int>("ID")
@@ -184,6 +255,130 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                     b.ToTable("per_compactaciones_contexto_conversacion", (string)null);
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOConfirmacionPagoMensaje", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("ID"));
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("estado");
+
+                    b.Property<long>("IDMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_mensaje");
+
+                    b.Property<string>("IdentificadorPago")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("identificador_pago");
+
+                    b.Property<string>("IdentificadorTransaccion")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("identificador_transaccion");
+
+                    b.Property<decimal>("Importe")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("importe");
+
+                    b.Property<string>("Moneda")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)")
+                        .HasColumnName("moneda");
+
+                    b.Property<string>("Referencia")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("referencia");
+
+                    b.Property<string>("TipoTransaccion")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("tipo_transaccion");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_confirmaciones_pago_mensaje");
+
+                    b.HasIndex("IDMensaje")
+                        .IsUnique()
+                        .HasDatabaseName("per_uk_confirmaciones_pago_mensaje_mensaje");
+
+                    b.ToTable("per_confirmaciones_pago_mensaje", (string)null);
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOContacto", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("ID"));
+
+                    b.Property<string>("Apellidos")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)")
+                        .HasColumnName("apellidos");
+
+                    b.Property<string>("Cargo")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)")
+                        .HasColumnName("cargo");
+
+                    b.Property<string>("Departamento")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)")
+                        .HasColumnName("departamento");
+
+                    b.Property<DateOnly?>("FechaNacimiento")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_nacimiento");
+
+                    b.Property<long>("IDMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_mensaje");
+
+                    b.Property<string>("NombreFormateado")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)")
+                        .HasColumnName("nombre_formateado");
+
+                    b.Property<string>("Nombres")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)")
+                        .HasColumnName("nombres");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("int")
+                        .HasColumnName("orden");
+
+                    b.Property<string>("Organizacion")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)")
+                        .HasColumnName("organizacion");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_contactos");
+
+                    b.HasIndex("IDMensaje", "Orden")
+                        .IsUnique()
+                        .HasDatabaseName("per_uk_contactos_mensaje_orden");
+
+                    b.ToTable("per_contactos", (string)null);
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOConversacion", b =>
                 {
                     b.Property<long>("ID")
@@ -286,6 +481,55 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                     b.ToTable("per_cuentas_canal", (string)null);
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAODatoContacto", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("ID"));
+
+                    b.Property<string>("Etiqueta")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("etiqueta");
+
+                    b.Property<long>("IDContacto")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_contacto");
+
+                    b.Property<string>("IDTipoDatoContacto")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("id_tipo_dato_contacto");
+
+                    b.Property<string>("IdentificadorWhatsapp")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("identificador_whatsapp");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("int")
+                        .HasColumnName("orden");
+
+                    b.Property<string>("Valor")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)")
+                        .HasColumnName("valor");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_datos_contactos");
+
+                    b.HasIndex("IDContacto", "IDTipoDatoContacto", "Orden")
+                        .IsUnique()
+                        .HasDatabaseName("per_uk_datos_contactos_contacto_tipo_orden");
+
+                    b.ToTable("per_datos_contactos", (string)null);
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAODatoNotificacionAdministrador", b =>
                 {
                     b.Property<long>("ID")
@@ -321,6 +565,67 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .HasDatabaseName("ux_datos_notificacion_administrador_clave");
 
                     b.ToTable("per_datos_notificacion_administrador", (string)null);
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAODireccionContacto", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("ID"));
+
+                    b.Property<string>("Calle")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)")
+                        .HasColumnName("calle");
+
+                    b.Property<string>("Ciudad")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)")
+                        .HasColumnName("ciudad");
+
+                    b.Property<string>("CodigoPais")
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)")
+                        .HasColumnName("codigo_pais");
+
+                    b.Property<string>("CodigoPostal")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("codigo_postal");
+
+                    b.Property<string>("DepartamentoEstado")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)")
+                        .HasColumnName("departamento_estado");
+
+                    b.Property<string>("Etiqueta")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("etiqueta");
+
+                    b.Property<long>("IDContacto")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_contacto");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("int")
+                        .HasColumnName("orden");
+
+                    b.Property<string>("Pais")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("pais");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_direcciones_contactos");
+
+                    b.HasIndex("IDContacto", "Orden")
+                        .HasDatabaseName("per_ix_direcciones_contactos_contacto_orden");
+
+                    b.ToTable("per_direcciones_contactos", (string)null);
                 });
 
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAODireccionMensaje", b =>
@@ -615,6 +920,11 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         },
                         new
                         {
+                            ID = "no_entregado",
+                            Descripcion = "No entregado"
+                        },
+                        new
+                        {
                             ID = "fallido",
                             Descripcion = "Fallido"
                         });
@@ -897,6 +1207,10 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .HasColumnType("bigint")
                         .HasColumnName("id_linea_conversacion");
 
+                    b.Property<long?>("IDMensajeReferido")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_mensaje_referido");
+
                     b.Property<string>("IDTipoMensaje")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -907,6 +1221,11 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)")
                         .HasColumnName("identificador_externo_mensaje");
+
+                    b.Property<string>("IdentificadorExternoMensajeReferido")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("identificador_externo_mensaje_referido");
 
                     b.Property<string>("TelefonoDestino")
                         .HasMaxLength(64)
@@ -919,6 +1238,9 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .HasColumnName("telefono_origen");
 
                     b.HasKey("ID");
+
+                    b.HasIndex("IDMensajeReferido")
+                        .HasDatabaseName("per_ix_mensajes_id_mensaje_referido");
 
                     b.HasIndex("IDLineaConversacion", "FechaCreacion", "ID")
                         .HasDatabaseName("ix_mensajes_linea_fecha_id");
@@ -1102,6 +1424,68 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                     b.ToTable("per_participantes_conversacion", (string)null);
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOPedidoMensaje", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("ID"));
+
+                    b.Property<long>("IDMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_mensaje");
+
+                    b.Property<string>("IdentificadorCatalogo")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("identificador_catalogo");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_pedidos_mensaje");
+
+                    b.HasIndex("IDMensaje")
+                        .IsUnique()
+                        .HasDatabaseName("per_uk_pedidos_mensaje_mensaje");
+
+                    b.ToTable("per_pedidos_mensaje", (string)null);
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOPermisoLlamadaMensaje", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("ID"));
+
+                    b.Property<DateTime?>("FechaExpiracion")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fecha_expiracion");
+
+                    b.Property<long>("IDMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_mensaje");
+
+                    b.Property<string>("Respuesta")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("respuesta");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_permisos_llamada_mensaje");
+
+                    b.HasIndex("IDMensaje")
+                        .IsUnique()
+                        .HasDatabaseName("per_uk_permisos_llamada_mensaje_mensaje");
+
+                    b.ToTable("per_permisos_llamada_mensaje", (string)null);
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOProcesamientoInternoMensaje", b =>
                 {
                     b.Property<long>("ID")
@@ -1151,6 +1535,92 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .HasDatabaseName("ix_procesamientos_internos_mensaje_estado_fecha");
 
                     b.ToTable("per_procesamientos_internos_mensaje", (string)null);
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOProductoPedidoMensaje", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("ID"));
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("int")
+                        .HasColumnName("cantidad");
+
+                    b.Property<long>("IDPedidoMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_pedido_mensaje");
+
+                    b.Property<string>("IdentificadorProducto")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("identificador_producto");
+
+                    b.Property<string>("Moneda")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)")
+                        .HasColumnName("moneda");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("int")
+                        .HasColumnName("orden");
+
+                    b.Property<decimal>("PrecioUnitario")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("precio_unitario");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_productos_pedido_mensaje");
+
+                    b.HasIndex("IDPedidoMensaje", "Orden")
+                        .HasDatabaseName("per_ix_productos_pedido_mensaje_pedido_orden");
+
+                    b.ToTable("per_productos_pedido_mensaje", (string)null);
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAORespuestaInteractivaMensaje", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("ID"));
+
+                    b.Property<string>("DescripcionOpcion")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)")
+                        .HasColumnName("descripcion_opcion");
+
+                    b.Property<long>("IDMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_mensaje");
+
+                    b.Property<string>("IdentificadorOpcion")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)")
+                        .HasColumnName("identificador_opcion");
+
+                    b.Property<string>("TituloOpcion")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)")
+                        .HasColumnName("titulo_opcion");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_respuestas_interactivas_mensaje");
+
+                    b.HasIndex("IDMensaje")
+                        .IsUnique()
+                        .HasDatabaseName("per_uk_respuestas_interactivas_mensaje_mensaje");
+
+                    b.ToTable("per_respuestas_interactivas_mensaje", (string)null);
                 });
 
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAORolContextoIA", b =>
@@ -1331,6 +1801,41 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         });
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOTipoDatoContacto", b =>
+                {
+                    b.Property<string>("ID")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("descripcion");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_tipos_dato_contacto");
+
+                    b.ToTable("per_tipos_dato_contacto", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            ID = "telefono",
+                            Descripcion = "Telefono"
+                        },
+                        new
+                        {
+                            ID = "email",
+                            Descripcion = "Email"
+                        },
+                        new
+                        {
+                            ID = "url",
+                            Descripcion = "Url"
+                        });
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOTipoEntradaContextoIA", b =>
                 {
                     b.Property<string>("ID")
@@ -1446,6 +1951,51 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         {
                             ID = "no_soportado",
                             Descripcion = "No soportado"
+                        },
+                        new
+                        {
+                            ID = "contacto",
+                            Descripcion = "Contacto"
+                        },
+                        new
+                        {
+                            ID = "reaccion",
+                            Descripcion = "Reacción"
+                        },
+                        new
+                        {
+                            ID = "respuesta_interactiva",
+                            Descripcion = "Respuesta interactiva"
+                        },
+                        new
+                        {
+                            ID = "formulario",
+                            Descripcion = "Formulario"
+                        },
+                        new
+                        {
+                            ID = "sticker",
+                            Descripcion = "Sticker"
+                        },
+                        new
+                        {
+                            ID = "pedido",
+                            Descripcion = "Pedido"
+                        },
+                        new
+                        {
+                            ID = "confirmacion_pago",
+                            Descripcion = "Confirmación de pago"
+                        },
+                        new
+                        {
+                            ID = "permiso_llamada",
+                            Descripcion = "Permiso de llamada"
+                        },
+                        new
+                        {
+                            ID = "autenticacion",
+                            Descripcion = "Autenticación"
                         });
                 });
 
@@ -1470,6 +2020,11 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         {
                             ID = "mensaje_no_soportado",
                             Descripcion = "Mensaje no soportado"
+                        },
+                        new
+                        {
+                            ID = "mensaje_no_entregado",
+                            Descripcion = "Mensaje no entregado"
                         });
                 });
 
@@ -1553,6 +2108,26 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .HasConstraintName("fk_archivos_mensaje_tipo_contenido");
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOAutenticacionMensaje", b =>
+                {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDMensaje")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_autenticaciones_mensaje_mensaje");
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOCampoFormularioMensaje", b =>
+                {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDMensaje")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_campos_formulario_mensaje_mensaje");
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOCompactacionContextoConversacion", b =>
                 {
                     b.HasOne("PER.Mensajeria.Entidad.DAO.DAOCompactacionContextoConversacion", null)
@@ -1581,6 +2156,26 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_compactaciones_contexto_linea_origen");
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOConfirmacionPagoMensaje", b =>
+                {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDMensaje")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_confirmaciones_pago_mensaje_mensaje");
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOContacto", b =>
+                {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDMensaje")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_contactos_mensaje");
                 });
 
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOConversacion", b =>
@@ -1620,6 +2215,23 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .HasConstraintName("fk_cuentas_canal_canal_comunicacion");
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAODatoContacto", b =>
+                {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOContacto", null)
+                        .WithMany("Datos")
+                        .HasForeignKey("IDContacto")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_datos_contactos_contacto");
+
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOTipoDatoContacto", null)
+                        .WithMany()
+                        .HasForeignKey("IDTipoDatoContacto")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_datos_contactos_tipo_dato_contacto");
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAODatoNotificacionAdministrador", b =>
                 {
                     b.HasOne("PER.Mensajeria.Entidad.DAO.DAONotificacionAdministrador", null)
@@ -1628,6 +2240,16 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_datos_notificacion_administrador_notificacion");
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAODireccionContacto", b =>
+                {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOContacto", null)
+                        .WithMany("Direcciones")
+                        .HasForeignKey("IDContacto")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_direcciones_contactos_contacto");
                 });
 
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOEjecucionComandoContexto", b =>
@@ -1745,6 +2367,12 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .IsRequired()
                         .HasConstraintName("fk_mensajes_linea_conversacion");
 
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDMensajeReferido")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("per_fk_mensajes_mensaje_referido");
+
                     b.HasOne("PER.Mensajeria.Entidad.DAO.DAOTipoMensaje", null)
                         .WithMany()
                         .HasForeignKey("IDTipoMensaje")
@@ -1840,6 +2468,26 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .HasConstraintName("fk_participantes_conversacion_tipo");
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOPedidoMensaje", b =>
+                {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDMensaje")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_pedidos_mensaje_mensaje");
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOPermisoLlamadaMensaje", b =>
+                {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDMensaje")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_permisos_llamada_mensaje_mensaje");
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOProcesamientoInternoMensaje", b =>
                 {
                     b.HasOne("PER.Mensajeria.Entidad.DAO.DAOEstadoProcesamientoInternoMensaje", null)
@@ -1864,9 +2512,41 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .HasConstraintName("fk_procesamientos_internos_mensaje_tipo");
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOProductoPedidoMensaje", b =>
+                {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOPedidoMensaje", null)
+                        .WithMany("Productos")
+                        .HasForeignKey("IDPedidoMensaje")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_productos_pedido_mensaje_pedido");
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAORespuestaInteractivaMensaje", b =>
+                {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDMensaje")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_respuestas_interactivas_mensaje_mensaje");
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOContacto", b =>
+                {
+                    b.Navigation("Datos");
+
+                    b.Navigation("Direcciones");
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAONotificacionAdministrador", b =>
                 {
                     b.Navigation("Datos");
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOPedidoMensaje", b =>
+                {
+                    b.Navigation("Productos");
                 });
 #pragma warning restore 612, 618
         }
