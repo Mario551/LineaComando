@@ -10,4 +10,7 @@ public class DTOMensajeSaliente
     public string? Contenido { get; set; }
     public DateTime FechaMensaje { get; set; }
     public List<DTOArchivoMensaje> Archivos { get; set; } = [];
+    public DTOMensajeInteractivoSaliente? Interactivo { get; set; }
+    public List<DTOOpcionMensajeSaliente> Opciones { get; set; } = [];
+    public List<DTOContactoMensaje> Contactos { get; set; } = [];
 }

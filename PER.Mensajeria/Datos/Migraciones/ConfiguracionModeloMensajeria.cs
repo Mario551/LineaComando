@@ -31,6 +31,8 @@ internal static class ConfiguracionModeloMensajeria
         modelBuilder.ApplyConfiguration(new ContactoConfiguracion());
         modelBuilder.ApplyConfiguration(new DatoContactoConfiguracion());
         modelBuilder.ApplyConfiguration(new DireccionContactoConfiguracion());
+        modelBuilder.ApplyConfiguration(new MensajeInteractivoConfiguracion());
+        modelBuilder.ApplyConfiguration(new OpcionMensajeConfiguracion());
         modelBuilder.ApplyConfiguration(new RespuestaInteractivaMensajeConfiguracion());
         modelBuilder.ApplyConfiguration(new CampoFormularioMensajeConfiguracion());
         modelBuilder.ApplyConfiguration(new PedidoMensajeConfiguracion());

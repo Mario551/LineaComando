@@ -7,5 +7,6 @@ public enum AccionContextoTipo
     Comando = 3,
     ConsultarMensajesLineaAnterior = 4,
     Error = 5,
-    LimiteVentanaAlcanzado = 6
+    LimiteVentanaAlcanzado = 6,
+    SalidaInvalida = 7
 }

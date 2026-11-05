@@ -22,6 +22,7 @@ using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 using PER.Mensajeria.Aplicacion.Contexto.IntencionOpenCode;
 using PER.Mensajeria.Aplicacion.Contexto.IntencionOpenRouter;
+using PER.Mensajeria.Aplicacion.Contexto.Salida;
 using PER.Mensajeria.Aplicacion.Infobip.Envio;
 using PER.Mensajeria.Aplicacion.Infobip.Mapeo;
 using PER.Mensajeria.Aplicacion.Infobip.Mapeo.Estrategias;
@@ -848,6 +849,78 @@ public class MensajeriaBuilderTest
 
         Assert.True(configuracion.OrquestarReacciones);
         Assert.Empty(configuracion.Desactivados);
+    }
+
+    [Fact]
+    public void ConfigurarTiposMensajeSalida_DesdeConfiguracion_DebeLeerDesactivados()
+    {
+        IConfiguration seccion = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["TiposMensajeSalida:Desactivados:0"] = TipoMensajeConstante.Botones,
+                ["TiposMensajeSalida:Desactivados:1"] = TipoMensajeConstante.Lista
+            })
+            .Build()
+            .GetSection("TiposMensajeSalida");
+        ServiceCollection servicios = new();
+
+        servicios.AgregarMensajeria(builder =>
+            builder.ConfigurarTiposMensajeSalida(seccion));
+
+        using ServiceProvider serviceProvider = servicios.BuildServiceProvider();
+        ConfiguracionTiposMensajeSalida configuracion = serviceProvider
+            .GetRequiredService<ConfiguracionTiposMensajeSalida>();
+
+        Assert.Equal(2, configuracion.Desactivados.Count);
+        Assert.True(configuracion.EstaDesactivado(TipoMensajeConstante.Botones));
+        Assert.True(configuracion.EstaDesactivado(TipoMensajeConstante.Lista));
+        Assert.False(configuracion.EstaDesactivado(TipoMensajeConstante.Texto));
+
+        ILectorMensajesSalientes lector = serviceProvider
+            .GetRequiredService<ILectorMensajesSalientes>();
+        Assert.Contains(TipoMensajeConstante.Texto, lector.TiposDisponibles);
+        Assert.Contains(TipoMensajeConstante.Contacto, lector.TiposDisponibles);
+        Assert.DoesNotContain(TipoMensajeConstante.Botones, lector.TiposDisponibles);
+        Assert.DoesNotContain(TipoMensajeConstante.Lista, lector.TiposDisponibles);
+    }
+
+    [Fact]
+    public void ConfigurarTiposMensajeSalida_SeccionAusenteOVacia_DebeTenerTodosActivos()
+    {
+        IConfiguration raiz = new ConfigurationBuilder().Build();
+        ServiceCollection servicios = new();
+
+        servicios.AgregarMensajeria(builder =>
+            builder.ConfigurarTiposMensajeSalida(raiz.GetSection("SeccionAusente")));
+
+        using ServiceProvider serviceProvider = servicios.BuildServiceProvider();
+        ConfiguracionTiposMensajeSalida configuracion = serviceProvider
+            .GetRequiredService<ConfiguracionTiposMensajeSalida>();
+        ILectorMensajesSalientes lector = serviceProvider
+            .GetRequiredService<ILectorMensajesSalientes>();
+
+        Assert.Empty(configuracion.Desactivados);
+        Assert.Equal(5, lector.TiposDisponibles.Count);
+    }
+
+    [Theory]
+    [InlineData(TipoMensajeConstante.Texto)]
+    [InlineData("encuesta")]
+    [InlineData(TipoMensajeConstante.Imagen)]
+    public void ConfigurarTiposMensajeSalida_TipoNoValido_DebeFallarAlConfigurar(
+        string tipo)
+    {
+        ServiceCollection servicios = new();
+        ConfiguracionTiposMensajeSalida configuracion = new()
+        {
+            Desactivados = new HashSet<string>(StringComparer.Ordinal) { tipo }
+        };
+
+        ArgumentException excepcion = Assert.Throws<ArgumentException>(() =>
+            servicios.AgregarMensajeria(builder =>
+                builder.ConfigurarTiposMensajeSalida(configuracion)));
+
+        Assert.Contains(tipo, excepcion.Message, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -600,6 +600,99 @@ public class RegistrarMensajeEntranteAplicacionTest
 
     [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task RegistrarMensajeEntrante_OpcionExistente_DebeResolverOpcion(
+        MotorBaseDatosPrueba motor)
+    {
+        const string identificadorSaliente = "saliente-botones-opcion-existente";
+
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        string cuenta = $"cuenta_{Guid.NewGuid():N}";
+        await baseDatos.CrearCuentaCanalAsync(cuenta);
+        IRegistrarMensajeEntranteAplicacion aplicacion = CrearAplicacion(baseDatos);
+        DTORegistrarMensajeEntranteRespuesta mensajeInicial = await aplicacion.EjecutarAsync(
+            CrearSolicitud(cuenta, "externo-opcion-existente-1"),
+            CancellationToken.None);
+        (DAOMensaje mensajeSaliente, List<DAOOpcionMensaje> opciones) =
+            await CrearMensajeSalienteInteractivoAsync(
+                baseDatos,
+                mensajeInicial.IDLineaConversacion,
+                identificadorSaliente,
+                ("confirmar", "Confirmar"),
+                ("cancelar", "Cancelar"));
+        DTORegistrarMensajeEntranteSolicitud solicitud = CrearSolicitud(
+            cuenta,
+            "externo-opcion-existente-2",
+            identificadorSaliente);
+        solicitud.Mensaje.TipoMensaje = "respuesta_interactiva";
+        solicitud.Mensaje.RespuestaInteractiva = new DTORespuestaInteractivaMensaje
+        {
+            IdentificadorOpcion = "confirmar",
+            TituloOpcion = "Confirmar"
+        };
+
+        DTORegistrarMensajeEntranteRespuesta respuesta = await aplicacion.EjecutarAsync(
+            solicitud,
+            CancellationToken.None);
+
+        await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
+        DAORespuestaInteractivaMensaje guardada =
+            await contexto.RespuestasInteractivasMensaje.SingleAsync();
+        DAOOpcionMensaje opcionEsperada = opciones.Single(opcion => opcion.Identificador == "confirmar");
+        DAOMensaje mensajeGuardado = await contexto.Mensajes
+            .SingleAsync(mensajeActual => mensajeActual.ID == respuesta.IDMensaje);
+
+        Assert.Equal(mensajeSaliente.ID, mensajeGuardado.IDMensajeReferido);
+        Assert.Equal(opcionEsperada.ID, guardada.IDOpcionMensaje);
+        Assert.Equal("confirmar", guardada.IdentificadorOpcion);
+        Assert.Equal("Confirmar", guardada.TituloOpcion);
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task RegistrarMensajeEntrante_OpcionInexistente_DebeDejarNula(
+        MotorBaseDatosPrueba motor)
+    {
+        const string identificadorSaliente = "saliente-botones-opcion-inexistente";
+
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        string cuenta = $"cuenta_{Guid.NewGuid():N}";
+        await baseDatos.CrearCuentaCanalAsync(cuenta);
+        IRegistrarMensajeEntranteAplicacion aplicacion = CrearAplicacion(baseDatos);
+        DTORegistrarMensajeEntranteRespuesta mensajeInicial = await aplicacion.EjecutarAsync(
+            CrearSolicitud(cuenta, "externo-opcion-inexistente-1"),
+            CancellationToken.None);
+        await CrearMensajeSalienteInteractivoAsync(
+            baseDatos,
+            mensajeInicial.IDLineaConversacion,
+            identificadorSaliente,
+            ("confirmar", "Confirmar"));
+        DTORegistrarMensajeEntranteSolicitud solicitud = CrearSolicitud(
+            cuenta,
+            "externo-opcion-inexistente-2",
+            identificadorSaliente);
+        solicitud.Mensaje.TipoMensaje = "respuesta_interactiva";
+        solicitud.Mensaje.RespuestaInteractiva = new DTORespuestaInteractivaMensaje
+        {
+            IdentificadorOpcion = "no-existe",
+            TituloOpcion = "Otra"
+        };
+
+        DTORegistrarMensajeEntranteRespuesta respuesta = await aplicacion.EjecutarAsync(
+            solicitud,
+            CancellationToken.None);
+
+        await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
+        DAORespuestaInteractivaMensaje guardada =
+            await contexto.RespuestasInteractivasMensaje.SingleAsync();
+
+        Assert.Equal(respuesta.IDMensaje, guardada.IDMensaje);
+        Assert.Null(guardada.IDOpcionMensaje);
+        Assert.Equal("no-existe", guardada.IdentificadorOpcion);
+        Assert.Equal("Otra", guardada.TituloOpcion);
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task RegistrarMensajeEntrante_Formulario_DebeGuardarCampos(
         MotorBaseDatosPrueba motor)
     {
@@ -922,6 +1015,48 @@ public class RegistrarMensajeEntranteAplicacionTest
         await contexto.SaveChangesAsync();
 
         return mensaje.ID;
+    }
+
+    private static async Task<(DAOMensaje Mensaje, List<DAOOpcionMensaje> Opciones)> CrearMensajeSalienteInteractivoAsync(
+        BaseDatosPrueba baseDatos,
+        long idLineaConversacion,
+        string identificadorExternoMensaje,
+        params (string Identificador, string Titulo)[] opciones)
+    {
+        await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
+        DateTime fecha = DateTime.Now;
+        DAOMensaje mensaje = new()
+        {
+            IDLineaConversacion = idLineaConversacion,
+            IDTipoMensaje = "botones",
+            IDDireccionMensaje = "salida",
+            TelefonoOrigen = "6011234567",
+            TelefonoDestino = "3001234567",
+            Contenido = "¿Confirmas la cita?",
+            IdentificadorExternoMensaje = identificadorExternoMensaje,
+            FechaMensaje = fecha,
+            FechaCreacion = fecha,
+            FechaActualizacion = fecha
+        };
+
+        contexto.Mensajes.Add(mensaje);
+        await contexto.SaveChangesAsync();
+
+        int orden = 0;
+        List<DAOOpcionMensaje> opcionesMensaje = opciones
+            .Select(opcion => new DAOOpcionMensaje
+            {
+                IDMensaje = mensaje.ID,
+                Orden = ++orden,
+                Identificador = opcion.Identificador,
+                Titulo = opcion.Titulo
+            })
+            .ToList();
+
+        contexto.OpcionesMensaje.AddRange(opcionesMensaje);
+        await contexto.SaveChangesAsync();
+
+        return (mensaje, opcionesMensaje);
     }
 
     private static IRegistrarMensajeEntranteAplicacion CrearAplicacion(

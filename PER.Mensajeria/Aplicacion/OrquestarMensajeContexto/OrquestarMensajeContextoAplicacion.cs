@@ -180,7 +180,26 @@ public class OrquestarMensajeContextoAplicacion : IOrquestarMensajeContextoAplic
                     ProveedorAlmacenamiento = archivo.ProveedorAlmacenamiento,
                     IdentificadorExternoArchivo = archivo.IdentificadorExternoArchivo
                 })
-                .ToList()
+                .ToList(),
+            Interactivo = mensajeSaliente.Interactivo is MensajeInteractivoSalienteContexto interactivo
+                ? new InteractivoRegistrarMensajeSalida
+                {
+                    Encabezado = interactivo.Encabezado,
+                    Pie = interactivo.Pie,
+                    TextoBoton = interactivo.TextoBoton
+                }
+                : null,
+            Opciones = mensajeSaliente.Opciones
+                .Select(opcion => new OpcionRegistrarMensajeSalida
+                {
+                    Orden = opcion.Orden,
+                    Seccion = opcion.Seccion,
+                    Identificador = opcion.Identificador,
+                    Titulo = opcion.Titulo,
+                    Descripcion = opcion.Descripcion
+                })
+                .ToList(),
+            Contactos = mensajeSaliente.Contactos
         };
     }
 
@@ -317,6 +336,16 @@ public class OrquestarMensajeContextoAplicacion : IOrquestarMensajeContextoAplic
             await unitOfWork.RespuestaInteractivaMensajeRepositorio.GetNoTracking()
                 .Where(respuesta => idsMensajes.Contains(respuesta.IDMensaje))
                 .ToListAsync(cancellationToken);
+        List<long> idsOpcionesRespuestas = respuestasInteractivas
+            .Where(respuesta => respuesta.IDOpcionMensaje.HasValue)
+            .Select(respuesta => respuesta.IDOpcionMensaje!.Value)
+            .Distinct()
+            .ToList();
+        Dictionary<long, DAOOpcionMensaje> opcionesRespuestas = (
+            await unitOfWork.OpcionMensajeRepositorio.GetNoTracking()
+                .Where(opcion => idsOpcionesRespuestas.Contains(opcion.ID))
+                .ToListAsync(cancellationToken))
+            .ToDictionary(opcion => opcion.ID);
         List<DAOCampoFormularioMensaje> camposFormulario = await unitOfWork.CampoFormularioMensajeRepositorio.GetNoTracking()
             .Where(campo => idsMensajes.Contains(campo.IDMensaje))
             .ToListAsync(cancellationToken);
@@ -445,6 +474,7 @@ public class OrquestarMensajeContextoAplicacion : IOrquestarMensajeContextoAplic
                         IdentificadorOpcion = respuesta.IdentificadorOpcion,
                         TituloOpcion = respuesta.TituloOpcion,
                         DescripcionOpcion = respuesta.DescripcionOpcion
+                            ?? ObtenerDescripcionOpcion(opcionesRespuestas, respuesta.IDOpcionMensaje)
                     })
                     .SingleOrDefault(),
                 CamposFormulario = camposFormulario
@@ -560,6 +590,20 @@ public class OrquestarMensajeContextoAplicacion : IOrquestarMensajeContextoAplic
                 MensajesEntrantes = mensajesContexto
             }
         };
+    }
+
+    private static string? ObtenerDescripcionOpcion(
+        IReadOnlyDictionary<long, DAOOpcionMensaje> opciones,
+        long? idOpcionMensaje)
+    {
+        if (!idOpcionMensaje.HasValue)
+        {
+            return null;
+        }
+
+        return opciones.TryGetValue(idOpcionMensaje.Value, out DAOOpcionMensaje? opcion)
+            ? opcion.Descripcion
+            : null;
     }
 
     private async Task MarcarProcesadosAsync(

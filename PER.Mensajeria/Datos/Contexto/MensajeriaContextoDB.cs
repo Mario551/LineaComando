@@ -39,6 +39,8 @@ public class MensajeriaContextoDB : DbContext, IContextoConEsquema
     public DbSet<DAOContacto> Contactos { get; set; }
     public DbSet<DAODatoContacto> DatosContacto { get; set; }
     public DbSet<DAODireccionContacto> DireccionesContacto { get; set; }
+    public DbSet<DAOMensajeInteractivo> MensajesInteractivos { get; set; }
+    public DbSet<DAOOpcionMensaje> OpcionesMensaje { get; set; }
     public DbSet<DAORespuestaInteractivaMensaje> RespuestasInteractivasMensaje { get; set; }
     public DbSet<DAOCampoFormularioMensaje> CamposFormularioMensaje { get; set; }
     public DbSet<DAOPedidoMensaje> PedidosMensaje { get; set; }

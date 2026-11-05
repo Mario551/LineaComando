@@ -48,7 +48,9 @@ public class IntegracionIntencionOpenCodeTest
             new LoggerPrueba<OpenCodeCliente>(registroLogger));
         OpenCodeIntencionContextoServicio servicio = new(
             cliente,
-            new OpenCodeAgenteAdaptador(configuracion),
+            new OpenCodeAgenteAdaptador(
+                configuracion,
+                LectorMensajesSalientesPrueba.Crear()),
             new LoggerPrueba<OpenCodeIntencionContextoServicio>(
                 registroLogger));
         using CancellationTokenSource timeout =

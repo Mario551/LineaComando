@@ -14,6 +14,7 @@ public class RespuestaInteractivaMensajeConfiguracion
             .HasName("per_pk_respuestas_interactivas_mensaje");
         builder.Property(respuesta => respuesta.ID).HasColumnName("id");
         builder.Property(respuesta => respuesta.IDMensaje).HasColumnName("id_mensaje");
+        builder.Property(respuesta => respuesta.IDOpcionMensaje).HasColumnName("id_opcion_mensaje");
         builder.Property(respuesta => respuesta.IdentificadorOpcion)
             .HasColumnName("identificador_opcion")
             .HasMaxLength(256);
@@ -27,6 +28,17 @@ public class RespuestaInteractivaMensajeConfiguracion
             .HasForeignKey(respuesta => respuesta.IDMensaje)
             .OnDelete(DeleteBehavior.Cascade)
             .HasConstraintName("per_fk_respuestas_interactivas_mensaje_mensaje");
+
+        // Sin cascada: la respuesta y las opciones ya cuelgan de per_mensajes en
+        // cascada y SQL Server no admite rutas de cascada multiples.
+        builder.HasOne<DAOOpcionMensaje>()
+            .WithMany()
+            .HasForeignKey(respuesta => respuesta.IDOpcionMensaje)
+            .OnDelete(DeleteBehavior.NoAction)
+            .HasConstraintName("per_fk_respuestas_interactivas_mensaje_opcion_mensaje");
+
+        builder.HasIndex(respuesta => respuesta.IDOpcionMensaje)
+            .HasDatabaseName("per_ix_respuestas_interactivas_mensaje_id_opcion_mensaje");
 
         builder.HasIndex(respuesta => respuesta.IDMensaje)
             .IsUnique()

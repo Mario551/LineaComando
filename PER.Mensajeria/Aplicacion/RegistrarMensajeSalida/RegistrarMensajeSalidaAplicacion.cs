@@ -1,6 +1,7 @@
 namespace PER.Mensajeria.Aplicacion.RegistrarMensajeSalida;
 
 using Microsoft.EntityFrameworkCore;
+using PER.Mensajeria.Aplicacion.Contacto;
 using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DAO;
 
@@ -70,6 +71,40 @@ public class RegistrarMensajeSalidaAplicacion : IRegistrarMensajeSalidaAplicacio
                 archivos.Add(archivo);
                 await unitOfWork.ArchivoMensajeRepositorio.AgregarAsync(archivo, cancellationToken);
             }
+
+            if (solicitud.Interactivo is InteractivoRegistrarMensajeSalida interactivoSolicitud)
+            {
+                await unitOfWork.MensajeInteractivoRepositorio.AgregarAsync(
+                    new DAOMensajeInteractivo
+                    {
+                        IDMensaje = mensaje.ID,
+                        Encabezado = interactivoSolicitud.Encabezado,
+                        Pie = interactivoSolicitud.Pie,
+                        TextoBoton = interactivoSolicitud.TextoBoton
+                    },
+                    cancellationToken);
+            }
+
+            foreach (OpcionRegistrarMensajeSalida opcionSolicitud in solicitud.Opciones.OrderBy(opcion => opcion.Orden))
+            {
+                await unitOfWork.OpcionMensajeRepositorio.AgregarAsync(
+                    new DAOOpcionMensaje
+                    {
+                        IDMensaje = mensaje.ID,
+                        Orden = opcionSolicitud.Orden,
+                        Seccion = opcionSolicitud.Seccion,
+                        Identificador = opcionSolicitud.Identificador,
+                        Titulo = opcionSolicitud.Titulo,
+                        Descripcion = opcionSolicitud.Descripcion
+                    },
+                    cancellationToken);
+            }
+
+            await GuardadorContactosMensaje.GuardarAsync(
+                unitOfWork,
+                mensaje.ID,
+                solicitud.Contactos,
+                cancellationToken);
 
             DAOEnvioMensaje envio = new()
             {

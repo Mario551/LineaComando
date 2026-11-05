@@ -4,6 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Contexto.IntencionOpenCode;
 using PER.Mensajeria.Aplicacion.Contexto.Renderizado;
+using PER.Mensajeria.Aplicacion.Contexto.Salida;
+using PER.Mensajeria.Aplicacion.Contexto.Salida.Estrategias;
 using PER.Mensajeria.Builder.Contexto.EjecutorComandos.LineaComando;
 
 namespace PER.Mensajeria.Builder;
@@ -15,6 +17,7 @@ public class ContextoMensajeriaBuilder : IContextoMensajeriaBuilder
     public ContextoMensajeriaBuilder(IServiceCollection servicios)
     {
         this.servicios = servicios;
+        RegistrarLecturaMensajesSalientes();
     }
 
     public IContextoMensajeriaBuilder AgregarFiltro<TFiltro>()
@@ -28,6 +31,21 @@ public class ContextoMensajeriaBuilder : IContextoMensajeriaBuilder
         where TEstrategia : class, IEstrategiaRenderizadoMensajeContexto
     {
         servicios.AddScoped<IEstrategiaRenderizadoMensajeContexto, TEstrategia>();
+        return this;
+    }
+
+    public IContextoMensajeriaBuilder AgregarEstrategiaLecturaSalida<TEstrategia>()
+        where TEstrategia : class, IEstrategiaLecturaMensajeSaliente
+    {
+        Type implementacion = typeof(TEstrategia);
+        bool registrada = servicios.Any(descriptor =>
+            descriptor.ServiceType == typeof(IEstrategiaLecturaMensajeSaliente)
+            && descriptor.ImplementationType == implementacion);
+        if (!registrada)
+        {
+            servicios.AddScoped<IEstrategiaLecturaMensajeSaliente, TEstrategia>();
+        }
+
         return this;
     }
 
@@ -118,6 +136,27 @@ public class ContextoMensajeriaBuilder : IContextoMensajeriaBuilder
     {
         ReemplazarTransient<IEjecutorComandoContextoServicio, EjecutorComandoLineaComandoServicio>();
         return this;
+    }
+
+    private void RegistrarLecturaMensajesSalientes()
+    {
+        AgregarEstrategiaLecturaSalida<EstrategiaLecturaTextoMensajeSaliente>();
+        AgregarEstrategiaLecturaSalida<EstrategiaLecturaUbicacionMensajeSaliente>();
+        AgregarEstrategiaLecturaSalida<EstrategiaLecturaBotonesMensajeSaliente>();
+        AgregarEstrategiaLecturaSalida<EstrategiaLecturaListaMensajeSaliente>();
+        AgregarEstrategiaLecturaSalida<EstrategiaLecturaContactoMensajeSaliente>();
+
+        if (!servicios.Any(descriptor =>
+            descriptor.ServiceType == typeof(ILectorMensajesSalientes)))
+        {
+            servicios.AddScoped<ILectorMensajesSalientes, LectorMensajesSalientes>();
+        }
+
+        if (!servicios.Any(descriptor =>
+            descriptor.ServiceType == typeof(ConfiguracionTiposMensajeSalida)))
+        {
+            servicios.AddSingleton(new ConfiguracionTiposMensajeSalida());
+        }
     }
 
     private void ReemplazarTransient<TServicio, TImplementacion>()

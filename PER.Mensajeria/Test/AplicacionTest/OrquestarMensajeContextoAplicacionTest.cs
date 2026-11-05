@@ -795,6 +795,82 @@ public class OrquestarMensajeContextoAplicacionTest
         registroLogger.AssertSinErrores();
     }
 
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task PrepararProcesamientos_RespuestaALista_DebeCompletarDescripcion(
+        MotorBaseDatosPrueba motor)
+    {
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        (DAOMensaje mensaje, DAOProcesamientoInternoMensaje procesamiento) =
+            await baseDatos.CrearMensajeEntradaPendienteAsync();
+
+        await using (MensajeriaContextoDB contextoPreparacion = baseDatos.CrearContexto())
+        {
+            DateTime fecha = DateTime.Now;
+            DAOMensaje mensajeSaliente = new()
+            {
+                IDLineaConversacion = mensaje.IDLineaConversacion,
+                IDTipoMensaje = "lista",
+                IDDireccionMensaje = "salida",
+                TelefonoOrigen = "6011234567",
+                TelefonoDestino = "3001234567",
+                Contenido = "Elige una bebida",
+                IdentificadorExternoMensaje = "saliente-lista-descripcion",
+                FechaMensaje = fecha.AddMinutes(-1),
+                FechaCreacion = fecha,
+                FechaActualizacion = fecha
+            };
+            contextoPreparacion.Mensajes.Add(mensajeSaliente);
+            await contextoPreparacion.SaveChangesAsync();
+
+            DAOOpcionMensaje opcion = new()
+            {
+                IDMensaje = mensajeSaliente.ID,
+                Orden = 1,
+                Seccion = "Bebidas",
+                Identificador = "cafe",
+                Titulo = "Cafe",
+                Descripcion = "Cafe solo"
+            };
+            contextoPreparacion.OpcionesMensaje.Add(opcion);
+            await contextoPreparacion.SaveChangesAsync();
+
+            DAOMensaje mensajeEntrada = await contextoPreparacion.Mensajes
+                .SingleAsync(mensajeActual => mensajeActual.ID == mensaje.ID);
+            mensajeEntrada.IDMensajeReferido = mensajeSaliente.ID;
+            mensajeEntrada.IdentificadorExternoMensajeReferido = "saliente-lista-descripcion";
+            mensajeEntrada.IDTipoMensaje = "respuesta_interactiva";
+
+            contextoPreparacion.RespuestasInteractivasMensaje.Add(
+                new DAORespuestaInteractivaMensaje
+                {
+                    IDMensaje = mensaje.ID,
+                    IDOpcionMensaje = opcion.ID,
+                    IdentificadorOpcion = "cafe",
+                    TituloOpcion = "Cafe"
+                });
+
+            await contextoPreparacion.SaveChangesAsync();
+        }
+
+        FakeContextoConversacionServicio contextoConversacion =
+            FakeContextoConversacionServicio.SinSalidas();
+        RegistroLoggerPrueba registroLogger = new();
+        IOrquestarMensajeContextoAplicacion aplicacion = CrearAplicacion(
+            baseDatos,
+            contextoConversacion,
+            registroLogger);
+
+        await aplicacion.EjecutarAsync(procesamiento.ID, CancellationToken.None);
+
+        SolicitudContextoConversacion solicitud = Assert.IsType<SolicitudContextoConversacion>(
+            contextoConversacion.SolicitudRecibida);
+        Assert.Equal("cafe", solicitud.RespuestaInteractiva?.IdentificadorOpcion);
+        Assert.Equal("Cafe", solicitud.RespuestaInteractiva?.TituloOpcion);
+        Assert.Equal("Cafe solo", solicitud.RespuestaInteractiva?.DescripcionOpcion);
+        registroLogger.AssertSinErrores();
+    }
+
     private static IOrquestarMensajeContextoAplicacion CrearAplicacion(
         BaseDatosPrueba baseDatos,
         IContextoConversacionServicio contextoConversacionServicio,

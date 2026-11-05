@@ -473,6 +473,71 @@ public class IntencionOpenRouterMiniMaxTest
     }
 
     [Fact]
+    public void AdaptadorOpenRouter_RespuestaConErroresDeValidacion_DebeSerSalidaInvalida()
+    {
+        MiniMaxOpenRouterAdaptador adaptador = CrearAdaptador();
+
+        ResultadoIntencionContexto resultado = adaptador.InterpretarDecision(
+            CrearSolicitudIntencion(),
+            CrearRespuestaTerminal(CrearRespuestaCuatroBotones()));
+
+        Assert.Equal(AccionContextoTipo.SalidaInvalida, resultado.TipoAccion);
+        Assert.Contains(
+            "Se requieren entre 1 y 3 botones",
+            resultado.Error,
+            StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            resultado.ErroresValidacionSalida,
+            error => error.Contains(
+                "Se requieren entre 1 y 3 botones",
+                StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("stop", resultado.InformacionTecnicaLlamadaIA.FinishReason);
+    }
+
+    [Fact]
+    public void AdaptadorOpenRouter_JsonRoto_SigueSiendoError()
+    {
+        MiniMaxOpenRouterAdaptador adaptador = CrearAdaptador();
+
+        ResultadoIntencionContexto resultado = adaptador.InterpretarDecision(
+            CrearSolicitudIntencion(),
+            CrearRespuestaTerminal("no-es-json"));
+
+        Assert.Equal(AccionContextoTipo.Error, resultado.TipoAccion);
+        Assert.Empty(resultado.ErroresValidacionSalida);
+        Assert.False(string.IsNullOrWhiteSpace(resultado.Error));
+    }
+
+    [Fact]
+    public void AdaptadorOpenRouter_HistorialConValidacion_DebeIncluirErrores()
+    {
+        MiniMaxOpenRouterAdaptador adaptador = CrearAdaptador();
+        SolicitudIntencionContexto solicitud = CrearSolicitudIntencion();
+        solicitud.MetadataEntradasContextoIA =
+        [
+            CrearEntrada(1, "user", "mensaje_entrada", "Consulta el pedido 54013"),
+            CrearEntrada(2, "assistant", "respuesta_final", CrearRespuestaCuatroBotones()),
+            CrearEntrada(
+                3,
+                "user",
+                "resultado_validacion_salida",
+                "La respuesta no se envió porque no cumple el protocolo. Corrige estos errores y vuelve a responder:\n"
+                    + "- mensajes[0]: Se requieren entre 1 y 3 botones; se recibieron 4.")
+        ];
+
+        DTOOpenRouterSolicitudChat resultado = adaptador.CrearSolicitudDecision(solicitud);
+
+        List<DTOOpenRouterMensaje> mensajes = resultado.Mensajes.Skip(1).ToList();
+        Assert.Equal(["user", "assistant", "user"], mensajes.Select(mensaje => mensaje.Rol));
+        Assert.Contains("accion", mensajes[1].Contenido);
+        Assert.Contains("RESULTADO_VALIDACION_SALIDA", mensajes[2].Contenido);
+        Assert.Contains("Se requieren entre 1 y 3 botones", mensajes[2].Contenido);
+        Assert.DoesNotContain(resultado.Mensajes, mensaje => mensaje.Rol == "tool");
+        Assert.All(resultado.Mensajes, mensaje => Assert.Null(mensaje.IDLlamadaHerramienta));
+        Assert.All(resultado.Mensajes, mensaje => Assert.Empty(mensaje.LlamadasHerramientas ?? []));
+    }
+
+    [Fact]
     public void InterpretarDecision_ContenidoTerminalConFecha_DebeMapearAccion()
     {
         MiniMaxOpenRouterAdaptador adaptador = CrearAdaptador();
@@ -700,7 +765,9 @@ public class IntencionOpenRouterMiniMaxTest
         RegistroLoggerPrueba registroLogger = new();
         OpenRouterIntencionContextoServicio servicio = new(
             cliente,
-            new MiniMaxOpenRouterAdaptador(configuracion),
+            new MiniMaxOpenRouterAdaptador(
+                configuracion,
+                LectorMensajesSalientesPrueba.Crear()),
             new LoggerPrueba<OpenRouterIntencionContextoServicio>(registroLogger));
         SolicitudCompactacionIntencionContexto solicitud = new()
         {
@@ -726,11 +793,13 @@ public class IntencionOpenRouterMiniMaxTest
 
     private static MiniMaxOpenRouterAdaptador CrearAdaptador()
     {
-        return new MiniMaxOpenRouterAdaptador(new ConfiguracionMiniMaxOpenRouter(PromptAgentePrueba)
-        {
-            Temperatura = 0,
-            MaximoLlamadasCompactacion = 10
-        });
+        return new MiniMaxOpenRouterAdaptador(
+            new ConfiguracionMiniMaxOpenRouter(PromptAgentePrueba)
+            {
+                Temperatura = 0,
+                MaximoLlamadasCompactacion = 10
+            },
+            LectorMensajesSalientesPrueba.Crear());
     }
 
     private static SolicitudIntencionContexto CrearSolicitudIntencion()
@@ -900,6 +969,29 @@ public class IntencionOpenRouterMiniMaxTest
             respuesta,
             "{\"request\":true}",
             JsonSerializer.Serialize(respuesta));
+    }
+
+    private static string CrearRespuestaCuatroBotones()
+    {
+        return JsonSerializer.Serialize(new
+        {
+            accion = "responder",
+            mensajes = new[]
+            {
+                new
+                {
+                    tipoMensaje = "botones",
+                    contenido = "Elige una opcion",
+                    botones = new[]
+                    {
+                        new { id = "uno", titulo = "Uno" },
+                        new { id = "dos", titulo = "Dos" },
+                        new { id = "tres", titulo = "Tres" },
+                        new { id = "cuatro", titulo = "Cuatro" }
+                    }
+                }
+            }
+        });
     }
 
     private static string CrearRespuestaTerminalJson()

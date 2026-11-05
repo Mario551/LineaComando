@@ -13,7 +13,9 @@ using PER.Mensajeria.Datos.Repositorio.EnvioMensaje;
 using PER.Mensajeria.Datos.Repositorio.Infobip;
 using PER.Mensajeria.Datos.Repositorio.LineaConversacion;
 using PER.Mensajeria.Datos.Repositorio.Mensaje;
+using PER.Mensajeria.Datos.Repositorio.MensajeInteractivo;
 using PER.Mensajeria.Datos.Repositorio.NotificacionAdministrador;
+using PER.Mensajeria.Datos.Repositorio.OpcionMensaje;
 using PER.Mensajeria.Datos.Repositorio.ParticipanteConversacion;
 using PER.Mensajeria.Datos.Repositorio.PedidoMensaje;
 using PER.Mensajeria.Datos.Repositorio.PermisoLlamadaMensaje;
@@ -55,6 +57,8 @@ public interface IUnitOfWork
     IConfirmacionPagoMensajeRepositorio ConfirmacionPagoMensajeRepositorio => throw new NotImplementedException();
     IPermisoLlamadaMensajeRepositorio PermisoLlamadaMensajeRepositorio => throw new NotImplementedException();
     IAutenticacionMensajeRepositorio AutenticacionMensajeRepositorio => throw new NotImplementedException();
+    IMensajeInteractivoRepositorio MensajeInteractivoRepositorio => throw new NotImplementedException();
+    IOpcionMensajeRepositorio OpcionMensajeRepositorio => throw new NotImplementedException();
 
     Task<int> SaveChangesAsync();
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);

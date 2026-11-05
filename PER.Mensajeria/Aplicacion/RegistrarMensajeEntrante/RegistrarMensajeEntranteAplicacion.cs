@@ -3,6 +3,7 @@ namespace PER.Mensajeria.Aplicacion.RegistrarMensajeEntrante;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using PER.Mensajeria.Aplicacion.Contacto;
 using PER.Mensajeria.Aplicacion.Notificacion;
 using PER.Mensajeria.Core.Constante;
 using PER.Mensajeria.Core.Notificacion;
@@ -84,7 +85,11 @@ public class RegistrarMensajeEntranteAplicacion : IRegistrarMensajeEntranteAplic
 
             AccionProcesamientoMensajeEntrante accion =
                 reglaProcesamientoMensajeEntrante.ObtenerAccion(mensajeSolicitud.TipoMensaje);
-            await GuardarDatosNuevosAsync(mensajeSolicitud, mensaje.ID, cancellationToken);
+            await GuardarDatosNuevosAsync(
+                mensajeSolicitud,
+                mensaje.ID,
+                idMensajeReferido,
+                cancellationToken);
 
             foreach (DTOArchivoMensaje archivoSolicitud in mensajeSolicitud.Archivos)
             {
@@ -184,57 +189,27 @@ public class RegistrarMensajeEntranteAplicacion : IRegistrarMensajeEntranteAplic
     private async Task GuardarDatosNuevosAsync(
         DTOMensajeEntrante mensajeSolicitud,
         long idMensaje,
+        long? idMensajeReferido,
         CancellationToken cancellationToken)
     {
-        foreach (DTOContactoMensaje contactoDto in mensajeSolicitud.Contactos.OrderBy(contacto => contacto.Orden))
-        {
-            DAOContacto contacto = new()
-            {
-                IDMensaje = idMensaje,
-                Orden = contactoDto.Orden,
-                NombreFormateado = contactoDto.NombreFormateado,
-                Nombres = contactoDto.Nombres,
-                Apellidos = contactoDto.Apellidos,
-                Organizacion = contactoDto.Organizacion,
-                Departamento = contactoDto.Departamento,
-                Cargo = contactoDto.Cargo,
-                FechaNacimiento = contactoDto.FechaNacimiento,
-                Datos = contactoDto.Datos
-                    .OrderBy(dato => dato.Orden)
-                    .Select(dato => new DAODatoContacto
-                    {
-                        IDTipoDatoContacto = dato.Tipo,
-                        Orden = dato.Orden,
-                        Etiqueta = dato.Etiqueta,
-                        Valor = dato.Valor,
-                        IdentificadorWhatsapp = dato.IdentificadorWhatsApp
-                    })
-                    .ToList(),
-                Direcciones = contactoDto.Direcciones
-                    .OrderBy(direccion => direccion.Orden)
-                    .Select(direccion => new DAODireccionContacto
-                    {
-                        Orden = direccion.Orden,
-                        Etiqueta = direccion.Etiqueta,
-                        Calle = direccion.Calle,
-                        Ciudad = direccion.Ciudad,
-                        DepartamentoEstado = direccion.DepartamentoEstado,
-                        CodigoPostal = direccion.CodigoPostal,
-                        Pais = direccion.Pais,
-                        CodigoPais = direccion.CodigoPais
-                    })
-                    .ToList()
-            };
-
-            await unitOfWork.ContactoRepositorio.AgregarAsync(contacto, cancellationToken);
-        }
+        await GuardadorContactosMensaje.GuardarAsync(
+            unitOfWork,
+            idMensaje,
+            mensajeSolicitud.Contactos,
+            cancellationToken);
 
         if (mensajeSolicitud.RespuestaInteractiva is DTORespuestaInteractivaMensaje respuestaInteractiva)
         {
+            long? idOpcionMensaje = await ResolverOpcionMensajeAsync(
+                idMensajeReferido,
+                respuestaInteractiva.IdentificadorOpcion,
+                cancellationToken);
+
             await unitOfWork.RespuestaInteractivaMensajeRepositorio.AgregarAsync(
                 new DAORespuestaInteractivaMensaje
                 {
                     IDMensaje = idMensaje,
+                    IDOpcionMensaje = idOpcionMensaje,
                     IdentificadorOpcion = respuestaInteractiva.IdentificadorOpcion,
                     TituloOpcion = respuestaInteractiva.TituloOpcion,
                     DescripcionOpcion = respuestaInteractiva.DescripcionOpcion
@@ -452,6 +427,23 @@ public class RegistrarMensajeEntranteAplicacion : IRegistrarMensajeEntranteAplic
             IDProcesamientoInternoMensaje = idProcesamientoInternoMensaje,
             Registrado = false
         };
+    }
+
+    private async Task<long?> ResolverOpcionMensajeAsync(
+        long? idMensajeReferido,
+        string identificadorOpcion,
+        CancellationToken cancellationToken)
+    {
+        if (!idMensajeReferido.HasValue || string.IsNullOrWhiteSpace(identificadorOpcion))
+        {
+            return null;
+        }
+
+        return await unitOfWork.OpcionMensajeRepositorio.GetNoTracking()
+            .Where(opcion => opcion.IDMensaje == idMensajeReferido.Value
+                && opcion.Identificador == identificadorOpcion)
+            .Select(opcion => (long?)opcion.ID)
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     private async Task<long?> ResolverMensajeReferidoAsync(

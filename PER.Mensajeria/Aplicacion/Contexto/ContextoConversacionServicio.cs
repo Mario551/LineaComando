@@ -18,6 +18,7 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
     private const string TipoEntradaErrorIntencion = "error_intencion";
     private const string TipoMetadataEntradaResultadoComando = "resultado_comando";
     private const string TipoMetadataEntradaResultadoConsultaMensajesLineaAnterior = "resultado_consulta_mensajes_linea_anterior";
+    private const string TipoEntradaResultadoValidacionSalida = "resultado_validacion_salida";
     private const string TipoEntradaLimiteVentana = "limite_ventana";
 
     private readonly IReadOnlyList<IFiltroContextoConversacion> filtros;
@@ -253,6 +254,15 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
                 CrearError(decision.Error ?? "La IA de intencion devolvio error."));
         }
 
+        if (decision.TipoAccion == AccionContextoTipo.SalidaInvalida)
+        {
+            return await ProcesarSalidaInvalidaAsync(
+                solicitud,
+                metadataEntradasContextoIA,
+                decision,
+                cancellationToken);
+        }
+
         if (decision.TipoAccion == AccionContextoTipo.Comando)
         {
             return await ProcesarComandoAsync(
@@ -285,6 +295,40 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
         }
 
         return ResultadoPasoContexto.Terminar(CrearError("Accion de contexto no soportada."));
+    }
+
+    private async Task<ResultadoPasoContexto> ProcesarSalidaInvalidaAsync(
+        SolicitudContextoConversacion solicitud,
+        List<MetadataEntradaContextoIA> metadataEntradasContextoIA,
+        ResultadoIntencionContexto decision,
+        CancellationToken cancellationToken)
+    {
+        MetadataEntradaContextoIA entrada = await registrarContextoIAAplicacion.RegistrarMetadataEntradaAsync(
+            new SolicitudRegistrarMetadataEntradaContextoIA
+            {
+                IDLineaConversacion = solicitud.IDLineaConversacion,
+                IDMensaje = solicitud.IDMensaje,
+                IDProcesamientoInternoMensaje = solicitud.IDProcesamientoInternoMensaje,
+                IDRolContextoIA = RolUsuario,
+                IDTipoEntradaContextoIA = TipoEntradaResultadoValidacionSalida,
+                Contenido = CrearContenidoResultadoValidacionSalida(decision.ErroresValidacionSalida),
+                FechaEntrada = DateTime.Now
+            },
+            cancellationToken);
+
+        metadataEntradasContextoIA.Add(entrada);
+        return ResultadoPasoContexto.Continuar();
+    }
+
+    private static string CrearContenidoResultadoValidacionSalida(
+        IReadOnlyList<string> errores)
+    {
+        return "La respuesta no se envió porque no cumple el protocolo. "
+            + "Corrige estos errores y vuelve a responder:"
+            + Environment.NewLine
+            + string.Join(
+                Environment.NewLine,
+                errores.Select(error => $"- {error}"));
     }
 
     private async Task<ResultadoPasoContexto> ProcesarComandoAsync(
@@ -539,6 +583,7 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
             AccionContextoTipo.Comando => TipoMetadataEntradaDecisionComando,
             AccionContextoTipo.ConsultarMensajesLineaAnterior => TipoMetadataEntradaDecisionConsultaMensajesLineaAnterior,
             AccionContextoTipo.Responder => TipoEntradaRespuestaFinal,
+            AccionContextoTipo.SalidaInvalida => TipoEntradaRespuestaFinal,
             AccionContextoTipo.NoResponder => TipoEntradaNoResponder,
             AccionContextoTipo.Error => TipoEntradaErrorIntencion,
             AccionContextoTipo.LimiteVentanaAlcanzado => TipoEntradaLimiteVentana,

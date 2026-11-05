@@ -331,6 +331,30 @@ public class IntencionOpenCodeTest
         }
     }
 
+    [Fact]
+    public void AdaptadorOpenCode_RespuestaConErroresDeValidacion_DebeSerSalidaInvalida()
+    {
+        OpenCodeAgenteAdaptador adaptador = CrearAdaptador();
+
+        ResultadoIntencionContexto resultado =
+            adaptador.InterpretarDecision(
+                CrearSolicitudIntencion(),
+                CrearRespuestaExitosa(CrearRespuestaCuatroBotones()));
+
+        Assert.Equal(
+            AccionContextoTipo.SalidaInvalida,
+            resultado.TipoAccion);
+        Assert.Contains(
+            "Se requieren entre 1 y 3 botones",
+            resultado.Error,
+            StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            resultado.ErroresValidacionSalida,
+            error => error.Contains(
+                "Se requieren entre 1 y 3 botones",
+                StringComparison.OrdinalIgnoreCase));
+    }
+
     [Theory]
     [InlineData(
         "{\"accion\":\"comando\",\"codigoComando\":\"inexistente\",\"parametros\":{}}",
@@ -847,7 +871,8 @@ public class IntencionOpenCodeTest
                     new ConfiguracionAutenticacionBasicaOpenCode(
                         "opencode",
                         "clave-secreta")
-            });
+            },
+            LectorMensajesSalientesPrueba.Crear());
     }
 
     private static SolicitudIntencionContexto CrearSolicitudIntencion()
@@ -1049,6 +1074,29 @@ public class IntencionOpenCodeTest
             "context too long",
             "ProviderError",
             error);
+    }
+
+    private static string CrearRespuestaCuatroBotones()
+    {
+        return JsonSerializer.Serialize(new
+        {
+            accion = "responder",
+            mensajes = new[]
+            {
+                new
+                {
+                    tipoMensaje = "botones",
+                    contenido = "Elige una opcion",
+                    botones = new[]
+                    {
+                        new { id = "uno", titulo = "Uno" },
+                        new { id = "dos", titulo = "Dos" },
+                        new { id = "tres", titulo = "Tres" },
+                        new { id = "cuatro", titulo = "Cuatro" }
+                    }
+                }
+            }
+        });
     }
 
     private static string CrearRespuestaMensajeJson(

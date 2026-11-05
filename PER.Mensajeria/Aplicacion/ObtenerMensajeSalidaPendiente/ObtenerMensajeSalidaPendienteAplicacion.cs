@@ -2,6 +2,7 @@ namespace PER.Mensajeria.Aplicacion.ObtenerMensajeSalidaPendiente;
 
 using Microsoft.EntityFrameworkCore;
 using PER.Mensajeria.Datos.UnitOfWork;
+using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.DTO;
 
 public class ObtenerMensajeSalidaPendienteAplicacion : IObtenerMensajeSalidaPendienteAplicacion
@@ -89,6 +90,45 @@ public class ObtenerMensajeSalidaPendienteAplicacion : IObtenerMensajeSalidaPend
             })
             .ToListAsync(cancellationToken);
 
+        DTOMensajeInteractivoSaliente? interactivo = await unitOfWork.MensajeInteractivoRepositorio.GetNoTracking()
+            .Where(interactivoActual => interactivoActual.IDMensaje == datos.IDMensaje)
+            .Select(interactivoActual => new DTOMensajeInteractivoSaliente
+            {
+                Encabezado = interactivoActual.Encabezado,
+                Pie = interactivoActual.Pie,
+                TextoBoton = interactivoActual.TextoBoton
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        List<DTOOpcionMensajeSaliente> opciones = await unitOfWork.OpcionMensajeRepositorio.GetNoTracking()
+            .Where(opcion => opcion.IDMensaje == datos.IDMensaje)
+            .OrderBy(opcion => opcion.Orden)
+            .ThenBy(opcion => opcion.ID)
+            .Select(opcion => new DTOOpcionMensajeSaliente
+            {
+                Orden = opcion.Orden,
+                Seccion = opcion.Seccion,
+                Identificador = opcion.Identificador,
+                Titulo = opcion.Titulo,
+                Descripcion = opcion.Descripcion
+            })
+            .ToListAsync(cancellationToken);
+
+        List<DAOContacto> contactos = await unitOfWork.ContactoRepositorio.GetNoTracking()
+            .Where(contacto => contacto.IDMensaje == datos.IDMensaje)
+            .OrderBy(contacto => contacto.Orden)
+            .ThenBy(contacto => contacto.ID)
+            .ToListAsync(cancellationToken);
+        List<long> idsContactos = contactos
+            .Select(contacto => contacto.ID)
+            .ToList();
+        List<DAODatoContacto> datosContacto = await unitOfWork.DatoContactoRepositorio.GetNoTracking()
+            .Where(dato => idsContactos.Contains(dato.IDContacto))
+            .ToListAsync(cancellationToken);
+        List<DAODireccionContacto> direccionesContacto = await unitOfWork.DireccionContactoRepositorio.GetNoTracking()
+            .Where(direccion => idsContactos.Contains(direccion.IDContacto))
+            .ToListAsync(cancellationToken);
+
         return new DTOEnvioMensajePendiente
         {
             IDEnvioMensaje = datos.IDEnvioMensaje,
@@ -105,7 +145,51 @@ public class ObtenerMensajeSalidaPendienteAplicacion : IObtenerMensajeSalidaPend
                 TelefonoDestino = datos.TelefonoDestino,
                 Contenido = datos.Contenido,
                 FechaMensaje = datos.FechaMensaje,
-                Archivos = archivos
+                Archivos = archivos,
+                Interactivo = interactivo,
+                Opciones = opciones,
+                Contactos = contactos
+                    .Select(contacto => new DTOContactoMensaje
+                    {
+                        Orden = contacto.Orden,
+                        NombreFormateado = contacto.NombreFormateado,
+                        Nombres = contacto.Nombres,
+                        Apellidos = contacto.Apellidos,
+                        Organizacion = contacto.Organizacion,
+                        Departamento = contacto.Departamento,
+                        Cargo = contacto.Cargo,
+                        FechaNacimiento = contacto.FechaNacimiento,
+                        Datos = datosContacto
+                            .Where(dato => dato.IDContacto == contacto.ID)
+                            .OrderBy(dato => dato.Orden)
+                            .ThenBy(dato => dato.ID)
+                            .Select(dato => new DTODatoContactoMensaje
+                            {
+                                Tipo = dato.IDTipoDatoContacto,
+                                Orden = dato.Orden,
+                                Etiqueta = dato.Etiqueta,
+                                Valor = dato.Valor,
+                                IdentificadorWhatsApp = dato.IdentificadorWhatsapp
+                            })
+                            .ToList(),
+                        Direcciones = direccionesContacto
+                            .Where(direccion => direccion.IDContacto == contacto.ID)
+                            .OrderBy(direccion => direccion.Orden)
+                            .ThenBy(direccion => direccion.ID)
+                            .Select(direccion => new DTODireccionContactoMensaje
+                            {
+                                Orden = direccion.Orden,
+                                Etiqueta = direccion.Etiqueta,
+                                Calle = direccion.Calle,
+                                Ciudad = direccion.Ciudad,
+                                DepartamentoEstado = direccion.DepartamentoEstado,
+                                CodigoPostal = direccion.CodigoPostal,
+                                Pais = direccion.Pais,
+                                CodigoPais = direccion.CodigoPais
+                            })
+                            .ToList()
+                    })
+                    .ToList()
             }
         };
     }

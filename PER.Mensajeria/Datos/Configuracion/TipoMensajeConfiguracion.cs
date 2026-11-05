@@ -38,7 +38,9 @@ public class TipoMensajeConfiguracion : IEntityTypeConfiguration<DAOTipoMensaje>
                 new DAOTipoMensaje { ID = "pedido", Descripcion = "Pedido" },
                 new DAOTipoMensaje { ID = "confirmacion_pago", Descripcion = "Confirmación de pago" },
                 new DAOTipoMensaje { ID = "permiso_llamada", Descripcion = "Permiso de llamada" },
-                new DAOTipoMensaje { ID = "autenticacion", Descripcion = "Autenticación" });
+                new DAOTipoMensaje { ID = "autenticacion", Descripcion = "Autenticación" },
+                new DAOTipoMensaje { ID = "botones", Descripcion = "Botones" },
+                new DAOTipoMensaje { ID = "lista", Descripcion = "Lista" });
         }
     }
 }

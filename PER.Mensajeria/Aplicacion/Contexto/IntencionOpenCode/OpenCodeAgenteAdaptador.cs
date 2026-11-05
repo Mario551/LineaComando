@@ -1,17 +1,26 @@
 using System.Globalization;
 using System.Text.Json;
+using PER.Mensajeria.Aplicacion.Contexto.Salida;
 using PER.Mensajeria.Entidad.DTO.IntencionOpenCode;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.IntencionOpenCode;
 
 public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
 {
-    private readonly ConfiguracionIntencionOpenCode configuracion;
+    private const string TipoResultadoValidacionSalida = "resultado_validacion_salida";
+    private const string PrefijoResultadoValidacionSalida = "RESULTADO_VALIDACION_SALIDA";
 
-    public OpenCodeAgenteAdaptador(ConfiguracionIntencionOpenCode configuracion)
+    private readonly ConfiguracionIntencionOpenCode configuracion;
+    private readonly ILectorMensajesSalientes lectorMensajesSalientes;
+
+    public OpenCodeAgenteAdaptador(
+        ConfiguracionIntencionOpenCode configuracion,
+        ILectorMensajesSalientes lectorMensajesSalientes)
     {
         ArgumentNullException.ThrowIfNull(configuracion);
+        ArgumentNullException.ThrowIfNull(lectorMensajesSalientes);
         this.configuracion = configuracion;
+        this.lectorMensajesSalientes = lectorMensajesSalientes;
     }
 
     public DTOOpenCodeMensajeSolicitud CrearSolicitudDecision(
@@ -308,7 +317,9 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
             "{\"accion\":\"responder\",\"mensajes\":[{\"tipoMensaje\":\"texto\",\"contenido\":\"respuesta\"}]}",
             "{\"accion\":\"no_responder\",\"motivo\":\"motivo\"}",
             "{\"accion\":\"limite_ventana\",\"motivo\":\"motivo\"}",
-            "{\"accion\":\"error\",\"error\":\"descripcion\"}");
+            "{\"accion\":\"error\",\"error\":\"descripcion\"}",
+            string.Empty,
+            GeneradorProtocoloTiposMensajeSalida.Crear(lectorMensajesSalientes));
     }
 
     private static Dictionary<string, bool> CrearHerramientasDeshabilitadas()
@@ -345,7 +356,7 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
             entrada.Orden,
             rol = entrada.IDRolContextoIA,
             tipoEntrada = entrada.IDTipoEntradaContextoIA,
-            entrada.Contenido,
+            Contenido = CrearContenidoEntrada(entrada),
             entrada.ToolCallID,
             entrada.FechaEntrada,
             entrada.IDCompactacionContextoIncorporada,
@@ -371,6 +382,21 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
                         entrada.InformacionTecnicaLlamadaIA.Error
                     }
         };
+    }
+
+    private static string CrearContenidoEntrada(
+        MetadataEntradaContextoIA entrada)
+    {
+        string contenido = entrada.Contenido ?? string.Empty;
+        if (entrada.IDTipoEntradaContextoIA != TipoResultadoValidacionSalida
+            || contenido.StartsWith(
+                PrefijoResultadoValidacionSalida,
+                StringComparison.Ordinal))
+        {
+            return contenido;
+        }
+
+        return $"{PrefijoResultadoValidacionSalida}\n{contenido}";
     }
 
     private ResultadoIntencionContexto InterpretarContenidoDecision(
@@ -432,13 +458,22 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
         }
     }
 
-    private static ResultadoIntencionContexto CrearRespuesta(
+    private ResultadoIntencionContexto CrearRespuesta(
         JsonElement raiz,
         string contenidoDecision,
         InformacionTecnicaLlamadaIAContexto informacionTecnica)
     {
-        List<MensajeSalienteContexto> mensajes = LeerMensajesSalientes(raiz);
-        if (mensajes.Count == 0)
+        ResultadoLecturaMensajesSalientes lectura =
+            lectorMensajesSalientes.Leer(raiz);
+        if (lectura.Errores.Count > 0)
+        {
+            return ResultadoIntencionContexto.SalidaInvalida(
+                informacionTecnica,
+                contenidoDecision,
+                lectura.Errores);
+        }
+
+        if (lectura.Mensajes.Count == 0)
         {
             return CrearErrorDecision(
                 informacionTecnica,
@@ -448,7 +483,7 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
         return ResultadoIntencionContexto.Responder(
             informacionTecnica,
             contenidoDecision,
-            mensajes.ToArray());
+            lectura.Mensajes.ToArray());
     }
 
     private static ResultadoIntencionContexto CrearComando(
@@ -840,50 +875,6 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
         }
 
         return resultado;
-    }
-
-    private static List<MensajeSalienteContexto> LeerMensajesSalientes(
-        JsonElement raiz)
-    {
-        List<MensajeSalienteContexto> mensajes = [];
-        if (raiz.TryGetProperty(
-                "mensajes",
-                out JsonElement mensajesJson)
-            && mensajesJson.ValueKind == JsonValueKind.Array)
-        {
-            foreach (JsonElement mensajeJson in mensajesJson.EnumerateArray())
-            {
-                mensajes.Add(new MensajeSalienteContexto
-                {
-                    TipoMensaje =
-                        LeerStringOpcional(
-                            mensajeJson,
-                            "tipoMensaje")
-                        ?? "texto",
-                    Contenido = LeerString(
-                        mensajeJson,
-                        "contenido"),
-                    FechaMensaje = DateTime.Now
-                });
-            }
-
-            return mensajes;
-        }
-
-        string? contenido = LeerStringOpcional(
-            raiz,
-            "contenido");
-        if (!string.IsNullOrWhiteSpace(contenido))
-        {
-            mensajes.Add(new MensajeSalienteContexto
-            {
-                TipoMensaje = "texto",
-                Contenido = contenido,
-                FechaMensaje = DateTime.Now
-            });
-        }
-
-        return mensajes;
     }
 
     private static string LimpiarJson(string? contenido)

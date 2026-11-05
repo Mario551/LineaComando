@@ -68,6 +68,15 @@ public sealed class EsquemaPruebaMensajeria : IAsyncDisposable
             return;
         }
 
+        // Cada prueba usa una cadena de conexion distinta (SearchPath propio), por lo que
+        // Npgsql crea un pool por esquema. Si no se vacia, cada pool conserva su conexion
+        // fisica y las suites con muchas pruebas agotan max_connections del servidor.
+        if (Motor == MotorBaseDatosMigracion.PostgreSql)
+        {
+            using NpgsqlConnection conexion = new(ConnectionString);
+            NpgsqlConnection.ClearPool(conexion);
+        }
+
         await MigracionesPrueba.EliminarEsquemaAsync(Motor, Esquema);
     }
 }

@@ -1,3 +1,5 @@
+using PER.Mensajeria.Entidad.DTO;
+
 namespace PER.Mensajeria.Aplicacion.RegistrarMensajeSalida;
 
 public class SolicitudRegistrarMensajeSalida
@@ -10,4 +12,7 @@ public class SolicitudRegistrarMensajeSalida
     public string? Contenido { get; set; }
     public DateTime FechaMensaje { get; set; }
     public List<ArchivoRegistrarMensajeSalida> Archivos { get; set; } = [];
+    public InteractivoRegistrarMensajeSalida? Interactivo { get; set; }
+    public List<OpcionRegistrarMensajeSalida> Opciones { get; set; } = [];
+    public List<DTOContactoMensaje> Contactos { get; set; } = [];
 }

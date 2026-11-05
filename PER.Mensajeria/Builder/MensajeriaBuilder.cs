@@ -14,6 +14,8 @@ using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 using PER.Mensajeria.Aplicacion.Contexto.Renderizado;
 using PER.Mensajeria.Aplicacion.Contexto.Renderizado.Estrategias;
+using PER.Mensajeria.Aplicacion.Contexto.Salida;
+using PER.Mensajeria.Aplicacion.Contexto.Salida.Estrategias;
 using PER.Mensajeria.Aplicacion.Infobip.CargarPendientes;
 using PER.Mensajeria.Aplicacion.Infobip.Cola;
 using PER.Mensajeria.Aplicacion.Infobip.ConfirmarMensajeEntrante;
@@ -191,6 +193,34 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         return this;
     }
 
+    public IMensajeriaBuilder ConfigurarTiposMensajeSalida(IConfiguration seccion)
+    {
+        ArgumentNullException.ThrowIfNull(seccion);
+
+        ConfiguracionTiposMensajeSalida configuracion = new();
+
+        foreach (IConfigurationSection hijo in seccion
+            .GetSection("Desactivados")
+            .GetChildren())
+        {
+            if (!string.IsNullOrWhiteSpace(hijo.Value))
+            {
+                configuracion.Desactivados.Add(hijo.Value);
+            }
+        }
+
+        return ConfigurarTiposMensajeSalida(configuracion);
+    }
+
+    public IMensajeriaBuilder ConfigurarTiposMensajeSalida(
+        ConfiguracionTiposMensajeSalida configuracion)
+    {
+        ArgumentNullException.ThrowIfNull(configuracion);
+        configuracion.Validar(ObtenerTiposEstrategiasLecturaSalida());
+        ReemplazarSingleton(configuracion);
+        return this;
+    }
+
     public IMensajeriaBuilder AgregarWorkerOrquestador()
     {
         AgregarHostedServiceSiNoExiste<OrquestadorContextoWorker>();
@@ -328,6 +358,12 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         configuracion.Validar();
         AgregarWorkerMensajeriaEntradaInfobip();
         ReemplazarSingleton(configuracion);
+        AgregarEstrategiaAdaptacionSalida<EstrategiaAdaptacionTextoInfobip>();
+        AgregarEstrategiaAdaptacionSalida<EstrategiaAdaptacionMedioInfobip>();
+        AgregarEstrategiaAdaptacionSalida<EstrategiaAdaptacionUbicacionInfobip>();
+        AgregarEstrategiaAdaptacionSalida<EstrategiaAdaptacionBotonesInfobip>();
+        AgregarEstrategiaAdaptacionSalida<EstrategiaAdaptacionListaInfobip>();
+        AgregarEstrategiaAdaptacionSalida<EstrategiaAdaptacionContactoInfobip>();
         AgregarSiNoExisteSingleton<IAdaptadorMensajeSalidaInfobip,
             AdaptadorMensajeSalidaInfobip>();
         AgregarSiNoExisteScoped<IRegistrarIntentoEnvioInfobipAplicacion,
@@ -380,6 +416,12 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         AgregarEstrategiaRenderizado<EstrategiaRenderizadoConfirmacionPagoMensajeContexto>();
         AgregarEstrategiaRenderizado<EstrategiaRenderizadoPermisoLlamadaMensajeContexto>();
         AgregarEstrategiaRenderizado<EstrategiaRenderizadoAutenticacionMensajeContexto>();
+        AgregarEstrategiaLecturaSalida<EstrategiaLecturaTextoMensajeSaliente>();
+        AgregarEstrategiaLecturaSalida<EstrategiaLecturaUbicacionMensajeSaliente>();
+        AgregarEstrategiaLecturaSalida<EstrategiaLecturaBotonesMensajeSaliente>();
+        AgregarEstrategiaLecturaSalida<EstrategiaLecturaListaMensajeSaliente>();
+        AgregarEstrategiaLecturaSalida<EstrategiaLecturaContactoMensajeSaliente>();
+        AgregarSiNoExisteScoped<ILectorMensajesSalientes, LectorMensajesSalientes>();
         AgregarSiNoExisteScoped<IRenderizadorMensajeContexto, RenderizadorMensajeContexto>();
         AgregarSiNoExisteSingleton<IMensajeServicio, MensajeServicio>();
         AgregarSiNoExisteSingleton<IOrquestadorContextoServicio, OrquestadorContextoServicio>();
@@ -402,6 +444,7 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         AgregarSiNoExisteSingleton(new ConfiguracionOrquestadorContexto());
         AgregarSiNoExisteSingleton(new ConfiguracionAgrupacionMensajesEntrada());
         AgregarSiNoExisteSingleton(new ConfiguracionTiposMensajeEntrada());
+        AgregarSiNoExisteSingleton(new ConfiguracionTiposMensajeSalida());
         AgregarSiNoExisteSingleton(new ConfiguracionNotificacionAdministrador());
     }
 
@@ -451,6 +494,59 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         {
             servicios.AddScoped<IEstrategiaRenderizadoMensajeContexto, TImplementacion>();
         }
+    }
+
+    /// <summary>
+    /// Registra una estrategia de lectura de mensajes salientes como un servicio
+    /// mas de <see cref="IEstrategiaLecturaMensajeSaliente"/>. Varias estrategias
+    /// comparten el mismo tipo de servicio, por lo que solo se evita duplicar la
+    /// misma implementacion.
+    /// </summary>
+    private void AgregarEstrategiaLecturaSalida<TImplementacion>()
+        where TImplementacion : class, IEstrategiaLecturaMensajeSaliente
+    {
+        Type implementacion = typeof(TImplementacion);
+        bool registrada = servicios.Any(descriptor =>
+            descriptor.ServiceType == typeof(IEstrategiaLecturaMensajeSaliente)
+            && descriptor.ImplementationType == implementacion);
+        if (!registrada)
+        {
+            servicios.AddScoped<IEstrategiaLecturaMensajeSaliente, TImplementacion>();
+        }
+    }
+
+    /// <summary>
+    /// Registra una estrategia de adaptacion de salida como un servicio mas de
+    /// <see cref="IEstrategiaAdaptacionSalidaInfobip"/>. Varias estrategias comparten
+    /// el mismo tipo de servicio, por lo que solo se evita duplicar la misma
+    /// implementacion. El adaptador es singleton, por lo que las estrategias tambien
+    /// lo son. Un host puede registrar las suyas antes o despues de este metodo.
+    /// </summary>
+    private void AgregarEstrategiaAdaptacionSalida<TImplementacion>()
+        where TImplementacion : class, IEstrategiaAdaptacionSalidaInfobip
+    {
+        Type implementacion = typeof(TImplementacion);
+        bool registrada = servicios.Any(descriptor =>
+            descriptor.ServiceType == typeof(IEstrategiaAdaptacionSalidaInfobip)
+            && descriptor.ImplementationType == implementacion);
+        if (!registrada)
+        {
+            servicios.AddSingleton<IEstrategiaAdaptacionSalidaInfobip, TImplementacion>();
+        }
+    }
+
+    /// <summary>
+    /// Tipos con estrategia de lectura registrada, necesarios para validar los
+    /// tipos de salida desactivados al configurar.
+    /// </summary>
+    private IReadOnlyCollection<string> ObtenerTiposEstrategiasLecturaSalida()
+    {
+        using ServiceProvider proveedor = servicios.BuildServiceProvider();
+        return proveedor
+            .GetServices<IEstrategiaLecturaMensajeSaliente>()
+            .Select(estrategia => estrategia.TipoMensaje)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
     }
 
     private void AgregarSiNoExisteSingleton<TServicio, TImplementacion>()

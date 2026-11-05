@@ -15,6 +15,7 @@ public sealed class ResultadoIntencionContexto
     public int? CiclosHaciaAtras { get; private set; }
     public Dictionary<string, string> ParametrosComando { get; private set; } = [];
     public List<MensajeSalienteContexto> MensajesSalientes { get; private set; } = [];
+    public IReadOnlyList<string> ErroresValidacionSalida { get; private set; } = [];
     public DeteccionLimiteVentanaContextoTipo? DeteccionLimiteVentana { get; private set; }
 
     public static ResultadoIntencionContexto Responder(
@@ -101,6 +102,37 @@ public sealed class ResultadoIntencionContexto
             InformacionTecnicaLlamadaIA = informacionTecnicaLlamadaIA,
             ContenidoDecision = contenidoDecision,
             Error = error
+        };
+    }
+
+    public static ResultadoIntencionContexto SalidaInvalida(
+        InformacionTecnicaLlamadaIAContexto informacionTecnicaLlamadaIA,
+        string contenidoDecision,
+        IReadOnlyList<string> errores)
+    {
+        ValidarContrato(informacionTecnicaLlamadaIA, contenidoDecision);
+        ArgumentNullException.ThrowIfNull(errores);
+        if (errores.Count == 0)
+        {
+            throw new ArgumentException(
+                "La salida invalida debe indicar al menos un error.",
+                nameof(errores));
+        }
+
+        if (errores.Any(string.IsNullOrWhiteSpace))
+        {
+            throw new ArgumentException(
+                "Los errores de la salida invalida no pueden estar vacios.",
+                nameof(errores));
+        }
+
+        return new ResultadoIntencionContexto
+        {
+            TipoAccion = AccionContextoTipo.SalidaInvalida,
+            InformacionTecnicaLlamadaIA = informacionTecnicaLlamadaIA,
+            ContenidoDecision = contenidoDecision,
+            Error = string.Join(" ", errores),
+            ErroresValidacionSalida = errores.ToList()
         };
     }
 

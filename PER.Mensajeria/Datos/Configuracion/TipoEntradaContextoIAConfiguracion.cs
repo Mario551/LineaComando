@@ -39,7 +39,12 @@ public class TipoEntradaContextoIAConfiguracion : IEntityTypeConfiguration<DAOTi
                     ID = "resultado_consulta_mensajes_linea_anterior",
                     Descripcion = "Resultado de consulta de mensajes de linea anterior"
                 },
-                new DAOTipoEntradaContextoIA { ID = "limite_ventana", Descripcion = "Limite de ventana" });
+                new DAOTipoEntradaContextoIA { ID = "limite_ventana", Descripcion = "Limite de ventana" },
+                new DAOTipoEntradaContextoIA
+                {
+                    ID = "resultado_validacion_salida",
+                    Descripcion = "Resultado de validación de salida"
+                });
         }
     }
 }

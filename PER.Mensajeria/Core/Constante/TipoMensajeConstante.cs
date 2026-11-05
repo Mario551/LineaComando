@@ -18,6 +18,8 @@ public static class TipoMensajeConstante
     public const string ConfirmacionPago = "confirmacion_pago";
     public const string PermisoLlamada = "permiso_llamada";
     public const string Autenticacion = "autenticacion";
+    public const string Botones = "botones";
+    public const string Lista = "lista";
 
     /// <summary>
     /// Catalogo de tipos genericos que el host puede desactivar por configuracion.
@@ -39,6 +41,8 @@ public static class TipoMensajeConstante
         Pedido,
         ConfirmacionPago,
         PermisoLlamada,
-        Autenticacion
+        Autenticacion,
+        Botones,
+        Lista
     };
 }

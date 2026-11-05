@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using PER.Mensajeria.Aplicacion.Contexto.Salida;
 using PER.Mensajeria.Entidad.DTO.IntencionOpenRouter;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.IntencionOpenRouter;
@@ -12,17 +13,24 @@ public class MiniMaxOpenRouterAdaptador : IOpenRouterModeloAdaptador
     private const string TipoDecisionComando = "decision_comando";
     private const string TipoDecisionConsultaMensajesLineaAnterior = "decision_consulta_mensajes_linea_anterior";
     private const string TipoResultadoConsultaMensajesLineaAnterior = "resultado_consulta_mensajes_linea_anterior";
+    private const string TipoResultadoValidacionSalida = "resultado_validacion_salida";
+    private const string PrefijoResultadoValidacionSalida = "RESULTADO_VALIDACION_SALIDA";
 
     private readonly ConfiguracionMiniMaxOpenRouter configuracion;
+    private readonly ILectorMensajesSalientes lectorMensajesSalientes;
 
-    public MiniMaxOpenRouterAdaptador(ConfiguracionMiniMaxOpenRouter configuracion)
+    public MiniMaxOpenRouterAdaptador(
+        ConfiguracionMiniMaxOpenRouter configuracion,
+        ILectorMensajesSalientes lectorMensajesSalientes)
     {
         ArgumentNullException.ThrowIfNull(configuracion);
+        ArgumentNullException.ThrowIfNull(lectorMensajesSalientes);
         ArgumentException.ThrowIfNullOrWhiteSpace(configuracion.Modelo);
         ArgumentException.ThrowIfNullOrWhiteSpace(configuracion.Proveedor);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(configuracion.MaximoTokens);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(configuracion.MaximoLlamadasCompactacion);
         this.configuracion = configuracion;
+        this.lectorMensajesSalientes = lectorMensajesSalientes;
     }
 
     public int MaximoLlamadasCompactacion => configuracion.MaximoLlamadasCompactacion;
@@ -267,7 +275,9 @@ public class MiniMaxOpenRouterAdaptador : IOpenRouterModeloAdaptador
             "La respuesta terminal debe contener unicamente el objeto JSON, sin fechas, etiquetas, Markdown ni texto antes o despues.",
             "Cuando el flujo termine responde solo JSON valido con una de estas formas:",
             "{\"accion\":\"responder\",\"mensajes\":[{\"tipoMensaje\":\"texto\",\"contenido\":\"respuesta\"}]}",
-            "{\"accion\":\"no_responder\",\"motivo\":\"motivo\"}.");
+            "{\"accion\":\"no_responder\",\"motivo\":\"motivo\"}.",
+            string.Empty,
+            GeneradorProtocoloTiposMensajeSalida.Crear(lectorMensajesSalientes));
     }
 
     private static IReadOnlyDictionary<string, ComandoContexto> CrearMapaComandos(
@@ -558,7 +568,7 @@ public class MiniMaxOpenRouterAdaptador : IOpenRouterModeloAdaptador
         }
     }
 
-    private static ResultadoIntencionContexto InterpretarContenidoTerminal(
+    private ResultadoIntencionContexto InterpretarContenidoTerminal(
         string? contenido,
         InformacionTecnicaLlamadaIAContexto metadata)
     {
@@ -577,13 +587,22 @@ public class MiniMaxOpenRouterAdaptador : IOpenRouterModeloAdaptador
 
             if (accion == "responder")
             {
-                List<MensajeSalienteContexto> mensajes = LeerMensajesSalientes(raiz);
-                if (mensajes.Count == 0)
+                ResultadoLecturaMensajesSalientes lectura =
+                    lectorMensajesSalientes.Leer(raiz);
+                if (lectura.Errores.Count > 0)
+                {
+                    return ResultadoIntencionContexto.SalidaInvalida(
+                        metadata,
+                        contenidoLimpio,
+                        lectura.Errores);
+                }
+
+                if (lectura.Mensajes.Count == 0)
                 {
                     return CrearErrorDecision(metadata, "La respuesta terminal no contiene mensajes salientes.");
                 }
 
-                return ResultadoIntencionContexto.Responder(metadata, contenidoLimpio, mensajes.ToArray());
+                return ResultadoIntencionContexto.Responder(metadata, contenidoLimpio, lectura.Mensajes.ToArray());
             }
 
             if (accion is "no_responder" or "no responder")
@@ -710,6 +729,13 @@ public class MiniMaxOpenRouterAdaptador : IOpenRouterModeloAdaptador
     private static string CrearContenidoContexto(MetadataEntradaContextoIA entrada)
     {
         string contenido = entrada.Contenido ?? string.Empty;
+        if (entrada.IDTipoEntradaContextoIA == TipoResultadoValidacionSalida)
+        {
+            return contenido.StartsWith(PrefijoResultadoValidacionSalida, StringComparison.Ordinal)
+                ? contenido
+                : $"{PrefijoResultadoValidacionSalida}\n{contenido}";
+        }
+
         if (entrada.IDTipoEntradaContextoIA != TipoResultadoConsultaMensajesLineaAnterior
             || !entrada.IDCompactacionContextoIncorporada.HasValue)
         {
@@ -739,39 +765,6 @@ public class MiniMaxOpenRouterAdaptador : IOpenRouterModeloAdaptador
         }
 
         return resultado;
-    }
-
-    private static List<MensajeSalienteContexto> LeerMensajesSalientes(JsonElement raiz)
-    {
-        List<MensajeSalienteContexto> mensajes = [];
-        if (raiz.TryGetProperty("mensajes", out JsonElement mensajesJson)
-            && mensajesJson.ValueKind == JsonValueKind.Array)
-        {
-            foreach (JsonElement mensajeJson in mensajesJson.EnumerateArray())
-            {
-                mensajes.Add(new MensajeSalienteContexto
-                {
-                    TipoMensaje = LeerStringOpcional(mensajeJson, "tipoMensaje") ?? "texto",
-                    Contenido = LeerString(mensajeJson, "contenido"),
-                    FechaMensaje = DateTime.Now
-                });
-            }
-
-            return mensajes;
-        }
-
-        string? contenido = LeerStringOpcional(raiz, "contenido");
-        if (!string.IsNullOrWhiteSpace(contenido))
-        {
-            mensajes.Add(new MensajeSalienteContexto
-            {
-                TipoMensaje = "texto",
-                Contenido = contenido,
-                FechaMensaje = DateTime.Now
-            });
-        }
-
-        return mensajes;
     }
 
     private static int? ObtenerTokensRazonamiento(DTOOpenRouterUso? uso)

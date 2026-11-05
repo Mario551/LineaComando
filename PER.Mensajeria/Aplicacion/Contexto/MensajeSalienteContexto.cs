@@ -1,3 +1,5 @@
+using PER.Mensajeria.Entidad.DTO;
+
 namespace PER.Mensajeria.Aplicacion.Contexto;
 
 public class MensajeSalienteContexto
@@ -8,4 +10,7 @@ public class MensajeSalienteContexto
     public string? Contenido { get; set; }
     public DateTime FechaMensaje { get; set; }
     public List<ArchivoMensajeContexto> Archivos { get; set; } = [];
+    public MensajeInteractivoSalienteContexto? Interactivo { get; set; }
+    public List<OpcionMensajeSalienteContexto> Opciones { get; set; } = [];
+    public List<DTOContactoMensaje> Contactos { get; set; } = [];
 }

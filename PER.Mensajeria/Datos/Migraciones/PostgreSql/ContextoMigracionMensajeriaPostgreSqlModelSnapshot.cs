@@ -1250,6 +1250,44 @@ namespace PER.Mensajeria.Datos.Migraciones.PostgreSql
                     b.ToTable("per_mensajes", (string)null);
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOMensajeInteractivo", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ID"));
+
+                    b.Property<string>("Encabezado")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("encabezado");
+
+                    b.Property<long>("IDMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_mensaje");
+
+                    b.Property<string>("Pie")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("pie");
+
+                    b.Property<string>("TextoBoton")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("texto_boton");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_mensajes_interactivos");
+
+                    b.HasIndex("IDMensaje")
+                        .IsUnique()
+                        .HasDatabaseName("per_uk_mensajes_interactivos_mensaje");
+
+                    b.ToTable("per_mensajes_interactivos", (string)null);
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOMetadataEntradaContextoIA", b =>
                 {
                     b.Property<long>("ID")
@@ -1389,6 +1427,58 @@ namespace PER.Mensajeria.Datos.Migraciones.PostgreSql
                         .HasDatabaseName("ix_notificaciones_administrador_estado_fecha");
 
                     b.ToTable("per_notificaciones_administrador", (string)null);
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOOpcionMensaje", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ID"));
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(72)
+                        .HasColumnType("character varying(72)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<long>("IDMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_mensaje");
+
+                    b.Property<string>("Identificador")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("identificador");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer")
+                        .HasColumnName("orden");
+
+                    b.Property<string>("Seccion")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("seccion");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("titulo");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_opciones_mensaje");
+
+                    b.HasIndex("IDMensaje", "Identificador")
+                        .IsUnique()
+                        .HasDatabaseName("per_uk_opciones_mensaje_mensaje_identificador");
+
+                    b.HasIndex("IDMensaje", "Orden")
+                        .HasDatabaseName("per_ix_opciones_mensaje_mensaje_orden");
+
+                    b.ToTable("per_opciones_mensaje", (string)null);
                 });
 
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOParticipanteConversacion", b =>
@@ -1599,6 +1689,10 @@ namespace PER.Mensajeria.Datos.Migraciones.PostgreSql
                         .HasColumnType("bigint")
                         .HasColumnName("id_mensaje");
 
+                    b.Property<long?>("IDOpcionMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_opcion_mensaje");
+
                     b.Property<string>("IdentificadorOpcion")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -1616,6 +1710,9 @@ namespace PER.Mensajeria.Datos.Migraciones.PostgreSql
                     b.HasIndex("IDMensaje")
                         .IsUnique()
                         .HasDatabaseName("per_uk_respuestas_interactivas_mensaje_mensaje");
+
+                    b.HasIndex("IDOpcionMensaje")
+                        .HasDatabaseName("per_ix_respuestas_interactivas_mensaje_id_opcion_mensaje");
 
                     b.ToTable("per_respuestas_interactivas_mensaje", (string)null);
                 });
@@ -1894,6 +1991,11 @@ namespace PER.Mensajeria.Datos.Migraciones.PostgreSql
                         {
                             ID = "limite_ventana",
                             Descripcion = "Limite de ventana"
+                        },
+                        new
+                        {
+                            ID = "resultado_validacion_salida",
+                            Descripcion = "Resultado de validación de salida"
                         });
                 });
 
@@ -1993,6 +2095,16 @@ namespace PER.Mensajeria.Datos.Migraciones.PostgreSql
                         {
                             ID = "autenticacion",
                             Descripcion = "Autenticación"
+                        },
+                        new
+                        {
+                            ID = "botones",
+                            Descripcion = "Botones"
+                        },
+                        new
+                        {
+                            ID = "lista",
+                            Descripcion = "Lista"
                         });
                 });
 
@@ -2383,6 +2495,16 @@ namespace PER.Mensajeria.Datos.Migraciones.PostgreSql
                         .HasConstraintName("fk_mensajes_tipo_mensaje");
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOMensajeInteractivo", b =>
+                {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDMensaje")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_mensajes_interactivos_mensaje");
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOMetadataEntradaContextoIA", b =>
                 {
                     b.HasOne("PER.Mensajeria.Entidad.DAO.DAOCompactacionContextoConversacion", null)
@@ -2460,6 +2582,16 @@ namespace PER.Mensajeria.Datos.Migraciones.PostgreSql
                         .HasConstraintName("fk_notificaciones_administrador_tipo");
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOOpcionMensaje", b =>
+                {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDMensaje")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_opciones_mensaje_mensaje");
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOParticipanteConversacion", b =>
                 {
                     b.HasOne("PER.Mensajeria.Entidad.DAO.DAOTipoParticipanteConversacion", null)
@@ -2532,6 +2664,12 @@ namespace PER.Mensajeria.Datos.Migraciones.PostgreSql
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("per_fk_respuestas_interactivas_mensaje_mensaje");
+
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOOpcionMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDOpcionMensaje")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("per_fk_respuestas_interactivas_mensaje_opcion_mensaje");
                 });
 
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOContacto", b =>
