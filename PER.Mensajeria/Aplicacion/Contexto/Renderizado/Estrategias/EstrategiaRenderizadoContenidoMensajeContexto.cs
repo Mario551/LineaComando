@@ -12,10 +12,6 @@ public sealed class EstrategiaRenderizadoContenidoMensajeContexto :
     [
         TipoMensajeConstante.Texto,
         TipoMensajeConstante.Ubicacion,
-        TipoMensajeConstante.Imagen,
-        TipoMensajeConstante.Video,
-        TipoMensajeConstante.Audio,
-        TipoMensajeConstante.Documento,
         TipoMensajeConstante.NoSoportado
     ];
 

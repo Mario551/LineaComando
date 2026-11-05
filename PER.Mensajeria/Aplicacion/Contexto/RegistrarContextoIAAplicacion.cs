@@ -1,4 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using PER.Mensajeria.Aplicacion.ColaMensajeria.Salida;
+using PER.Mensajeria.Core.Constante;
+using PER.Mensajeria.Core.Multimedia;
 using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
@@ -7,11 +10,21 @@ namespace PER.Mensajeria.Aplicacion.Contexto;
 
 public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
 {
-    private readonly IUnitOfWorkFactory unitOfWorkFactory;
+    private const string DireccionSalida = "salida";
+    private const string EstadoEnvioPendiente = "pendiente";
 
-    public RegistrarContextoIAAplicacion(IUnitOfWorkFactory unitOfWorkFactory)
+    private readonly IUnitOfWorkFactory unitOfWorkFactory;
+    private readonly IColaEventosMensajeriaSalidaServicio? colaEventosMensajeriaSalidaServicio;
+    private readonly IRegistroProveedoresUrlMultimedia? registroProveedoresUrlMultimedia;
+
+    public RegistrarContextoIAAplicacion(
+        IUnitOfWorkFactory unitOfWorkFactory,
+        IColaEventosMensajeriaSalidaServicio? colaEventosMensajeriaSalidaServicio = null,
+        IRegistroProveedoresUrlMultimedia? registroProveedoresUrlMultimedia = null)
     {
         this.unitOfWorkFactory = unitOfWorkFactory;
+        this.colaEventosMensajeriaSalidaServicio = colaEventosMensajeriaSalidaServicio;
+        this.registroProveedoresUrlMultimedia = registroProveedoresUrlMultimedia;
     }
 
     public async Task<IReadOnlyList<MetadataEntradaContextoIA>> ObtenerMetadataEntradasAsync(
@@ -60,6 +73,7 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
                 IDProcesamientoInternoMensaje = entrada.IDProcesamientoInternoMensaje,
                 IDInformacionTecnicaLlamadaIA = entrada.IDInformacionTecnicaLlamadaIA,
                 IDCompactacionContextoIncorporada = entrada.IDCompactacionContextoIncorporada,
+                IDArchivoMensaje = entrada.IDArchivoMensaje,
                 Orden = entrada.Orden,
                 IDRolContextoIA = entrada.IDRolContextoIA,
                 IDTipoEntradaContextoIA = entrada.IDTipoEntradaContextoIA,
@@ -180,6 +194,8 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
         DAOEjecucionComandoContexto ejecucion = await unitOfWork.EjecucionComandoContextoRepositorio.Get()
             .SingleAsync(ejecucionActual => ejecucionActual.ID == idEjecucionComandoContexto, cancellationToken);
         DAOMetadataEntradaContextoIA? daoEntrada = null;
+        List<DAOEnvioMensaje> envios = [];
+        DateTime fechaSalidas = DateTime.Now;
 
         await unitOfWork.BeginTransactionAsync(cancellationToken);
         try
@@ -192,6 +208,18 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
             await unitOfWork.MetadataEntradaContextoIARepositorio.AgregarAsync(daoEntrada, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
+            if (resultadoComando.Exitoso
+                && resultadoComando.RespuestaMultimedia is RespuestaMultimediaComando respuestaMultimedia)
+            {
+                envios = await RegistrarSalidasMultimediaAsync(
+                    unitOfWork,
+                    entrada,
+                    daoEntrada.ID,
+                    respuestaMultimedia,
+                    fechaSalidas,
+                    cancellationToken);
+            }
+
             ejecucion.IDMetadataEntradaResultadoContextoIA = daoEntrada.ID;
             ejecucion.IDEstadoEjecucionComandoContexto = resultadoComando.Exitoso
                 ? EstadosEjecucionComandoContexto.Completada
@@ -203,7 +231,9 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
             await unitOfWork.SaveChangesAsync(cancellationToken);
             await unitOfWork.CommitTransactionAsync(cancellationToken);
 
-            return MapearMetadataEntrada(daoEntrada);
+            MetadataEntradaContextoIA metadata = MapearMetadataEntrada(daoEntrada);
+            PublicarSalidas(envios, fechaSalidas);
+            return metadata;
         }
         catch
         {
@@ -253,6 +283,122 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
         }
     }
 
+    private async Task<List<DAOEnvioMensaje>> RegistrarSalidasMultimediaAsync(
+        IUnitOfWork unitOfWork,
+        SolicitudRegistrarMetadataEntradaContextoIA entrada,
+        long idEntradaContextoIA,
+        RespuestaMultimediaComando respuesta,
+        DateTime fecha,
+        CancellationToken cancellationToken)
+    {
+        DAOLineaConversacion? linea = await unitOfWork.LineaConversacionRepositorio.Get()
+            .SingleOrDefaultAsync(
+                lineaActual => lineaActual.ID == entrada.IDLineaConversacion,
+                cancellationToken);
+
+        string? telefonoOrigen = null;
+        string? telefonoDestino = null;
+        if (entrada.IDMensaje.HasValue)
+        {
+            DAOMensaje? mensajeOrigen = await unitOfWork.MensajeRepositorio.GetNoTracking()
+                .SingleOrDefaultAsync(
+                    mensajeActual => mensajeActual.ID == entrada.IDMensaje.Value,
+                    cancellationToken);
+            if (mensajeOrigen is not null)
+            {
+                telefonoOrigen = mensajeOrigen.TelefonoDestino;
+                telefonoDestino = mensajeOrigen.TelefonoOrigen;
+            }
+        }
+
+        List<DAOEnvioMensaje> envios = [];
+
+        foreach (MensajeMultimediaComando mensajeComando in respuesta.Mensajes)
+        {
+            ElementoMultimedia? elemento = mensajeComando.Elemento;
+            DAOMensaje mensaje = new()
+            {
+                IDLineaConversacion = entrada.IDLineaConversacion,
+                IDTipoMensaje = elemento is null
+                    ? TipoMensajeConstante.Texto
+                    : elemento.TipoContenido.TipoMensaje,
+                IDDireccionMensaje = DireccionSalida,
+                TelefonoOrigen = telefonoOrigen,
+                TelefonoDestino = telefonoDestino,
+                Contenido = elemento is null ? mensajeComando.Texto : elemento.Pie,
+                FechaMensaje = fecha,
+                FechaCreacion = fecha,
+                FechaActualizacion = fecha
+            };
+
+            await unitOfWork.MensajeRepositorio.AgregarAsync(mensaje, cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+
+            if (elemento is not null)
+            {
+                string proveedor = elemento.Referencia.Proveedor
+                    ?? registroProveedoresUrlMultimedia?.Predeterminado
+                    ?? throw new InvalidOperationException(
+                        $"La referencia multimedia '{elemento.Identificador}' no tiene proveedor "
+                        + "y no hay un proveedor de URL multimedia predeterminado.");
+
+                await unitOfWork.ArchivoMensajeRepositorio.AgregarAsync(
+                    new DAOArchivoMensaje
+                    {
+                        IDMensaje = mensaje.ID,
+                        IDTipoContenidoArchivo = elemento.TipoContenido.Mime,
+                        NombreArchivo = elemento.NombreArchivo,
+                        TamanoBytes = elemento.TamanoBytes,
+                        UbicacionArchivo = elemento.Referencia.Clave,
+                        ProveedorAlmacenamiento = proveedor,
+                        IdentificadorExternoArchivo =
+                            $"{idEntradaContextoIA}:{elemento.Identificador}",
+                        IDEstadoPreparacionArchivo = EstadoPreparacionArchivoConstante.NoRequerido,
+                        FechaCreacion = fecha
+                    },
+                    cancellationToken);
+            }
+
+            DAOEnvioMensaje envio = new()
+            {
+                IDMensaje = mensaje.ID,
+                IDEstadoEnvioMensaje = EstadoEnvioPendiente,
+                Intentos = 0,
+                FechaCreacion = fecha
+            };
+
+            await unitOfWork.EnvioMensajeRepositorio.AgregarAsync(envio, cancellationToken);
+            envios.Add(envio);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+
+        if (linea is not null)
+        {
+            linea.FechaUltimaActividad = fecha;
+            unitOfWork.LineaConversacionRepositorio.Actualizar(linea);
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return envios;
+    }
+
+    private void PublicarSalidas(List<DAOEnvioMensaje> envios, DateTime fecha)
+    {
+        if (colaEventosMensajeriaSalidaServicio is null)
+        {
+            return;
+        }
+
+        foreach (DAOEnvioMensaje envio in envios)
+        {
+            colaEventosMensajeriaSalidaServicio.Publicar(new EventoMensajeriaSalida
+            {
+                IDEnvioMensaje = envio.ID,
+                FechaCreacion = fecha
+            });
+        }
+    }
+
     private async Task<DAOMetadataEntradaContextoIA> CrearMetadataEntradaAsync(
         IUnitOfWork unitOfWork,
         SolicitudRegistrarMetadataEntradaContextoIA solicitud,
@@ -270,6 +416,7 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
             IDMensaje = solicitud.IDMensaje,
             IDProcesamientoInternoMensaje = solicitud.IDProcesamientoInternoMensaje,
             IDInformacionTecnicaLlamadaIA = idInformacionTecnicaLlamadaIA,
+            IDArchivoMensaje = solicitud.IDArchivoMensaje,
             Orden = ultimoOrden + 1,
             IDRolContextoIA = solicitud.IDRolContextoIA,
             IDTipoEntradaContextoIA = solicitud.IDTipoEntradaContextoIA,
@@ -365,6 +512,7 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
             IDProcesamientoInternoMensaje = dao.IDProcesamientoInternoMensaje,
             IDInformacionTecnicaLlamadaIA = dao.IDInformacionTecnicaLlamadaIA,
             IDCompactacionContextoIncorporada = dao.IDCompactacionContextoIncorporada,
+            IDArchivoMensaje = dao.IDArchivoMensaje,
             Orden = dao.Orden,
             IDRolContextoIA = dao.IDRolContextoIA,
             IDTipoEntradaContextoIA = dao.IDTipoEntradaContextoIA,

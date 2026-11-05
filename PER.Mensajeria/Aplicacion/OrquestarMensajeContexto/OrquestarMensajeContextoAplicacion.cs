@@ -3,6 +3,7 @@ namespace PER.Mensajeria.Aplicacion.OrquestarMensajeContexto;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using PER.Mensajeria.Aplicacion.Archivos;
 using PER.Mensajeria.Aplicacion.ColaMensajeria.Salida;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Notificacion;
@@ -22,6 +23,7 @@ public class OrquestarMensajeContextoAplicacion : IOrquestarMensajeContextoAplic
 
     private readonly IUnitOfWorkFactory unitOfWorkFactory;
     private readonly IContextoConversacionServicio contextoConversacionServicio;
+    private readonly IPrepararArchivosMensajeAplicacion prepararArchivosMensajeAplicacion;
     private readonly IRegistrarMensajeSalidaAplicacion registrarMensajeSalidaAplicacion;
     private readonly IColaEventosMensajeriaSalidaServicio colaEventosMensajeriaSalidaServicio;
     private readonly ILogger<OrquestarMensajeContextoAplicacion> logger;
@@ -29,12 +31,14 @@ public class OrquestarMensajeContextoAplicacion : IOrquestarMensajeContextoAplic
     public OrquestarMensajeContextoAplicacion(
         IUnitOfWorkFactory unitOfWorkFactory,
         IContextoConversacionServicio contextoConversacionServicio,
+        IPrepararArchivosMensajeAplicacion prepararArchivosMensajeAplicacion,
         IRegistrarMensajeSalidaAplicacion registrarMensajeSalidaAplicacion,
         IColaEventosMensajeriaSalidaServicio colaEventosMensajeriaSalidaServicio,
         ILogger<OrquestarMensajeContextoAplicacion> logger)
     {
         this.unitOfWorkFactory = unitOfWorkFactory;
         this.contextoConversacionServicio = contextoConversacionServicio;
+        this.prepararArchivosMensajeAplicacion = prepararArchivosMensajeAplicacion;
         this.registrarMensajeSalidaAplicacion = registrarMensajeSalidaAplicacion;
         this.colaEventosMensajeriaSalidaServicio = colaEventosMensajeriaSalidaServicio;
         this.logger = logger;
@@ -69,6 +73,10 @@ public class OrquestarMensajeContextoAplicacion : IOrquestarMensajeContextoAplic
 
         try
         {
+            await prepararArchivosMensajeAplicacion.EjecutarAsync(
+                datosProcesamiento.SolicitudContexto.MensajesEntrantes,
+                cancellationToken);
+
             ResultadoContextoConversacion resultadoContexto = await contextoConversacionServicio.ResolverAsync(
                 datosProcesamiento.SolicitudContexto,
                 cancellationToken);
@@ -309,12 +317,14 @@ public class OrquestarMensajeContextoAplicacion : IOrquestarMensajeContextoAplic
                 IDMensaje = archivo.IDMensaje,
                 Archivo = new ArchivoMensajeContexto
                 {
+                    IDArchivoMensaje = archivo.ID,
                     NombreArchivo = archivo.NombreArchivo,
                     TipoContenido = archivo.IDTipoContenidoArchivo,
                     TamanoBytes = archivo.TamanoBytes,
                     UbicacionArchivo = archivo.UbicacionArchivo,
                     ProveedorAlmacenamiento = archivo.ProveedorAlmacenamiento,
-                    IdentificadorExternoArchivo = archivo.IdentificadorExternoArchivo
+                    IdentificadorExternoArchivo = archivo.IdentificadorExternoArchivo,
+                    EstadoPreparacion = archivo.IDEstadoPreparacionArchivo
                 }
             })
             .ToListAsync(cancellationToken);

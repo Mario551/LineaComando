@@ -16,6 +16,7 @@ public class MetadataEntradaContextoIAConfiguracion : IEntityTypeConfiguration<D
         builder.Property(entrada => entrada.IDProcesamientoInternoMensaje).HasColumnName("id_procesamiento_interno_mensaje");
         builder.Property(entrada => entrada.IDInformacionTecnicaLlamadaIA).HasColumnName("id_informacion_tecnica_llamada_ia");
         builder.Property(entrada => entrada.IDCompactacionContextoIncorporada).HasColumnName("id_compactacion_contexto_incorporada");
+        builder.Property(entrada => entrada.IDArchivoMensaje).HasColumnName("id_archivo_mensaje");
         builder.Property(entrada => entrada.Orden).HasColumnName("orden");
         builder.Property(entrada => entrada.IDRolContextoIA).HasColumnName("id_rol_contexto_ia").HasMaxLength(32);
         builder.Property(entrada => entrada.IDTipoEntradaContextoIA).HasColumnName("id_tipo_entrada_contexto_ia").HasMaxLength(64);
@@ -66,11 +67,21 @@ public class MetadataEntradaContextoIAConfiguracion : IEntityTypeConfiguration<D
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_metadata_entradas_contexto_ia_tipo");
 
+        // Sin cascada: el archivo cuelga de per_mensajes igual que la entrada; con
+        // cascada aqui se crearian rutas de borrado multiples en SQL Server.
+        builder.HasOne<DAOArchivoMensaje>()
+            .WithMany()
+            .HasForeignKey(entrada => entrada.IDArchivoMensaje)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("per_fk_metadata_entradas_contexto_ia_archivo_mensaje");
+
         builder.HasIndex(entrada => new { entrada.IDLineaConversacion, entrada.Orden })
             .HasDatabaseName("ix_metadata_entradas_ia_linea_orden");
         builder.HasIndex(entrada => new { entrada.IDProcesamientoInternoMensaje, entrada.Orden })
             .HasDatabaseName("ix_metadata_entradas_ia_procesamiento_orden");
         builder.HasIndex(entrada => entrada.IDCompactacionContextoIncorporada)
             .HasDatabaseName("ix_metadata_entradas_ia_compactacion");
+        builder.HasIndex(entrada => entrada.IDArchivoMensaje)
+            .HasDatabaseName("per_ix_metadata_entradas_ia_archivo_mensaje");
     }
 }

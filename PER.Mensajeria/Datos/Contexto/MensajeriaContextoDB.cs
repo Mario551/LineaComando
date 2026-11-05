@@ -49,6 +49,7 @@ public class MensajeriaContextoDB : DbContext, IContextoConEsquema
     public DbSet<DAOPermisoLlamadaMensaje> PermisosLlamadaMensaje { get; set; }
     public DbSet<DAOAutenticacionMensaje> AutenticacionesMensaje { get; set; }
     public DbSet<DAOArchivoMensaje> ArchivosMensaje { get; set; }
+    public DbSet<DAOEstadoPreparacionArchivo> EstadosPreparacionArchivo { get; set; }
     public DbSet<DAOTipoContenidoArchivo> TiposContenidoArchivo { get; set; }
     public DbSet<DAOProcesamientoInternoMensaje> ProcesamientosInternosMensaje { get; set; }
     public DbSet<DAOTipoProcesamientoInternoMensaje> TiposProcesamientoInternoMensaje { get; set; }

@@ -2,6 +2,9 @@ using System.Text.Json;
 using AplicacionTest.Infraestructura;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
+using PER.Mensajeria.Aplicacion.Contexto.IntencionOpenRouter;
+using PER.Mensajeria.Core.Constante;
+using PER.Mensajeria.Entidad.DTO.IntencionOpenRouter;
 
 namespace AplicacionTest;
 
@@ -978,6 +981,84 @@ public class ContextoConversacionServicioTest
             () => ResultadoIntencionContexto.NoResponder(metadataSinAdaptador, "contenido"));
     }
 
+    [Fact]
+    public async Task Orquestar_ImagenEnMemoria_DebeLlegarALaIA()
+    {
+        byte[] contenido = [1, 2, 3, 4, 5];
+        SolicitudContextoConversacion solicitud = CrearSolicitud();
+        solicitud.IDsProcesamientosInternosMensaje = [1];
+        solicitud.MensajesEntrantes =
+        [
+            new MensajeEntranteContexto
+            {
+                IDProcesamientoInternoMensaje = 1,
+                IDMensaje = solicitud.IDMensaje,
+                TipoMensaje = "imagen",
+                Contenido = solicitud.Contenido,
+                FechaMensaje = solicitud.FechaMensaje,
+                Archivos =
+                [
+                    new ArchivoMensajeContexto
+                    {
+                        IDArchivoMensaje = 100,
+                        NombreArchivo = "foto.png",
+                        TipoContenido = "image/png",
+                        TamanoBytes = contenido.LongLength,
+                        UbicacionArchivo = "almacen/foto.png",
+                        ProveedorAlmacenamiento = "disco",
+                        EstadoPreparacion = EstadoPreparacionArchivoConstante.EnMemoria,
+                        Contenido = contenido
+                    }
+                ]
+            }
+        ];
+
+        MiMoOpenRouterAdaptador adaptador = new(
+            new ConfiguracionMiMoOpenRouter("Prompt de prueba"),
+            LectorMensajesSalientesPrueba.Crear());
+        IntencionOpenRouterCapturaFake intencion = new(
+            adaptador,
+            ResultadoIntencionContexto.PedirComando(
+                CrearInformacionTecnicaLlamadaIA(AccionContextoTipo.Comando),
+                JsonSerializer.Serialize(new
+                {
+                    accion = "comando",
+                    codigoComando = "consultar_pedido",
+                    parametros = new Dictionary<string, string>(),
+                    toolCallID = "call-medio-1"
+                }),
+                "consultar_pedido",
+                new Dictionary<string, string>(),
+                "call-medio-1"),
+            Responder(CrearMensajeSaliente()));
+        ContextoConversacionServicio servicio = CrearServicio(
+            [new FiltroContextoFake("A", [])],
+            intencion,
+            catalogo: [CrearComando("consultar_pedido")]);
+
+        ResultadoContextoConversacion resultado = await servicio.ResolverAsync(
+            solicitud,
+            CancellationToken.None);
+
+        Assert.Equal(ResultadoContextoConversacionTipo.ConSalidas, resultado.TipoResultado);
+        Assert.Equal(2, intencion.Peticiones.Count);
+        Assert.All(
+            intencion.Peticiones,
+            peticion =>
+            {
+                DTOOpenRouterMensaje mensajeUsuario = Assert.Single(
+                    peticion.Mensajes,
+                    mensaje => mensaje.Rol == "user");
+                Assert.NotNull(mensajeUsuario.Contenido?.Partes);
+                DTOOpenRouterParteContenido parteImagen = Assert.Single(
+                    mensajeUsuario.Contenido!.Partes!,
+                    parte => parte.Tipo == "image_url");
+                Assert.Equal(
+                    $"data:image/png;base64,{Convert.ToBase64String(contenido)}",
+                    parteImagen.ImagenUrl!.Url);
+            });
+    }
+
     private static void AssertEntradas(
         RegistrarContextoIAAplicacionFake registrar,
         params (string Rol, string Tipo)[] esperadas)
@@ -995,7 +1076,7 @@ public class ContextoConversacionServicioTest
 
     private static ContextoConversacionServicio CrearServicio(
         IReadOnlyList<IFiltroContextoConversacion> filtros,
-        IntencionContextoFake intencion,
+        IIntencionContextoConversacionServicio intencion,
         IReadOnlyList<ComandoContexto>? catalogo = null,
         EjecutorComandoContextoFake? ejecutor = null,
         ConsultaMensajesLineaAnteriorFake? consultaMensajesAnteriores = null,
@@ -1150,6 +1231,45 @@ public class ContextoConversacionServicioTest
             }
 
             return Task.FromResult(ResultadoFiltroContexto.ContinuarFlujo());
+        }
+    }
+
+    private sealed class IntencionOpenRouterCapturaFake
+        : IIntencionContextoConversacionServicio
+    {
+        private readonly MiMoOpenRouterAdaptador adaptador;
+        private readonly Queue<ResultadoIntencionContexto> resultados;
+
+        public IntencionOpenRouterCapturaFake(
+            MiMoOpenRouterAdaptador adaptador,
+            params ResultadoIntencionContexto[] resultados)
+        {
+            this.adaptador = adaptador;
+            this.resultados = new Queue<ResultadoIntencionContexto>(resultados);
+        }
+
+        public List<DTOOpenRouterSolicitudChat> Peticiones { get; } = [];
+
+        public Task<ResultadoIntencionContexto> DecidirAsync(
+            SolicitudIntencionContexto solicitud,
+            CancellationToken cancellationToken)
+        {
+            Peticiones.Add(adaptador.CrearSolicitudDecision(solicitud));
+            ResultadoIntencionContexto resultado = resultados.Count > 0
+                ? resultados.Dequeue()
+                : ContextoConversacionServicioTest.ConError("Sin decision configurada.");
+            return Task.FromResult(resultado);
+        }
+
+        public Task<ResultadoCompactacionIntencionContexto> CompactarAsync(
+            SolicitudCompactacionIntencionContexto solicitud,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(
+                ResultadoCompactacionIntencionContexto.Fallo(
+                    "Compactacion no configurada.",
+                    ContextoConversacionServicioTest.CrearInformacionTecnicaLlamadaIA(
+                        AccionContextoTipo.Error)));
         }
     }
 

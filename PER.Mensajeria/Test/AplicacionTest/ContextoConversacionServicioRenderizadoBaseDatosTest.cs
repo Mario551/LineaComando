@@ -43,6 +43,68 @@ public class ContextoConversacionServicioRenderizadoBaseDatosTest
 
     [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task AsegurarMetadataEntradas_MensajeConImagen_DebeGuardarIdArchivo(
+        MotorBaseDatosPrueba motor)
+    {
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        (DAOMensaje mensaje, DAOProcesamientoInternoMensaje procesamiento) =
+            await baseDatos.CrearMensajeEntradaPendienteAsync();
+        SolicitudContextoConversacion solicitud = CrearSolicitud(mensaje, procesamiento);
+        solicitud.TipoMensaje = TipoMensajeConstante.Imagen;
+        solicitud.Contenido = "mi recibo";
+
+        long idArchivo;
+        await using (MensajeriaContextoDB contextoArchivo = baseDatos.CrearContexto())
+        {
+            DAOArchivoMensaje archivo = new()
+            {
+                IDMensaje = mensaje.ID,
+                IDTipoContenidoArchivo = "image/jpeg",
+                NombreArchivo = "recibo.jpg",
+                TamanoBytes = 3,
+                UbicacionArchivo = "almacen/recibo.jpg",
+                ProveedorAlmacenamiento = "disco",
+                IDEstadoPreparacionArchivo = EstadoPreparacionArchivoConstante.Preparado,
+                FechaCreacion = DateTime.Now
+            };
+            contextoArchivo.ArchivosMensaje.Add(archivo);
+            await contextoArchivo.SaveChangesAsync();
+            idArchivo = archivo.ID;
+        }
+
+        solicitud.Archivos =
+        [
+            new ArchivoMensajeContexto
+            {
+                IDArchivoMensaje = idArchivo,
+                NombreArchivo = "recibo.jpg",
+                TipoContenido = "image/jpeg",
+                TamanoBytes = 3,
+                UbicacionArchivo = "almacen/recibo.jpg",
+                ProveedorAlmacenamiento = "disco",
+                EstadoPreparacion = EstadoPreparacionArchivoConstante.Preparado,
+                Contenido = [1, 2, 3]
+            }
+        ];
+        ContextoConversacionServicio servicio = CrearServicio(baseDatos);
+
+        await servicio.ResolverAsync(solicitud, CancellationToken.None);
+
+        await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
+        DAOMetadataEntradaContextoIA entrada = await contexto.MetadataEntradasContextoIA
+            .AsNoTracking()
+            .SingleAsync(entrada =>
+                entrada.IDLineaConversacion == solicitud.IDLineaConversacion
+                && entrada.IDTipoEntradaContextoIA == "mensaje_entrada");
+
+        Assert.Equal(idArchivo, entrada.IDArchivoMensaje);
+        Assert.Equal(
+            $"[imagen jpeg · archivo {idArchivo}] Pie: «mi recibo»",
+            entrada.Contenido);
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task AsegurarMetadataEntradas_SinMensajesEntrantes_DebeUsarDatosDeLaSolicitud(
         MotorBaseDatosPrueba motor)
     {

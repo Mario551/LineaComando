@@ -3,6 +3,7 @@ namespace PER.Mensajeria.Aplicacion.RegistrarMensajeEntrante;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using PER.Mensajeria.API.Canal;
 using PER.Mensajeria.Aplicacion.Contacto;
 using PER.Mensajeria.Aplicacion.Notificacion;
 using PER.Mensajeria.Core.Constante;
@@ -19,6 +20,7 @@ public class RegistrarMensajeEntranteAplicacion : IRegistrarMensajeEntranteAplic
     private readonly ConfiguracionLineaConversacion configuracionLineaConversacion;
     private readonly IRegistroNotificacionAdministrador registroNotificacionAdministrador;
     private readonly IReglaProcesamientoMensajeEntrante reglaProcesamientoMensajeEntrante;
+    private readonly HashSet<string> proveedoresObtencionArchivo;
     private readonly ILogger<RegistrarMensajeEntranteAplicacion> logger;
 
     public RegistrarMensajeEntranteAplicacion(
@@ -26,12 +28,16 @@ public class RegistrarMensajeEntranteAplicacion : IRegistrarMensajeEntranteAplic
         ConfiguracionLineaConversacion configuracionLineaConversacion,
         IRegistroNotificacionAdministrador registroNotificacionAdministrador,
         IReglaProcesamientoMensajeEntrante reglaProcesamientoMensajeEntrante,
+        IEnumerable<IObtencionArchivoCanal> obtencionesArchivo,
         ILogger<RegistrarMensajeEntranteAplicacion> logger)
     {
         this.unitOfWork = unitOfWork;
         this.configuracionLineaConversacion = configuracionLineaConversacion;
         this.registroNotificacionAdministrador = registroNotificacionAdministrador;
         this.reglaProcesamientoMensajeEntrante = reglaProcesamientoMensajeEntrante;
+        this.proveedoresObtencionArchivo = new HashSet<string>(
+            obtencionesArchivo.Select(obtencion => obtencion.Proveedor),
+            StringComparer.OrdinalIgnoreCase);
         this.logger = logger;
     }
 
@@ -102,6 +108,10 @@ public class RegistrarMensajeEntranteAplicacion : IRegistrarMensajeEntranteAplic
                     UbicacionArchivo = archivoSolicitud.UbicacionArchivo,
                     ProveedorAlmacenamiento = archivoSolicitud.ProveedorAlmacenamiento,
                     IdentificadorExternoArchivo = archivoSolicitud.IdentificadorExternoArchivo,
+                    IDEstadoPreparacionArchivo = proveedoresObtencionArchivo.Contains(
+                        archivoSolicitud.ProveedorAlmacenamiento)
+                        ? EstadoPreparacionArchivoConstante.Pendiente
+                        : EstadoPreparacionArchivoConstante.NoRequerido,
                     FechaCreacion = fecha
                 };
 

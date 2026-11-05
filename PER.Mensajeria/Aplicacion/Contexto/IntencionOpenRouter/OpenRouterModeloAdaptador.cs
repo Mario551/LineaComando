@@ -1,6 +1,10 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using PER.Mensajeria.Aplicacion.Archivos;
+using PER.Mensajeria.Aplicacion.Contexto.Multimedia;
 using PER.Mensajeria.Aplicacion.Contexto.Salida;
 using PER.Mensajeria.Entidad.DTO.IntencionOpenRouter;
 
@@ -9,10 +13,14 @@ namespace PER.Mensajeria.Aplicacion.Contexto.IntencionOpenRouter;
 public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
 {
     private const string HerramientaConsultaMensajesLineaAnterior = "contexto_consultar_mensajes_linea_anterior";
+    private const string HerramientaVerArchivo = "contexto_ver_archivo";
     private const string PrefijoHerramientaComando = "comando_";
     private const string TipoDecisionComando = "decision_comando";
     private const string TipoDecisionConsultaMensajesLineaAnterior = "decision_consulta_mensajes_linea_anterior";
+    private const string TipoDecisionVerArchivo = "decision_ver_archivo";
     private const string TipoResultadoConsultaMensajesLineaAnterior = "resultado_consulta_mensajes_linea_anterior";
+    private const string TipoResultadoComando = "resultado_comando";
+    private const string TipoResultadoVerArchivo = "resultado_ver_archivo";
     private const string TipoResultadoValidacionSalida = "resultado_validacion_salida";
     private const string PrefijoResultadoValidacionSalida = "RESULTADO_VALIDACION_SALIDA";
     private const string ErrorRespuestaVacia = "La respuesta llegó vacía. Responde con una acción válida en JSON (responder, no_responder o una herramienta).";
@@ -21,10 +29,14 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
 
     private readonly ConfiguracionModeloOpenRouter configuracion;
     private readonly ILectorMensajesSalientes lectorMensajesSalientes;
+    private readonly ILogger logger;
+    private readonly bool hayAlmacenamientoArchivos;
 
     protected OpenRouterModeloAdaptador(
         ConfiguracionModeloOpenRouter configuracion,
-        ILectorMensajesSalientes lectorMensajesSalientes)
+        ILectorMensajesSalientes lectorMensajesSalientes,
+        ILogger? logger = null,
+        IEnumerable<IAlmacenamientoArchivosMensajeria>? almacenamientos = null)
     {
         ArgumentNullException.ThrowIfNull(configuracion);
         ArgumentNullException.ThrowIfNull(lectorMensajesSalientes);
@@ -34,7 +46,15 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(configuracion.MaximoLlamadasCompactacion);
         this.configuracion = configuracion;
         this.lectorMensajesSalientes = lectorMensajesSalientes;
+        this.logger = logger ?? NullLogger.Instance;
+        this.hayAlmacenamientoArchivos = almacenamientos?.Any() == true;
     }
+
+    private bool OfreceVerArchivo =>
+        hayAlmacenamientoArchivos
+        && (configuracion.Capacidades.Imagen
+            || configuracion.Capacidades.Audio
+            || configuracion.Capacidades.Video);
 
     public int MaximoLlamadasCompactacion => configuracion.MaximoLlamadasCompactacion;
 
@@ -65,7 +85,12 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
 
         foreach (MetadataEntradaContextoIA entrada in solicitud.MetadataEntradasContextoIA)
         {
-            mensajes.Add(CrearMensajeContexto(entrada, comandosPorHerramienta));
+            mensajes.Add(CrearMensajeContexto(solicitud, entrada, comandosPorHerramienta));
+            DTOOpenRouterMensaje? mensajeMedio = CrearMensajeMedioVerArchivo(entrada);
+            if (mensajeMedio is not null)
+            {
+                mensajes.Add(mensajeMedio);
+            }
         }
 
         return CrearSolicitudBase(mensajes, CrearHerramientas(comandosPorHerramienta));
@@ -270,15 +295,26 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
 
     private string CrearPromptSistema()
     {
-        return string.Join(
-            '\n',
+        List<string> lineas =
+        [
             "CONFIGURACION_DEL_AGENTE",
             configuracion.PromptAgente,
             string.Empty,
             "PROTOCOLO_TECNICO_OBLIGATORIO",
             "Para ejecutar comandos usa exclusivamente las tools disponibles.",
             $"Para consultar mensajes de lineas anteriores usa exclusivamente la tool {HerramientaConsultaMensajesLineaAnterior}.",
-            "Cada consulta recupera un ciclo completo. ciclosHaciaAtras=1 es el ciclo anterior mas reciente; incrementa el valor para retroceder.",
+            "Cada consulta recupera un ciclo completo. ciclosHaciaAtras=1 es el ciclo anterior mas reciente; incrementa el valor para retroceder."
+        ];
+
+        if (OfreceVerArchivo)
+        {
+            lineas.Add(
+                $"Para volver a ver un adjunto de esta conversacion por su numero de archivo usa exclusivamente la tool {HerramientaVerArchivo}. "
+                + "El numero aparece como \"archivo N\" en los mensajes del historial.");
+        }
+
+        lineas.AddRange(
+        [
             "Solicita como maximo una tool por iteracion.",
             "No inventes ni asumas el resultado de una tool.",
             "Despues de solicitar una tool espera su mensaje role=tool con el mismo ToolCallID antes de continuar.",
@@ -288,7 +324,10 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
             "{\"accion\":\"responder\",\"mensajes\":[{\"tipoMensaje\":\"texto\",\"contenido\":\"respuesta\"}]}",
             "{\"accion\":\"no_responder\",\"motivo\":\"motivo\"}.",
             string.Empty,
-            GeneradorProtocoloTiposMensajeSalida.Crear(lectorMensajesSalientes));
+            GeneradorProtocoloTiposMensajeSalida.Crear(lectorMensajesSalientes)
+        ]);
+
+        return string.Join('\n', lineas);
     }
 
     private static IReadOnlyDictionary<string, ComandoContexto> CrearMapaComandos(
@@ -308,7 +347,7 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
         return resultado;
     }
 
-    private static List<DTOOpenRouterHerramienta> CrearHerramientas(
+    private List<DTOOpenRouterHerramienta> CrearHerramientas(
         IReadOnlyDictionary<string, ComandoContexto> comandosPorHerramienta)
     {
         List<DTOOpenRouterHerramienta> herramientas = comandosPorHerramienta
@@ -337,6 +376,34 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
                 })
             }
         });
+
+        if (OfreceVerArchivo)
+        {
+            herramientas.Add(new DTOOpenRouterHerramienta
+            {
+                Funcion = new DTOOpenRouterFuncion
+                {
+                    Nombre = HerramientaVerArchivo,
+                    Descripcion = "Vuelve a ver un adjunto de esta conversacion por su numero de archivo (aparece como \"archivo N\" en los mensajes).",
+                    Parametros = JsonSerializer.SerializeToElement(new
+                    {
+                        type = "object",
+                        properties = new Dictionary<string, object>
+                        {
+                            ["idArchivo"] = new
+                            {
+                                type = "integer",
+                                minimum = 1,
+                                description = "Numero del archivo adjunto que se desea volver a ver."
+                            }
+                        },
+                        required = new[] { "idArchivo" },
+                        additionalProperties = false
+                    })
+                }
+            });
+        }
+
         return herramientas;
     }
 
@@ -389,7 +456,8 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
         };
     }
 
-    private static DTOOpenRouterMensaje CrearMensajeContexto(
+    private DTOOpenRouterMensaje CrearMensajeContexto(
+        SolicitudIntencionContexto solicitud,
         MetadataEntradaContextoIA entrada,
         IReadOnlyDictionary<string, ComandoContexto> comandosPorHerramienta)
     {
@@ -399,17 +467,20 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
             contenidoEntrada = MarcadorRespuestaVacia;
         }
 
+        string contenidoFormateado = FormatearContenidoConFecha(entrada.FechaEntrada, contenidoEntrada);
         DTOOpenRouterMensaje mensaje = new()
         {
             Rol = entrada.IDRolContextoIA,
-            Contenido = FormatearContenidoConFecha(entrada.FechaEntrada, contenidoEntrada),
+            Contenido = CrearContenidoMensaje(solicitud, entrada, contenidoFormateado),
             IDLlamadaHerramienta = entrada.IDRolContextoIA == "tool"
                 ? entrada.ToolCallID
                 : null
         };
 
         if (entrada.IDRolContextoIA == "assistant"
-            && entrada.IDTipoEntradaContextoIA is TipoDecisionComando or TipoDecisionConsultaMensajesLineaAnterior)
+            && entrada.IDTipoEntradaContextoIA is TipoDecisionComando
+                or TipoDecisionConsultaMensajesLineaAnterior
+                or TipoDecisionVerArchivo)
         {
             if (string.IsNullOrWhiteSpace(entrada.ToolCallID))
             {
@@ -438,6 +509,171 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
         return mensaje;
     }
 
+    private DTOOpenRouterMensaje? CrearMensajeMedioVerArchivo(
+        MetadataEntradaContextoIA entrada)
+    {
+        if (entrada.IDTipoEntradaContextoIA != TipoResultadoVerArchivo
+            || entrada.Archivo is not { Contenido.Length: > 0 } archivo)
+        {
+            return null;
+        }
+
+        ClaseContenidoArchivoIA? clase = SeleccionAdjuntosEntradaIA.ObtenerClaseContenido(
+            archivo.TipoContenido);
+        if (clase is null
+            || !SeleccionAdjuntosEntradaIA.Admite(configuracion.Capacidades, clase.Value))
+        {
+            return null;
+        }
+
+        if (archivo.Contenido!.LongLength > configuracion.TamanoMaximoBytesIA)
+        {
+            logger.LogWarning(
+                "Se omite el archivo {IDArchivoMensaje} ({NombreArchivo}) vuelto a solicitar con ver_archivo: {Tamano} bytes superan el limite de {Limite} bytes.",
+                archivo.IDArchivoMensaje,
+                archivo.NombreArchivo,
+                archivo.Contenido.Length,
+                configuracion.TamanoMaximoBytesIA);
+            return null;
+        }
+
+        AdjuntoEntradaIA adjunto = new()
+        {
+            Archivo = archivo,
+            Clase = clase.Value
+        };
+        DTOOpenRouterParteContenido? parte = CrearParteContenido(adjunto);
+        if (parte is null)
+        {
+            return null;
+        }
+
+        long idArchivo = archivo.IDArchivoMensaje
+            ?? throw new InvalidOperationException(
+                "El resultado de ver_archivo debe conservar el identificador del archivo.");
+
+        return new DTOOpenRouterMensaje
+        {
+            Rol = "user",
+            Contenido = DTOOpenRouterContenido.DesdePartes(
+            [
+                new DTOOpenRouterParteContenido
+                {
+                    Tipo = "text",
+                    Texto = $"Archivo {idArchivo} solicitado con ver_archivo"
+                },
+                parte
+            ])
+        };
+    }
+
+    private DTOOpenRouterContenido CrearContenidoMensaje(
+        SolicitudIntencionContexto solicitud,
+        MetadataEntradaContextoIA entrada,
+        string contenidoTexto)
+    {
+        IReadOnlyList<AdjuntoEntradaIA> adjuntos = SeleccionAdjuntosEntradaIA.ObtenerDeEntrada(
+            solicitud,
+            entrada,
+            configuracion.Capacidades,
+            configuracion.TamanoMaximoBytesIA,
+            adjunto => logger.LogWarning(
+                "Se omite el archivo {IDArchivoMensaje} ({NombreArchivo}) de la llamada a la IA: {Tamano} bytes superan el limite de {Limite} bytes.",
+                adjunto.Archivo.IDArchivoMensaje,
+                adjunto.Archivo.NombreArchivo,
+                adjunto.Archivo.Contenido?.LongLength ?? 0,
+                configuracion.TamanoMaximoBytesIA));
+
+        if (adjuntos.Count == 0)
+        {
+            return DTOOpenRouterContenido.DesdeTexto(contenidoTexto);
+        }
+
+        List<DTOOpenRouterParteContenido> partes =
+        [
+            new DTOOpenRouterParteContenido
+            {
+                Tipo = "text",
+                Texto = contenidoTexto
+            }
+        ];
+
+        foreach (AdjuntoEntradaIA adjunto in adjuntos)
+        {
+            DTOOpenRouterParteContenido? parte = CrearParteContenido(adjunto);
+            if (parte is not null)
+            {
+                partes.Add(parte);
+            }
+        }
+
+        return partes.Count == 1
+            ? DTOOpenRouterContenido.DesdeTexto(contenidoTexto)
+            : DTOOpenRouterContenido.DesdePartes(partes);
+    }
+
+    private DTOOpenRouterParteContenido? CrearParteContenido(AdjuntoEntradaIA adjunto)
+    {
+        ArchivoMensajeContexto archivo = adjunto.Archivo;
+        string tipoContenido = CadenaVaciaSiNula(archivo.TipoContenido);
+        string base64 = Convert.ToBase64String(archivo.Contenido ?? []);
+
+        return adjunto.Clase switch
+        {
+            ClaseContenidoArchivoIA.Imagen => new DTOOpenRouterParteContenido
+            {
+                Tipo = "image_url",
+                ImagenUrl = new DTOOpenRouterImagenUrl
+                {
+                    Url = $"data:{tipoContenido};base64,{base64}"
+                }
+            },
+            ClaseContenidoArchivoIA.Audio => new DTOOpenRouterParteContenido
+            {
+                Tipo = "input_audio",
+                AudioEntrada = new DTOOpenRouterAudioEntrada
+                {
+                    Datos = base64,
+                    Formato = ObtenerFormatoAudio(tipoContenido, archivo.NombreArchivo)
+                }
+            },
+            ClaseContenidoArchivoIA.Video => new DTOOpenRouterParteContenido
+            {
+                Tipo = "video_url",
+                VideoUrl = new DTOOpenRouterVideoUrl
+                {
+                    Url = $"data:{tipoContenido};base64,{base64}"
+                }
+            },
+            _ => null
+        };
+    }
+
+    private static string ObtenerFormatoAudio(string tipoContenido, string? nombreArchivo)
+    {
+        string subtipo = tipoContenido.StartsWith("audio/", StringComparison.OrdinalIgnoreCase)
+            ? tipoContenido["audio/".Length..]
+            : string.Empty;
+
+        return subtipo.ToLowerInvariant() switch
+        {
+            "mpeg" or "mp3" => "mp3",
+            "ogg" or "opus" => "ogg",
+            "wav" or "x-wav" or "wave" => "wav",
+            "mp4" or "m4a" or "x-m4a" => "m4a",
+            "webm" => "webm",
+            "flac" or "x-flac" => "flac",
+            "aac" => "aac",
+            _ => Path.GetExtension(nombreArchivo)?.TrimStart('.').ToLowerInvariant()
+                ?? "ogg"
+        };
+    }
+
+    private static string CadenaVaciaSiNula(string? valor)
+    {
+        return string.IsNullOrWhiteSpace(valor) ? "application/octet-stream" : valor;
+    }
+
     private static DTOOpenRouterLlamadaHerramienta CrearLlamadaHerramientaDesdeEntrada(
         MetadataEntradaContextoIA entrada,
         IReadOnlyDictionary<string, ComandoContexto> comandosPorHerramienta)
@@ -453,6 +689,21 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
                 {
                     Nombre = HerramientaConsultaMensajesLineaAnterior,
                     Argumentos = JsonSerializer.Serialize(new { ciclosHaciaAtras })
+                }
+            };
+        }
+
+        if (entrada.IDTipoEntradaContextoIA == TipoDecisionVerArchivo)
+        {
+            using JsonDocument documentoArchivo = JsonDocument.Parse(entrada.Contenido ?? string.Empty);
+            long idArchivo = LeerLongPositivo(documentoArchivo.RootElement, "idArchivo");
+            return new DTOOpenRouterLlamadaHerramienta
+            {
+                ID = entrada.ToolCallID!,
+                Funcion = new DTOOpenRouterFuncion
+                {
+                    Nombre = HerramientaVerArchivo,
+                    Argumentos = JsonSerializer.Serialize(new { idArchivo })
                 }
             };
         }
@@ -527,6 +778,37 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
                 return CrearErrorDecision(
                     metadata,
                     $"OpenRouter devolvio argumentos invalidos para consultar mensajes anteriores: {excepcion.Message}");
+            }
+            catch (InvalidOperationException excepcion)
+            {
+                return CrearErrorDecision(metadata, excepcion.Message);
+            }
+        }
+
+        if (nombre == HerramientaVerArchivo)
+        {
+            try
+            {
+                using JsonDocument documento = JsonDocument.Parse(argumentos);
+                long idArchivo = LeerLongPositivo(documento.RootElement, "idArchivo");
+                string contenidoDecision = JsonSerializer.Serialize(new
+                {
+                    accion = "ver_archivo",
+                    idArchivo,
+                    toolCallID = llamada.ID
+                });
+                metadata.Content = contenidoDecision;
+                return ResultadoIntencionContexto.VerArchivo(
+                    metadata,
+                    contenidoDecision,
+                    idArchivo,
+                    llamada.ID);
+            }
+            catch (JsonException excepcion)
+            {
+                return CrearErrorDecision(
+                    metadata,
+                    $"OpenRouter devolvio argumentos invalidos para ver un archivo: {excepcion.Message}");
             }
             catch (InvalidOperationException excepcion)
             {
@@ -756,6 +1038,11 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
     private static string CrearContenidoContexto(MetadataEntradaContextoIA entrada)
     {
         string contenido = entrada.Contenido ?? string.Empty;
+        if (entrada.IDTipoEntradaContextoIA == TipoResultadoComando)
+        {
+            contenido = PresentacionResultadoComandoMultimedia.Compactar(contenido);
+        }
+
         if (entrada.IDTipoEntradaContextoIA == TipoResultadoValidacionSalida)
         {
             return contenido.StartsWith(PrefijoResultadoValidacionSalida, StringComparison.Ordinal)
@@ -785,6 +1072,20 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
         if (!raiz.TryGetProperty(propiedad, out JsonElement valor)
             || valor.ValueKind != JsonValueKind.Number
             || !valor.TryGetInt32(out int resultado)
+            || resultado <= 0)
+        {
+            throw new InvalidOperationException(
+                $"La tool debe indicar la propiedad entera positiva '{propiedad}'.");
+        }
+
+        return resultado;
+    }
+
+    private static long LeerLongPositivo(JsonElement raiz, string propiedad)
+    {
+        if (!raiz.TryGetProperty(propiedad, out JsonElement valor)
+            || valor.ValueKind != JsonValueKind.Number
+            || !valor.TryGetInt64(out long resultado)
             || resultado <= 0)
         {
             throw new InvalidOperationException(

@@ -1,10 +1,12 @@
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using PER.Comandos.LineaComandos;
 using PER.Comandos.LineaComandos.Cola.Almacen;
 using PER.Comandos.LineaComandos.Cola.Colas;
 using PER.Comandos.LineaComandos.Cola.Resultados;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Builder.Contexto.EjecutorComandos.LineaComando;
+using PER.Mensajeria.Core.Multimedia;
 
 namespace BuilderTest;
 
@@ -223,15 +225,93 @@ public class EjecutorComandoLineaComandoServicioTest
         Assert.Equal("reinicio", almacen.ResultadoAbandono?.MensajeError);
     }
 
+    [Theory]
+    [InlineData("texto")]
+    [InlineData("forma1")]
+    [InlineData("forma2")]
+    [InlineData("otro")]
+    public async Task EsperarResultado_PorTipoDeSalida(string tipo)
+    {
+        object salida = tipo switch
+        {
+            "texto" => "pedido encontrado",
+            "forma1" => new ResultadoMultimediaComando
+            {
+                Texto = "catalogo",
+                Elementos =
+                [
+                    new ElementoMultimedia
+                    {
+                        Identificador = "SKU-1",
+                        TipoContenido = TipoContenidoMultimedia.ImagenJpeg,
+                        Referencia = new ReferenciaMultimedia { Clave = "catalogo/sku-1" }
+                    }
+                ]
+            },
+            "forma2" => new RespuestaMultimediaComando
+            {
+                ResumenParaIA = "Se envio el catalogo."
+            },
+            _ => new Dictionary<string, string> { ["pedido"] = "54013" }
+        };
+        AlmacenColaComandosFake almacen = new()
+        {
+            Persistido = new ResultadoComandoPersistido
+            {
+                ComandoId = 41,
+                Estado = "completado",
+                PayloadResultado = new PayloadResultadoComando()
+            }
+        };
+        EjecutorComandoLineaComandoServicio servicio = CrearServicio(
+            new ColaComandosMemoriaFake(41),
+            almacen,
+            new RegistroProcesadoresSerializacionResultadosComandoFake(true),
+            ResultadoComando.Exito(salida));
+
+        ResultadoComandoContexto resultado = await servicio.EsperarResultadoAsync(
+            CrearReferencia(),
+            CancellationToken.None);
+
+        Assert.True(resultado.Exitoso);
+        switch (tipo)
+        {
+            case "texto":
+                Assert.Equal("pedido encontrado", resultado.Resultado);
+                Assert.Null(resultado.Multimedia);
+                Assert.Null(resultado.RespuestaMultimedia);
+                break;
+            case "forma1":
+                ResultadoMultimediaComando multimedia = Assert.IsType<ResultadoMultimediaComando>(resultado.Multimedia);
+                Assert.Single(multimedia.Elementos);
+                Assert.Equal(JsonSerializer.Serialize(salida), resultado.Resultado);
+                Assert.Null(resultado.RespuestaMultimedia);
+                break;
+            case "forma2":
+                RespuestaMultimediaComando respuesta =
+                    Assert.IsType<RespuestaMultimediaComando>(resultado.RespuestaMultimedia);
+                Assert.Equal("Se envio el catalogo.", respuesta.ResumenParaIA);
+                Assert.Equal(JsonSerializer.Serialize(salida), resultado.Resultado);
+                Assert.Null(resultado.Multimedia);
+                break;
+            default:
+                Assert.Equal(JsonSerializer.Serialize(salida), resultado.Resultado);
+                Assert.Null(resultado.Multimedia);
+                Assert.Null(resultado.RespuestaMultimedia);
+                break;
+        }
+    }
+
     private static EjecutorComandoLineaComandoServicio CrearServicio(
         ColaComandosMemoriaFake cola,
         AlmacenColaComandosFake almacen,
-        RegistroProcesadoresSerializacionResultadosComandoFake registro)
+        RegistroProcesadoresSerializacionResultadosComandoFake registro,
+        ResultadoComando? resultado = null)
     {
         return new EjecutorComandoLineaComandoServicio(
             cola,
             almacen,
-            new ResultadosComandosFake(),
+            new ResultadosComandosFake { Resultado = resultado },
             registro);
     }
 
@@ -381,9 +461,11 @@ public class EjecutorComandoLineaComandoServicioTest
 
     private sealed class ResultadosComandosFake : IResultadosComandos
     {
+        public ResultadoComando? Resultado { get; set; } = ResultadoComando.Exito("resultado");
+
         public Task<ResultadoComando?> ObtenerResultadoAsync(long comandoId, CancellationToken token = default)
         {
-            return Task.FromResult<ResultadoComando?>(ResultadoComando.Exito("resultado"));
+            return Task.FromResult(Resultado);
         }
     }
 

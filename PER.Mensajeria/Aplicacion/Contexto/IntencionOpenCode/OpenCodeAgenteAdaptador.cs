@@ -1,5 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using PER.Mensajeria.Aplicacion.Archivos;
+using PER.Mensajeria.Aplicacion.Contexto.Multimedia;
 using PER.Mensajeria.Aplicacion.Contexto.Salida;
 using PER.Mensajeria.Entidad.DTO.IntencionOpenCode;
 
@@ -8,22 +12,36 @@ namespace PER.Mensajeria.Aplicacion.Contexto.IntencionOpenCode;
 public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
 {
     private const string TipoResultadoValidacionSalida = "resultado_validacion_salida";
+    private const string TipoResultadoVerArchivo = "resultado_ver_archivo";
+    private const string TipoResultadoComando = "resultado_comando";
     private const string PrefijoResultadoValidacionSalida = "RESULTADO_VALIDACION_SALIDA";
     private const string ErrorRespuestaVacia = "La respuesta llegó vacía. Responde con una acción válida en JSON (responder, no_responder o una herramienta).";
     private const string MarcadorRespuestaVacia = "(respuesta vacía)";
 
     private readonly ConfiguracionIntencionOpenCode configuracion;
     private readonly ILectorMensajesSalientes lectorMensajesSalientes;
+    private readonly ILogger logger;
+    private readonly bool hayAlmacenamientoArchivos;
 
     public OpenCodeAgenteAdaptador(
         ConfiguracionIntencionOpenCode configuracion,
-        ILectorMensajesSalientes lectorMensajesSalientes)
+        ILectorMensajesSalientes lectorMensajesSalientes,
+        ILogger<OpenCodeAgenteAdaptador>? logger = null,
+        IEnumerable<IAlmacenamientoArchivosMensajeria>? almacenamientos = null)
     {
         ArgumentNullException.ThrowIfNull(configuracion);
         ArgumentNullException.ThrowIfNull(lectorMensajesSalientes);
         this.configuracion = configuracion;
         this.lectorMensajesSalientes = lectorMensajesSalientes;
+        this.logger = (ILogger?)logger ?? NullLogger.Instance;
+        this.hayAlmacenamientoArchivos = almacenamientos?.Any() == true;
     }
+
+    private bool OfreceVerArchivo =>
+        hayAlmacenamientoArchivos
+        && (configuracion.Capacidades.Imagen
+            || configuracion.Capacidades.Audio
+            || configuracion.Capacidades.Video);
 
     public DTOOpenCodeMensajeSolicitud CrearSolicitudDecision(
         SolicitudIntencionContexto solicitud)
@@ -72,7 +90,8 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
 
         return CrearSolicitudMensaje(
             CrearPromptSistemaDecision(),
-            contextoJson);
+            contextoJson,
+            CrearPartesAdjuntas(solicitud));
     }
 
     public ResultadoIntencionContexto InterpretarDecision(
@@ -279,27 +298,112 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
 
     private DTOOpenCodeMensajeSolicitud CrearSolicitudMensaje(
         string sistema,
-        string contenido)
+        string contenido,
+        IReadOnlyList<DTOOpenCodeParteEntrada>? partesAdjuntas = null)
     {
+        List<DTOOpenCodeParteEntrada> partes =
+        [
+            new DTOOpenCodeParteEntrada
+            {
+                Texto = contenido
+            }
+        ];
+
+        if (partesAdjuntas is not null)
+        {
+            partes.AddRange(partesAdjuntas);
+        }
+
         return new DTOOpenCodeMensajeSolicitud
         {
             Agente = configuracion.NombreAgente,
             Sistema = sistema,
             Herramientas = CrearHerramientasDeshabilitadas(),
-            Partes =
-            [
-                new DTOOpenCodeParteEntrada
-                {
-                    Texto = contenido
-                }
-            ]
+            Partes = partes
         };
+    }
+
+    private List<DTOOpenCodeParteEntrada> CrearPartesAdjuntas(
+        SolicitudIntencionContexto solicitud)
+    {
+        IReadOnlyList<AdjuntoEntradaIA> adjuntos = SeleccionAdjuntosEntradaIA.ObtenerDelTurno(
+            solicitud,
+            configuracion.Capacidades,
+            configuracion.TamanoMaximoBytesIA,
+            adjunto => logger.LogWarning(
+                "Se omite el archivo {IDArchivoMensaje} ({NombreArchivo}) de la llamada a OpenCode: {Tamano} bytes superan el limite de {Limite} bytes.",
+                adjunto.Archivo.IDArchivoMensaje,
+                adjunto.Archivo.NombreArchivo,
+                adjunto.Archivo.Contenido?.LongLength ?? 0,
+                configuracion.TamanoMaximoBytesIA));
+
+        List<DTOOpenCodeParteEntrada> partes = [];
+        HashSet<long> idsAgregados = [];
+        foreach (AdjuntoEntradaIA adjunto in adjuntos)
+        {
+            AgregarParteArchivo(partes, idsAgregados, adjunto.Archivo);
+        }
+
+        foreach (MetadataEntradaContextoIA entrada in solicitud.MetadataEntradasContextoIA)
+        {
+            if (entrada.IDTipoEntradaContextoIA != TipoResultadoVerArchivo
+                || entrada.Archivo is not { Contenido.Length: > 0 } archivo)
+            {
+                continue;
+            }
+
+            ClaseContenidoArchivoIA? clase = SeleccionAdjuntosEntradaIA.ObtenerClaseContenido(
+                archivo.TipoContenido);
+            if (clase is null
+                || !SeleccionAdjuntosEntradaIA.Admite(configuracion.Capacidades, clase.Value))
+            {
+                continue;
+            }
+
+            if (archivo.Contenido!.LongLength > configuracion.TamanoMaximoBytesIA)
+            {
+                logger.LogWarning(
+                    "Se omite el archivo {IDArchivoMensaje} ({NombreArchivo}) vuelto a solicitar con ver_archivo: {Tamano} bytes superan el limite de {Limite} bytes.",
+                    archivo.IDArchivoMensaje,
+                    archivo.NombreArchivo,
+                    archivo.Contenido.Length,
+                    configuracion.TamanoMaximoBytesIA);
+                continue;
+            }
+
+            AgregarParteArchivo(partes, idsAgregados, archivo);
+        }
+
+        return partes;
+    }
+
+    private static void AgregarParteArchivo(
+        List<DTOOpenCodeParteEntrada> partes,
+        HashSet<long> idsAgregados,
+        ArchivoMensajeContexto archivo)
+    {
+        if (archivo.IDArchivoMensaje.HasValue
+            && !idsAgregados.Add(archivo.IDArchivoMensaje.Value))
+        {
+            return;
+        }
+
+        string tipoContenido = string.IsNullOrWhiteSpace(archivo.TipoContenido)
+            ? "application/octet-stream"
+            : archivo.TipoContenido;
+        partes.Add(new DTOOpenCodeParteEntrada
+        {
+            Tipo = "file",
+            Mime = tipoContenido,
+            Url = $"data:{tipoContenido};base64,{Convert.ToBase64String(archivo.Contenido ?? [])}",
+            NombreArchivo = archivo.NombreArchivo
+        });
     }
 
     private string CrearPromptSistemaDecision()
     {
-        return string.Join(
-            '\n',
+        List<string> lineas =
+        [
             "CONFIGURACION_DEL_AGENTE",
             configuracion.PromptAgente,
             string.Empty,
@@ -311,13 +415,28 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
             "Toda respuesta debe ser un unico objeto JSON valido, sin Markdown ni texto adicional.",
             "Acciones validas:",
             "{\"accion\":\"comando\",\"codigoComando\":\"codigo exacto\",\"parametros\":{\"parametro\":\"valor\"}}",
-            "{\"accion\":\"consultar_mensajes_linea_anterior\",\"ciclosHaciaAtras\":1}",
+            "{\"accion\":\"consultar_mensajes_linea_anterior\",\"ciclosHaciaAtras\":1}"
+        ];
+
+        if (OfreceVerArchivo)
+        {
+            lineas.Add("{\"accion\":\"ver_archivo\",\"idArchivo\":123}");
+            lineas.Add(
+                "Usa ver_archivo para volver a ver un adjunto de esta conversacion por su numero de archivo "
+                + "(aparece como \"archivo N\" en los mensajes).");
+        }
+
+        lineas.AddRange(
+        [
             "{\"accion\":\"responder\",\"mensajes\":[{\"tipoMensaje\":\"texto\",\"contenido\":\"respuesta\"}]}",
             "{\"accion\":\"no_responder\",\"motivo\":\"motivo\"}",
             "{\"accion\":\"limite_ventana\",\"motivo\":\"motivo\"}",
             "{\"accion\":\"error\",\"error\":\"descripcion\"}",
             string.Empty,
-            GeneradorProtocoloTiposMensajeSalida.Crear(lectorMensajesSalientes));
+            GeneradorProtocoloTiposMensajeSalida.Crear(lectorMensajesSalientes)
+        ]);
+
+        return string.Join('\n', lineas);
     }
 
     private static Dictionary<string, bool> CrearHerramientasDeshabilitadas()
@@ -386,6 +505,11 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
         MetadataEntradaContextoIA entrada)
     {
         string contenido = entrada.Contenido ?? string.Empty;
+        if (entrada.IDTipoEntradaContextoIA == TipoResultadoComando)
+        {
+            contenido = PresentacionResultadoComandoMultimedia.Compactar(contenido);
+        }
+
         if (entrada.IDTipoEntradaContextoIA != TipoResultadoValidacionSalida
             || contenido.StartsWith(
                 PrefijoResultadoValidacionSalida,
@@ -435,6 +559,12 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
                     informacionTecnica),
                 "consultar_mensajes_linea_anterior" =>
                     CrearConsultaMensajesLineaAnterior(
+                        raiz,
+                        contenidoLimpio,
+                        idMensajeAsistente,
+                        informacionTecnica),
+                "ver_archivo" =>
+                    CrearVerArchivo(
                         raiz,
                         contenidoLimpio,
                         idMensajeAsistente,
@@ -572,6 +702,27 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
             informacionTecnica,
             contenidoDecision,
             ciclosHaciaAtras,
+            idMensajeAsistente);
+    }
+
+    private static ResultadoIntencionContexto CrearVerArchivo(
+        JsonElement raiz,
+        string contenidoDecision,
+        string idMensajeAsistente,
+        InformacionTecnicaLlamadaIAContexto informacionTecnica)
+    {
+        if (string.IsNullOrWhiteSpace(idMensajeAsistente))
+        {
+            return CrearErrorDecision(
+                informacionTecnica,
+                "OpenCode devolvio una peticion de archivo sin ID de mensaje assistant.");
+        }
+
+        long idArchivo = LeerLongPositivo(raiz, "idArchivo");
+        return ResultadoIntencionContexto.VerArchivo(
+            informacionTecnica,
+            contenidoDecision,
+            idArchivo,
             idMensajeAsistente);
     }
 
@@ -881,6 +1032,22 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
         if (!raiz.TryGetProperty(propiedad, out JsonElement valor)
             || valor.ValueKind != JsonValueKind.Number
             || !valor.TryGetInt32(out int resultado)
+            || resultado <= 0)
+        {
+            throw new InvalidOperationException(
+                $"La respuesta debe indicar la propiedad entera positiva '{propiedad}'.");
+        }
+
+        return resultado;
+    }
+
+    private static long LeerLongPositivo(
+        JsonElement raiz,
+        string propiedad)
+    {
+        if (!raiz.TryGetProperty(propiedad, out JsonElement valor)
+            || valor.ValueKind != JsonValueKind.Number
+            || !valor.TryGetInt64(out long resultado)
             || resultado <= 0)
         {
             throw new InvalidOperationException(

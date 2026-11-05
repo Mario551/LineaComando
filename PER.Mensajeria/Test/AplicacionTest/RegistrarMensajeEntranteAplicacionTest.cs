@@ -1,8 +1,11 @@
+using AplicacionTest.Fakes;
 using AplicacionTest.Infraestructura;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using PER.Mensajeria.API.Canal;
 using PER.Mensajeria.Aplicacion.Notificacion;
 using PER.Mensajeria.Aplicacion.RegistrarMensajeEntrante;
+using PER.Mensajeria.Core.Constante;
 using PER.Mensajeria.Datos.Contexto;
 using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DAO;
@@ -123,6 +126,49 @@ public class RegistrarMensajeEntranteAplicacionTest
         Assert.True(respuesta.Registrado);
         Assert.Equal(respuesta.IDMensaje, archivo.IDMensaje);
         Assert.Equal(mimeDocx, archivo.IDTipoContenidoArchivo);
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task RegistrarMensajeEntrante_ArchivoInfobip_DebeQuedarPendiente(
+        MotorBaseDatosPrueba motor)
+    {
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        string cuenta = $"cuenta_{Guid.NewGuid():N}";
+        await baseDatos.CrearCuentaCanalAsync(cuenta);
+        ObtencionArchivoCanalFalso obtencion = new(
+            "infobip",
+            new ContenidoArchivoCanal { Contenido = [] });
+        IRegistrarMensajeEntranteAplicacion aplicacion = CrearAplicacion(
+            baseDatos,
+            obtencionesArchivo: [obtencion]);
+        DTORegistrarMensajeEntranteSolicitud solicitud = CrearSolicitud(
+            cuenta,
+            "externo-infobip-pendiente-1");
+
+        solicitud.Mensaje.Archivos.Add(new DTOArchivoMensaje
+        {
+            TipoContenido = "image/jpeg",
+            UbicacionArchivo = "https://api.infobip.com/whatsapp/1/senders/34600/media/abc123",
+            ProveedorAlmacenamiento = "infobip"
+        });
+        solicitud.Mensaje.Archivos.Add(new DTOArchivoMensaje
+        {
+            TipoContenido = "image/png",
+            UbicacionArchivo = "s3://mensajes/imagen.png",
+            ProveedorAlmacenamiento = "s3"
+        });
+
+        await aplicacion.EjecutarAsync(solicitud, CancellationToken.None);
+
+        await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
+        List<DAOArchivoMensaje> archivos = await contexto.ArchivosMensaje
+            .OrderBy(archivoActual => archivoActual.ID)
+            .ToListAsync();
+
+        Assert.Equal(2, archivos.Count);
+        Assert.Equal(EstadoPreparacionArchivoConstante.Pendiente, archivos[0].IDEstadoPreparacionArchivo);
+        Assert.Equal(EstadoPreparacionArchivoConstante.NoRequerido, archivos[1].IDEstadoPreparacionArchivo);
     }
 
     [SkippableTheory]
@@ -1063,7 +1109,8 @@ public class RegistrarMensajeEntranteAplicacionTest
         BaseDatosPrueba baseDatos,
         TimeSpan? tiempoMaximoInactividad = null,
         IRegistroNotificacionAdministrador? registroNotificacionAdministrador = null,
-        ConfiguracionTiposMensajeEntrada? configuracionTiposMensajeEntrada = null)
+        ConfiguracionTiposMensajeEntrada? configuracionTiposMensajeEntrada = null,
+        IEnumerable<IObtencionArchivoCanal>? obtencionesArchivo = null)
     {
         MensajeriaContextoDB contexto = baseDatos.CrearContexto();
         UnitOfWork unitOfWork = new(contexto);
@@ -1078,6 +1125,7 @@ public class RegistrarMensajeEntranteAplicacionTest
             registroNotificacionAdministrador ?? new RegistroNotificacionAdministrador(unitOfWork),
             new ReglaProcesamientoMensajeEntrante(
                 configuracionTiposMensajeEntrada ?? new ConfiguracionTiposMensajeEntrada()),
+            obtencionesArchivo ?? [],
             new LoggerPrueba<RegistrarMensajeEntranteAplicacion>(new RegistroLoggerPrueba()));
     }
 

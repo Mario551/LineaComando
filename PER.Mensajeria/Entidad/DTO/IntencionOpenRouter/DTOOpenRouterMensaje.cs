@@ -10,7 +10,7 @@ public class DTOOpenRouterMensaje
 
     [JsonPropertyName("content")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? Contenido { get; set; }
+    public DTOOpenRouterContenido? Contenido { get; set; }
 
     [JsonPropertyName("tool_call_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

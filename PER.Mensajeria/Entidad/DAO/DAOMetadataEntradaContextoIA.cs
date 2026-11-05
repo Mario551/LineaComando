@@ -8,6 +8,7 @@ public class DAOMetadataEntradaContextoIA
     public long? IDProcesamientoInternoMensaje { get; set; }
     public long? IDInformacionTecnicaLlamadaIA { get; set; }
     public long? IDCompactacionContextoIncorporada { get; set; }
+    public long? IDArchivoMensaje { get; set; }
     public int Orden { get; set; }
     public string IDRolContextoIA { get; set; } = string.Empty;
     public string IDTipoEntradaContextoIA { get; set; } = string.Empty;

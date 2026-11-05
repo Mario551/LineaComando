@@ -34,6 +34,120 @@ public class RenderizadorMensajeContextoTest
         Assert.Equal(esperado, texto);
     }
 
+    [Theory]
+    [InlineData(
+        TipoMensajeConstante.Imagen,
+        "mi recibo",
+        123L,
+        "image/jpeg",
+        "recibo.jpg",
+        "[imagen jpeg · archivo 123] Pie: «mi recibo»")]
+    [InlineData(
+        TipoMensajeConstante.Imagen,
+        null,
+        123L,
+        "image/jpeg",
+        "recibo.jpg",
+        "[imagen jpeg · archivo 123]")]
+    [InlineData(
+        TipoMensajeConstante.Audio,
+        null,
+        124L,
+        "audio/ogg",
+        "nota.ogg",
+        "[audio ogg · archivo 124]")]
+    [InlineData(
+        TipoMensajeConstante.Video,
+        null,
+        125L,
+        "video/mp4",
+        "clip.mp4",
+        "[vídeo mp4 · archivo 125]")]
+    [InlineData(
+        TipoMensajeConstante.Documento,
+        null,
+        126L,
+        "application/pdf",
+        "factura.pdf",
+        "[documento «factura.pdf» (pdf) · archivo 126]")]
+    public void Renderizar_Medios(
+        string tipo,
+        string? contenido,
+        long idArchivo,
+        string tipoContenido,
+        string nombreArchivo,
+        string esperado)
+    {
+        MensajeEntranteContexto mensaje = new()
+        {
+            TipoMensaje = tipo,
+            Contenido = contenido,
+            Archivos = [CrearArchivo(idArchivo, nombreArchivo, tipoContenido)]
+        };
+
+        string? texto = RenderizadorMensajeContextoPrueba.Crear().Renderizar(mensaje);
+
+        Assert.Equal(esperado, texto);
+    }
+
+    [Fact]
+    public void Renderizar_DocumentoNoAdmitido_DebeIndicarlo()
+    {
+        MensajeEntranteContexto mensaje = new()
+        {
+            TipoMensaje = TipoMensajeConstante.Documento,
+            Archivos = [CrearArchivo(126, "factura.pdf", "application/pdf")]
+        };
+
+        string? texto = RenderizadorMensajeContextoPrueba.Crear(new CapacidadesModeloIA
+        {
+            Imagen = true,
+            Audio = true,
+            Video = true,
+            Documento = false
+        }).Renderizar(mensaje);
+
+        Assert.Equal(
+            "[documento «factura.pdf» (pdf) · archivo 126] (no disponible para la IA)",
+            texto);
+    }
+
+    [Fact]
+    public void Renderizar_ImagenFallida_DebeIndicarNoDisponible()
+    {
+        ArchivoMensajeContexto archivo = CrearArchivo(123, "recibo.jpg", "image/jpeg");
+        archivo.EstadoPreparacion = EstadoPreparacionArchivoConstante.Fallido;
+        archivo.Contenido = null;
+        MensajeEntranteContexto mensaje = new()
+        {
+            TipoMensaje = TipoMensajeConstante.Imagen,
+            Contenido = "mi recibo",
+            Archivos = [archivo]
+        };
+
+        string? texto = RenderizadorMensajeContextoPrueba.Crear().Renderizar(mensaje);
+
+        Assert.Equal("[imagen no disponible] Pie: «mi recibo»", texto);
+    }
+
+    [Fact]
+    public void Renderizar_VariosArchivos_DebeListarlosEnOrden()
+    {
+        MensajeEntranteContexto mensaje = new()
+        {
+            TipoMensaje = TipoMensajeConstante.Imagen,
+            Archivos =
+            [
+                CrearArchivo(1, "primera.png", "image/png"),
+                CrearArchivo(2, "segunda.jpg", "image/jpeg")
+            ]
+        };
+
+        string? texto = RenderizadorMensajeContextoPrueba.Crear().Renderizar(mensaje);
+
+        Assert.Equal("[imagen png · archivo 1] [imagen jpeg · archivo 2]", texto);
+    }
+
     [Fact]
     public void Renderizar_Autenticacion_NoDebeIncluirHash()
     {
@@ -163,17 +277,34 @@ public class RenderizadorMensajeContextoTest
                 },
                 "Latitud 4.6, longitud -74.1"),
             TipoMensajeConstante.Imagen => (
-                new MensajeEntranteContexto { TipoMensaje = tipo, Contenido = "imagen" },
-                "imagen"),
+                new MensajeEntranteContexto
+                {
+                    TipoMensaje = tipo,
+                    Contenido = "mi recibo",
+                    Archivos = [CrearArchivo(123, "recibo.jpg", "image/jpeg")]
+                },
+                "[imagen jpeg · archivo 123] Pie: «mi recibo»"),
             TipoMensajeConstante.Video => (
-                new MensajeEntranteContexto { TipoMensaje = tipo, Contenido = "video" },
-                "video"),
+                new MensajeEntranteContexto
+                {
+                    TipoMensaje = tipo,
+                    Archivos = [CrearArchivo(125, "clip.mp4", "video/mp4")]
+                },
+                "[vídeo mp4 · archivo 125]"),
             TipoMensajeConstante.Audio => (
-                new MensajeEntranteContexto { TipoMensaje = tipo, Contenido = "audio" },
-                "audio"),
+                new MensajeEntranteContexto
+                {
+                    TipoMensaje = tipo,
+                    Archivos = [CrearArchivo(124, "nota.ogg", "audio/ogg")]
+                },
+                "[audio ogg · archivo 124]"),
             TipoMensajeConstante.Documento => (
-                new MensajeEntranteContexto { TipoMensaje = tipo, Contenido = "documento" },
-                "documento"),
+                new MensajeEntranteContexto
+                {
+                    TipoMensaje = tipo,
+                    Archivos = [CrearArchivo(126, "factura.pdf", "application/pdf")]
+                },
+                "[documento «factura.pdf» (pdf) · archivo 126]"),
             TipoMensajeConstante.Sticker => (
                 new MensajeEntranteContexto { TipoMensaje = tipo },
                 "[Sticker]"),
@@ -330,6 +461,21 @@ public class RenderizadorMensajeContextoTest
                 },
                 "tipo no soportado"),
             _ => throw new ArgumentOutOfRangeException(nameof(tipo), tipo, null)
+        };
+    }
+
+    private static ArchivoMensajeContexto CrearArchivo(
+        long idArchivo,
+        string nombreArchivo,
+        string tipoContenido)
+    {
+        return new ArchivoMensajeContexto
+        {
+            IDArchivoMensaje = idArchivo,
+            NombreArchivo = nombreArchivo,
+            TipoContenido = tipoContenido,
+            EstadoPreparacion = EstadoPreparacionArchivoConstante.Preparado,
+            Contenido = [1, 2, 3]
         };
     }
 

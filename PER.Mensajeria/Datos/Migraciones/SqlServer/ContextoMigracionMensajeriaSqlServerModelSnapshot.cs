@@ -32,11 +32,28 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("ID"));
 
+                    b.Property<string>("ErrorPreparacion")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("error_preparacion");
+
                     b.Property<DateTime>("FechaCreacion")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
                         .HasColumnName("fecha_creacion")
                         .HasDefaultValueSql("GETDATE()");
+
+                    b.Property<DateTime?>("FechaPreparacion")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fecha_preparacion");
+
+                    b.Property<string>("IDEstadoPreparacionArchivo")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasDefaultValue("no_requerido")
+                        .HasColumnName("id_estado_preparacion_archivo");
 
                     b.Property<long>("IDMensaje")
                         .HasColumnType("bigint")
@@ -52,6 +69,12 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)")
                         .HasColumnName("identificador_externo_archivo");
+
+                    b.Property<int>("IntentosPreparacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("intentos_preparacion");
 
                     b.Property<string>("NombreArchivo")
                         .HasColumnType("nvarchar(max)")
@@ -72,7 +95,14 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("ubicacion_archivo");
 
+                    b.Property<string>("UbicacionOrigen")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("ubicacion_origen");
+
                     b.HasKey("ID");
+
+                    b.HasIndex("IDEstadoPreparacionArchivo")
+                        .HasDatabaseName("per_ix_archivos_mensaje_estado_preparacion");
 
                     b.ToTable("per_archivos_mensaje", (string)null);
                 });
@@ -969,6 +999,51 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         });
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOEstadoPreparacionArchivo", b =>
+                {
+                    b.Property<string>("ID")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("descripcion");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_estados_preparacion_archivo");
+
+                    b.ToTable("per_estados_preparacion_archivo", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            ID = "pendiente",
+                            Descripcion = "Pendiente"
+                        },
+                        new
+                        {
+                            ID = "preparado",
+                            Descripcion = "Preparado y almacenado"
+                        },
+                        new
+                        {
+                            ID = "en_memoria",
+                            Descripcion = "Descargado solo en memoria"
+                        },
+                        new
+                        {
+                            ID = "fallido",
+                            Descripcion = "Fallido"
+                        },
+                        new
+                        {
+                            ID = "no_requerido",
+                            Descripcion = "No requerido"
+                        });
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOEstadoProcesamientoInternoMensaje", b =>
                 {
                     b.Property<string>("ID")
@@ -1314,6 +1389,10 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .HasColumnType("datetime2")
                         .HasColumnName("fecha_entrada");
 
+                    b.Property<long?>("IDArchivoMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_archivo_mensaje");
+
                     b.Property<long?>("IDCompactacionContextoIncorporada")
                         .HasColumnType("bigint")
                         .HasColumnName("id_compactacion_contexto_incorporada");
@@ -1356,6 +1435,9 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .HasColumnName("tool_call_id");
 
                     b.HasKey("ID");
+
+                    b.HasIndex("IDArchivoMensaje")
+                        .HasDatabaseName("per_ix_metadata_entradas_ia_archivo_mensaje");
 
                     b.HasIndex("IDCompactacionContextoIncorporada")
                         .HasDatabaseName("ix_metadata_entradas_ia_compactacion");
@@ -1999,6 +2081,16 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         {
                             ID = "resultado_validacion_salida",
                             Descripcion = "Resultado de validación de salida"
+                        },
+                        new
+                        {
+                            ID = "decision_ver_archivo",
+                            Descripcion = "Decisión de ver archivo"
+                        },
+                        new
+                        {
+                            ID = "resultado_ver_archivo",
+                            Descripcion = "Resultado de ver archivo"
                         });
                 });
 
@@ -2142,6 +2234,11 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         {
                             ID = "limite_iteraciones_alcanzado",
                             Descripcion = "Límite de iteraciones alcanzado"
+                        },
+                        new
+                        {
+                            ID = "envio_multimedia_fallido",
+                            Descripcion = "Envío multimedia fallido"
                         });
                 });
 
@@ -2210,6 +2307,13 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
 
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOArchivoMensaje", b =>
                 {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOEstadoPreparacionArchivo", null)
+                        .WithMany()
+                        .HasForeignKey("IDEstadoPreparacionArchivo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_archivos_mensaje_estado_preparacion");
+
                     b.HasOne("PER.Mensajeria.Entidad.DAO.DAOMensaje", null)
                         .WithMany()
                         .HasForeignKey("IDMensaje")
@@ -2510,6 +2614,12 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
 
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOMetadataEntradaContextoIA", b =>
                 {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOArchivoMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDArchivoMensaje")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("per_fk_metadata_entradas_contexto_ia_archivo_mensaje");
+
                     b.HasOne("PER.Mensajeria.Entidad.DAO.DAOCompactacionContextoConversacion", null)
                         .WithMany()
                         .HasForeignKey("IDCompactacionContextoIncorporada")

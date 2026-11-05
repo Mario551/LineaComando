@@ -23,6 +23,7 @@ using PER.Mensajeria.Datos.Repositorio.PermisoLlamadaMensaje;
 using PER.Mensajeria.Datos.Repositorio.ProcesamientoInternoMensaje;
 using PER.Mensajeria.Datos.Repositorio.ProductoPedidoMensaje;
 using PER.Mensajeria.Datos.Repositorio.RespuestaInteractivaMensaje;
+using PER.Mensajeria.Datos.Repositorio.TipoContenidoArchivo;
 using PER.Mensajeria.Datos.Repositorio;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -42,6 +43,7 @@ public class UnitOfWork : IUnitOfWork
     private IConversacionParticipanteRepositorio? conversacionParticipanteRepositorio;
     private ILineaConversacionRepositorio? lineaConversacionRepositorio;
     private IArchivoMensajeRepositorio? archivoMensajeRepositorio;
+    private ITipoContenidoArchivoRepositorio? tipoContenidoArchivoRepositorio;
     private IMetadataEntradaContextoIARepositorio? metadataEntradaContextoIARepositorio;
     private IInformacionTecnicaLlamadaIALineaConversacionRepositorio? informacionTecnicaLlamadaIALineaConversacionRepositorio;
     private ICompactacionContextoConversacionRepositorio? compactacionContextoConversacionRepositorio;
@@ -146,6 +148,14 @@ public class UnitOfWork : IUnitOfWork
         get
         {
             return archivoMensajeRepositorio ??= new ArchivoMensajeRepositorio(contexto);
+        }
+    }
+
+    public ITipoContenidoArchivoRepositorio TipoContenidoArchivoRepositorio
+    {
+        get
+        {
+            return tipoContenidoArchivoRepositorio ??= new TipoContenidoArchivoRepositorio(contexto);
         }
     }
 

@@ -1,6 +1,9 @@
 using System.Text.Json;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
+using PER.Mensajeria.Aplicacion.Contexto.Multimedia;
 using PER.Mensajeria.Aplicacion.Contexto.Renderizado;
+using PER.Mensajeria.Aplicacion.Contexto.Salida.Estrategias;
+using PER.Mensajeria.Aplicacion.Contexto.VerArchivoContexto;
 using PER.Mensajeria.Entidad.DTO;
 
 namespace PER.Mensajeria.Aplicacion.Contexto;
@@ -13,11 +16,13 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
     private const string TipoEntradaMensajeEntrada = "mensaje_entrada";
     private const string TipoMetadataEntradaDecisionComando = "decision_comando";
     private const string TipoMetadataEntradaDecisionConsultaMensajesLineaAnterior = "decision_consulta_mensajes_linea_anterior";
+    private const string TipoMetadataEntradaDecisionVerArchivo = "decision_ver_archivo";
     private const string TipoEntradaRespuestaFinal = "respuesta_final";
     private const string TipoEntradaNoResponder = "no_responder";
     private const string TipoEntradaErrorIntencion = "error_intencion";
     private const string TipoMetadataEntradaResultadoComando = "resultado_comando";
     private const string TipoMetadataEntradaResultadoConsultaMensajesLineaAnterior = "resultado_consulta_mensajes_linea_anterior";
+    private const string TipoMetadataEntradaResultadoVerArchivo = "resultado_ver_archivo";
     private const string TipoEntradaResultadoValidacionSalida = "resultado_validacion_salida";
     private const string TipoEntradaLimiteVentana = "limite_ventana";
 
@@ -30,6 +35,8 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
     private readonly IRenderizadorMensajeContexto renderizadorMensajeContexto;
     private readonly ICompactacionContextoConversacionAplicacion compactacionContextoConversacionAplicacion;
     private readonly ConfiguracionContextoConversacion configuracion;
+    private readonly IVerArchivoContextoAplicacion? verArchivoContextoAplicacion;
+    private readonly IValidadorSalidasContexto validadorSalidasContexto;
 
     public ContextoConversacionServicio(
         IEnumerable<IFiltroContextoConversacion> filtros,
@@ -40,7 +47,9 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
         IRegistrarContextoIAAplicacion registrarContextoIAAplicacion,
         IRenderizadorMensajeContexto renderizadorMensajeContexto,
         ICompactacionContextoConversacionAplicacion compactacionContextoConversacionAplicacion,
-        ConfiguracionContextoConversacion configuracion)
+        ConfiguracionContextoConversacion configuracion,
+        IVerArchivoContextoAplicacion? verArchivoContextoAplicacion = null,
+        IValidadorSalidasContexto? validadorSalidasContexto = null)
     {
         this.filtros = filtros.ToList();
         this.intencionContextoConversacionServicio = intencionContextoConversacionServicio;
@@ -51,6 +60,8 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
         this.renderizadorMensajeContexto = renderizadorMensajeContexto;
         this.compactacionContextoConversacionAplicacion = compactacionContextoConversacionAplicacion;
         this.configuracion = configuracion;
+        this.verArchivoContextoAplicacion = verArchivoContextoAplicacion;
+        this.validadorSalidasContexto = validadorSalidasContexto ?? new ValidadorSalidasContexto();
     }
 
     public async Task<ResultadoContextoConversacion> ResolverAsync(
@@ -131,6 +142,10 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
                 cancellationToken);
 
             ValidarContratoInformacionTecnicaLlamadaIA(decision, iteracion);
+            decision = ValidarSalidasEnContexto(
+                decision,
+                metadataEntradasContextoIA,
+                solicitud.IDLineaConversacion);
             iteracionUltimaEjecutada = iteracion;
             ultimaAccionDecidida = decision.TipoAccion;
             ComandoContexto? comandoDecision = ObtenerComandoAutorizado(decision, comandos);
@@ -185,12 +200,18 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
                 continue;
             }
 
+            // La entrada solo puede referenciar un archivo. Si el mensaje trae
+            // varios se guarda el primero en el orden del mensaje; el texto de la
+            // entrada enumera todos para que la IA los conozca.
+            ArchivoMensajeContexto? archivoPrincipal = mensaje.Archivos.FirstOrDefault();
+
             MetadataEntradaContextoIA entrada = await registrarContextoIAAplicacion.RegistrarMetadataEntradaAsync(
                 new SolicitudRegistrarMetadataEntradaContextoIA
                 {
                     IDLineaConversacion = solicitud.IDLineaConversacion,
                     IDMensaje = mensaje.IDMensaje,
                     IDProcesamientoInternoMensaje = mensaje.IDProcesamientoInternoMensaje,
+                    IDArchivoMensaje = archivoPrincipal?.IDArchivoMensaje,
                     IDRolContextoIA = RolUsuario,
                     IDTipoEntradaContextoIA = TipoEntradaMensajeEntrada,
                     Contenido = renderizadorMensajeContexto.Renderizar(mensaje),
@@ -284,6 +305,15 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
                 cancellationToken);
         }
 
+        if (decision.TipoAccion == AccionContextoTipo.VerArchivo)
+        {
+            return await ProcesarVerArchivoAsync(
+                solicitud,
+                metadataEntradasContextoIA,
+                decision,
+                cancellationToken);
+        }
+
         if (decision.TipoAccion == AccionContextoTipo.LimiteVentanaAlcanzado)
         {
             return await ProcesarLimiteVentanaAsync(
@@ -295,6 +325,40 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
         }
 
         return ResultadoPasoContexto.Terminar(CrearError("Accion de contexto no soportada."));
+    }
+
+    private ResultadoIntencionContexto ValidarSalidasEnContexto(
+        ResultadoIntencionContexto decision,
+        IReadOnlyList<MetadataEntradaContextoIA> metadataEntradasContextoIA,
+        long idLineaConversacion)
+    {
+        bool hayMultimedia = decision.TipoAccion == AccionContextoTipo.Responder
+            && decision.MensajesSalientes.Any(mensaje =>
+                mensaje.TipoMensaje
+                    == EstrategiaLecturaMultimediaMensajeSaliente.TipoMensajeMultimedia);
+        if (!hayMultimedia)
+        {
+            return decision;
+        }
+
+        ResultadoValidacionSalidasContexto validacion = validadorSalidasContexto.Validar(
+            decision.MensajesSalientes,
+            metadataEntradasContextoIA
+                .Where(entrada => entrada.IDLineaConversacion == idLineaConversacion)
+                .ToList());
+
+        if (!validacion.Exitoso)
+        {
+            return ResultadoIntencionContexto.SalidaInvalida(
+                decision.InformacionTecnicaLlamadaIA,
+                decision.ContenidoDecision,
+                validacion.Errores);
+        }
+
+        return ResultadoIntencionContexto.Responder(
+            decision.InformacionTecnicaLlamadaIA,
+            decision.ContenidoDecision,
+            validacion.Mensajes.ToArray());
     }
 
     private async Task<ResultadoPasoContexto> ProcesarSalidaInvalidaAsync(
@@ -442,6 +506,49 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
         return ResultadoPasoContexto.Continuar();
     }
 
+    private async Task<ResultadoPasoContexto> ProcesarVerArchivoAsync(
+        SolicitudContextoConversacion solicitud,
+        List<MetadataEntradaContextoIA> metadataEntradasContextoIA,
+        ResultadoIntencionContexto decision,
+        CancellationToken cancellationToken)
+    {
+        if (decision.IDArchivo is null || decision.IDArchivo.Value <= 0)
+        {
+            return ResultadoPasoContexto.Terminar(
+                CrearError("La accion ver_archivo debe indicar un idArchivo mayor que cero."));
+        }
+
+        if (verArchivoContextoAplicacion is null)
+        {
+            return ResultadoPasoContexto.Terminar(
+                CrearError("La accion ver_archivo no esta disponible en este contexto."));
+        }
+
+        ResultadoVerArchivoContexto resultado = await verArchivoContextoAplicacion.EjecutarAsync(
+            solicitud,
+            decision.IDArchivo.Value,
+            cancellationToken);
+
+        MetadataEntradaContextoIA entrada = await registrarContextoIAAplicacion.RegistrarMetadataEntradaAsync(
+            new SolicitudRegistrarMetadataEntradaContextoIA
+            {
+                IDLineaConversacion = solicitud.IDLineaConversacion,
+                IDMensaje = solicitud.IDMensaje,
+                IDProcesamientoInternoMensaje = solicitud.IDProcesamientoInternoMensaje,
+                IDArchivoMensaje = resultado.IDArchivoMensaje,
+                IDRolContextoIA = RolHerramienta,
+                IDTipoEntradaContextoIA = TipoMetadataEntradaResultadoVerArchivo,
+                Contenido = resultado.Contenido,
+                ToolCallID = decision.ToolCallID,
+                FechaEntrada = DateTime.Now
+            },
+            cancellationToken);
+
+        entrada.Archivo = resultado.Archivo;
+        metadataEntradasContextoIA.Add(entrada);
+        return ResultadoPasoContexto.Continuar();
+    }
+
     private async Task<ResultadoPasoContexto> ProcesarLimiteVentanaAsync(
         SolicitudContextoConversacion solicitud,
         IReadOnlyList<MetadataEntradaContextoIA> metadataEntradasContextoIA,
@@ -582,6 +689,7 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
         {
             AccionContextoTipo.Comando => TipoMetadataEntradaDecisionComando,
             AccionContextoTipo.ConsultarMensajesLineaAnterior => TipoMetadataEntradaDecisionConsultaMensajesLineaAnterior,
+            AccionContextoTipo.VerArchivo => TipoMetadataEntradaDecisionVerArchivo,
             AccionContextoTipo.Responder => TipoEntradaRespuestaFinal,
             AccionContextoTipo.SalidaInvalida => TipoEntradaRespuestaFinal,
             AccionContextoTipo.NoResponder => TipoEntradaNoResponder,

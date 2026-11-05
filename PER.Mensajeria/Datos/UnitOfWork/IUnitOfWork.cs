@@ -22,6 +22,7 @@ using PER.Mensajeria.Datos.Repositorio.PermisoLlamadaMensaje;
 using PER.Mensajeria.Datos.Repositorio.ProcesamientoInternoMensaje;
 using PER.Mensajeria.Datos.Repositorio.ProductoPedidoMensaje;
 using PER.Mensajeria.Datos.Repositorio.RespuestaInteractivaMensaje;
+using PER.Mensajeria.Datos.Repositorio.TipoContenidoArchivo;
 using PER.Mensajeria.Datos.Repositorio;
 
 namespace PER.Mensajeria.Datos.UnitOfWork;
@@ -38,6 +39,7 @@ public interface IUnitOfWork
     IConversacionParticipanteRepositorio ConversacionParticipanteRepositorio => throw new NotImplementedException();
     ILineaConversacionRepositorio LineaConversacionRepositorio => throw new NotImplementedException();
     IArchivoMensajeRepositorio ArchivoMensajeRepositorio => throw new NotImplementedException();
+    ITipoContenidoArchivoRepositorio TipoContenidoArchivoRepositorio => throw new NotImplementedException();
     IMetadataEntradaContextoIARepositorio MetadataEntradaContextoIARepositorio => throw new NotImplementedException();
     IInformacionTecnicaLlamadaIALineaConversacionRepositorio InformacionTecnicaLlamadaIALineaConversacionRepositorio => throw new NotImplementedException();
     ICompactacionContextoConversacionRepositorio CompactacionContextoConversacionRepositorio => throw new NotImplementedException();

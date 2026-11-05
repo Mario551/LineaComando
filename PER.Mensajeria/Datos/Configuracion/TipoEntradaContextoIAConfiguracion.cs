@@ -44,6 +44,16 @@ public class TipoEntradaContextoIAConfiguracion : IEntityTypeConfiguration<DAOTi
                 {
                     ID = "resultado_validacion_salida",
                     Descripcion = "Resultado de validación de salida"
+                },
+                new DAOTipoEntradaContextoIA
+                {
+                    ID = "decision_ver_archivo",
+                    Descripcion = "Decisión de ver archivo"
+                },
+                new DAOTipoEntradaContextoIA
+                {
+                    ID = "resultado_ver_archivo",
+                    Descripcion = "Resultado de ver archivo"
                 });
         }
     }

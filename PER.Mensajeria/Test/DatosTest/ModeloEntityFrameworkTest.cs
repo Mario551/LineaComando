@@ -188,7 +188,7 @@ public class ModeloEntityFrameworkTest
             nameof(DAOInformacionTecnicaLlamadaIALineaConversacion.IDProcesamientoInternoMensaje),
             nameof(DAOInformacionTecnicaLlamadaIALineaConversacion.Iteracion));
 
-        Assert.Equal(7, entrada.GetForeignKeys().Count());
+        Assert.Equal(8, entrada.GetForeignKeys().Count());
         Assert.Equal(3, metadata.GetForeignKeys().Count());
         AssertRelaciones(
             entrada,
@@ -198,7 +198,8 @@ public class ModeloEntityFrameworkTest
             typeof(DAOInformacionTecnicaLlamadaIALineaConversacion),
             typeof(DAOCompactacionContextoConversacion),
             typeof(DAORolContextoIA),
-            typeof(DAOTipoEntradaContextoIA));
+            typeof(DAOTipoEntradaContextoIA),
+            typeof(DAOArchivoMensaje));
         AssertRelaciones(
             metadata,
             typeof(DAOLineaConversacion),

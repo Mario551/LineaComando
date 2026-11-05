@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
@@ -6,16 +7,21 @@ using Microsoft.Extensions.Hosting;
 using Npgsql;
 using PER.Mensajeria.API.Comunicacion;
 using PER.Mensajeria.API.Infobip;
+using PER.Mensajeria.API.Canal;
+using PER.Mensajeria.Aplicacion.Archivos;
 using PER.Mensajeria.Aplicacion.CargarEventosMensajeriaPendientes;
 using PER.Mensajeria.Aplicacion.CargarEventosMensajeriaSalidaPendientes;
 using PER.Mensajeria.Aplicacion.ColaMensajeria.Entrada;
 using PER.Mensajeria.Aplicacion.ColaMensajeria.Salida;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
+using PER.Mensajeria.Aplicacion.Contexto.Multimedia;
 using PER.Mensajeria.Aplicacion.Contexto.Renderizado;
 using PER.Mensajeria.Aplicacion.Contexto.Renderizado.Estrategias;
 using PER.Mensajeria.Aplicacion.Contexto.Salida;
 using PER.Mensajeria.Aplicacion.Contexto.Salida.Estrategias;
+using PER.Mensajeria.Aplicacion.Contexto.VerArchivoContexto;
+using PER.Mensajeria.Aplicacion.EnvioMultimedia;
 using PER.Mensajeria.Aplicacion.Infobip.CargarPendientes;
 using PER.Mensajeria.Aplicacion.Infobip.Cola;
 using PER.Mensajeria.Aplicacion.Infobip.ConfirmarMensajeEntrante;
@@ -34,6 +40,7 @@ using PER.Mensajeria.Aplicacion.RegistrarResultadoEnvioMensaje;
 using PER.Mensajeria.Aplicacion.RenovarLineaContexto;
 using PER.Mensajeria.Builder.Persistencia;
 using PER.Mensajeria.Builder.Worker;
+using PER.Mensajeria.Core.Multimedia;
 using PER.Mensajeria.Core.Notificacion;
 using PER.Mensajeria.Datos.Contexto;
 using PER.Mensajeria.Datos.Esquema;
@@ -50,6 +57,7 @@ public class MensajeriaBuilder : IMensajeriaBuilder
 {
     private readonly IServiceCollection servicios;
     private readonly List<ServiceDescriptor> descriptoresOpcionesDbContext = [];
+    private readonly RegistroProveedoresUrlMultimedia registroProveedoresUrlMultimedia = new();
 
     public MensajeriaBuilder(IServiceCollection servicios)
     {
@@ -245,6 +253,105 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         return this;
     }
 
+    public IMensajeriaBuilder ConfigurarPreparacionArchivos(
+        ConfiguracionPreparacionArchivos configuracion)
+    {
+        ArgumentNullException.ThrowIfNull(configuracion);
+        configuracion.Validar();
+        ReemplazarSingleton(configuracion);
+        return this;
+    }
+
+    public IMensajeriaBuilder ConfigurarMultimediaComando(
+        ConfiguracionMultimediaComando configuracion)
+    {
+        ArgumentNullException.ThrowIfNull(configuracion);
+        configuracion.Validar();
+        ReemplazarSingleton(configuracion);
+        return this;
+    }
+
+    public IMensajeriaBuilder ConfigurarMultimediaComando(IConfiguration seccion)
+    {
+        ArgumentNullException.ThrowIfNull(seccion);
+
+        if (string.IsNullOrWhiteSpace(
+                seccion[nameof(ConfiguracionMultimediaComando.MaximoElementosPorResultado)]))
+        {
+            IConfigurationSection seccionAnidada = seccion.GetSection("Mensajeria:MultimediaComando");
+            if (seccionAnidada.Exists())
+            {
+                seccion = seccionAnidada;
+            }
+        }
+
+        ConfiguracionMultimediaComando configuracion = new();
+        configuracion.MaximoElementosPorResultado = LeerEnteroDeSeccion(
+            seccion,
+            nameof(ConfiguracionMultimediaComando.MaximoElementosPorResultado),
+            configuracion.MaximoElementosPorResultado);
+        configuracion.MaximoMediosPorRespuesta = LeerEnteroDeSeccion(
+            seccion,
+            nameof(ConfiguracionMultimediaComando.MaximoMediosPorRespuesta),
+            configuracion.MaximoMediosPorRespuesta);
+        configuracion.VerificarUrlAntesDeEnviar = LeerBooleanoDeSeccion(
+            seccion,
+            nameof(ConfiguracionMultimediaComando.VerificarUrlAntesDeEnviar),
+            configuracion.VerificarUrlAntesDeEnviar);
+
+        return ConfigurarMultimediaComando(configuracion);
+    }
+
+    public IMensajeriaBuilder AgregarProveedorUrlMultimedia<T>(
+        string nombre,
+        bool predeterminado = false)
+        where T : class, IProveedorUrlMultimedia
+    {
+        RegistrarNombreProveedorUrlMultimedia(nombre, predeterminado);
+        servicios.AddKeyedScoped<IProveedorUrlMultimedia, T>(nombre);
+        AgregarEstrategiaLecturaSalida<EstrategiaLecturaMultimediaMensajeSaliente>();
+        return this;
+    }
+
+    public IMensajeriaBuilder AgregarProveedorUrlMultimedia(
+        string nombre,
+        Func<IServiceProvider, IProveedorUrlMultimedia> factoria,
+        bool predeterminado = false)
+    {
+        ArgumentNullException.ThrowIfNull(factoria);
+
+        RegistrarNombreProveedorUrlMultimedia(nombre, predeterminado);
+        servicios.AddKeyedScoped<IProveedorUrlMultimedia>(
+            nombre,
+            (proveedor, _) => factoria(proveedor));
+        AgregarEstrategiaLecturaSalida<EstrategiaLecturaMultimediaMensajeSaliente>();
+        return this;
+    }
+
+    private void RegistrarNombreProveedorUrlMultimedia(string nombre, bool predeterminado)
+    {
+        registroProveedoresUrlMultimedia.Registrar(nombre, predeterminado);
+    }
+
+    public IMensajeriaBuilder AgregarAlmacenamientoArchivos<TAlmacenamiento>()
+        where TAlmacenamiento : class, IAlmacenamientoArchivosMensajeria
+    {
+        VerificarAlmacenamientoNoRegistrado();
+        servicios.AddSingleton<IAlmacenamientoArchivosMensajeria, TAlmacenamiento>();
+        return this;
+    }
+
+    public IMensajeriaBuilder AgregarAlmacenamientoArchivosDisco(string rutaBase)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(rutaBase);
+        VerificarAlmacenamientoNoRegistrado();
+        servicios.AddSingleton<IAlmacenamientoArchivosMensajeria>(
+            proveedor => new AlmacenamientoArchivosDisco(
+                rutaBase,
+                proveedor.GetRequiredService<TimeProvider>()));
+        return this;
+    }
+
     public IMensajeriaBuilder AgregarWorkerMensajeria<TComunicacion>()
         where TComunicacion : class, IComunicacionMensajeriaAPI
     {
@@ -376,6 +483,8 @@ public class MensajeriaBuilder : IMensajeriaBuilder
                 .RedactLoggedHeaders(["Authorization"]);
         }
 
+        AgregarObtencionArchivo<ObtencionArchivoInfobip>();
+
         if (!ExisteServicio<IEnvioMensajeriaAPI>())
         {
             servicios.AddSingleton<IEnvioMensajeriaAPI>(
@@ -400,13 +509,21 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         AgregarSiNoExisteScoped<IRegistrarMensajeSalidaAplicacion, RegistrarMensajeSalidaAplicacion>();
         AgregarSiNoExisteScoped<IObtenerMensajeSalidaPendienteAplicacion, ObtenerMensajeSalidaPendienteAplicacion>();
         AgregarSiNoExisteScoped<IRegistrarResultadoEnvioMensajeAplicacion, RegistrarResultadoEnvioMensajeAplicacion>();
+        AgregarSiNoExisteScoped<IRegistrarFalloEnvioMultimediaAplicacion, RegistrarFalloEnvioMultimediaAplicacion>();
+        AgregarSiNoExisteSingleton<IPreparadorUrlMultimediaEnvio, PreparadorUrlMultimediaEnvio>();
+        servicios.AddHttpClient(
+            PreparadorUrlMultimediaEnvio.NombreClienteHttp,
+            cliente => cliente.Timeout = PreparadorUrlMultimediaEnvio.TiempoMaximoVerificacion);
         AgregarSiNoExisteScoped<IOrquestarMensajeContextoAplicacion, OrquestarMensajeContextoAplicacion>();
+        AgregarSiNoExisteScoped<IPrepararArchivosMensajeAplicacion, PrepararArchivosMensajeAplicacion>();
         AgregarSiNoExisteScoped<IRegistrarContextoIAAplicacion, RegistrarContextoIAAplicacion>();
+        AgregarSiNoExisteScoped<IVerArchivoContextoAplicacion, VerArchivoContextoAplicacion>();
         AgregarSiNoExisteScoped<IConsultaMensajesLineaConversacionAnteriorAplicacion, ConsultaMensajesLineaConversacionAnteriorAplicacion>();
         AgregarSiNoExisteScoped<IEjecucionComandoContextoAplicacion, EjecucionComandoContextoAplicacion>();
         AgregarSiNoExisteScoped<ICompactacionContextoConversacionAplicacion, CompactacionContextoConversacionAplicacion>();
         AgregarSiNoExisteScoped<IRenovarLineaContextoAplicacion, RenovarLineaContextoAplicacion>();
         AgregarEstrategiaRenderizado<EstrategiaRenderizadoContenidoMensajeContexto>();
+        AgregarEstrategiaRenderizado<EstrategiaRenderizadoMediosMensajeContexto>();
         AgregarEstrategiaRenderizado<EstrategiaRenderizadoStickerMensajeContexto>();
         AgregarEstrategiaRenderizado<EstrategiaRenderizadoContactoMensajeContexto>();
         AgregarEstrategiaRenderizado<EstrategiaRenderizadoReaccionMensajeContexto>();
@@ -426,6 +543,7 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         AgregarSiNoExisteSingleton<IMensajeServicio, MensajeServicio>();
         AgregarSiNoExisteSingleton<IOrquestadorContextoServicio, OrquestadorContextoServicio>();
         AgregarSiNoExisteScoped<IContextoConversacionServicio, ContextoConversacionServicio>();
+        AgregarSiNoExisteScoped<IValidadorSalidasContexto, ValidadorSalidasContexto>();
         AgregarSiNoExisteScoped<IRegistroNotificacionAdministrador, RegistroNotificacionAdministrador>();
         AgregarSiNoExisteSingleton<IPasarelaNotificacionAdministrador, PasarelaNotificacionAdministradorLog>();
         AgregarSiNoExisteSingleton<TimeProvider>(TimeProvider.System);
@@ -446,7 +564,86 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         AgregarSiNoExisteSingleton(new ConfiguracionTiposMensajeEntrada());
         AgregarSiNoExisteSingleton(new ConfiguracionTiposMensajeSalida());
         AgregarSiNoExisteSingleton(new ConfiguracionNotificacionAdministrador());
+        AgregarSiNoExisteSingleton(new ConfiguracionPreparacionArchivos());
+        AgregarSiNoExisteSingleton(new ConfiguracionMultimediaComando());
+        AgregarSiNoExisteSingleton<IRegistroProveedoresUrlMultimedia>(
+            registroProveedoresUrlMultimedia);
         AgregarSiNoExisteSingleton<ICapacidadesModeloIA, CapacidadesModeloIA>();
+    }
+
+    private static int LeerEnteroDeSeccion(
+        IConfiguration seccion,
+        string clave,
+        int valorPredeterminado)
+    {
+        string? valor = seccion[clave];
+        if (string.IsNullOrWhiteSpace(valor))
+        {
+            return valorPredeterminado;
+        }
+
+        if (!int.TryParse(
+                valor,
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out int leido))
+        {
+            throw new ArgumentException(
+                $"El valor '{valor}' de '{clave}' no es un entero valido.",
+                nameof(seccion));
+        }
+
+        return leido;
+    }
+
+    private static bool LeerBooleanoDeSeccion(
+        IConfiguration seccion,
+        string clave,
+        bool valorPredeterminado)
+    {
+        string? valor = seccion[clave];
+        if (string.IsNullOrWhiteSpace(valor))
+        {
+            return valorPredeterminado;
+        }
+
+        if (!bool.TryParse(valor, out bool leido))
+        {
+            throw new ArgumentException(
+                $"El valor '{valor}' de '{clave}' no es un booleano valido.",
+                nameof(seccion));
+        }
+
+        return leido;
+    }
+
+    /// <summary>
+    /// Registra la obtencion de archivos de un canal como un servicio mas de
+    /// <see cref="IObtencionArchivoCanal"/>. Varios canales comparten el mismo tipo de
+    /// servicio, por lo que solo se evita duplicar la misma implementacion.
+    /// </summary>
+    private void AgregarObtencionArchivo<TImplementacion>()
+        where TImplementacion : class, IObtencionArchivoCanal
+    {
+        if (ExisteServicio<TImplementacion>())
+        {
+            return;
+        }
+
+        servicios
+            .AddHttpClient<TImplementacion>()
+            .RedactLoggedHeaders(["Authorization"]);
+        servicios.AddTransient<IObtencionArchivoCanal>(
+            proveedor => proveedor.GetRequiredService<TImplementacion>());
+    }
+
+    private void VerificarAlmacenamientoNoRegistrado()
+    {
+        if (ExisteServicio<IAlmacenamientoArchivosMensajeria>())
+        {
+            throw new InvalidOperationException(
+                "Solo se puede registrar un almacenamiento de archivos de mensajeria.");
+        }
     }
 
     private void AgregarSiNoExisteScoped<TServicio, TImplementacion>()

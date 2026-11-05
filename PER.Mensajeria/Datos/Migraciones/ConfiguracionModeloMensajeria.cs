@@ -41,6 +41,7 @@ internal static class ConfiguracionModeloMensajeria
         modelBuilder.ApplyConfiguration(new PermisoLlamadaMensajeConfiguracion());
         modelBuilder.ApplyConfiguration(new AutenticacionMensajeConfiguracion());
         modelBuilder.ApplyConfiguration(new ArchivoMensajeConfiguracion());
+        modelBuilder.ApplyConfiguration(new EstadoPreparacionArchivoConfiguracion(incluirCatalogos));
         modelBuilder.ApplyConfiguration(new TipoContenidoArchivoConfiguracion(incluirCatalogos));
         modelBuilder.ApplyConfiguration(new ProcesamientoInternoMensajeConfiguracion());
         modelBuilder.ApplyConfiguration(new TipoProcesamientoInternoMensajeConfiguracion(incluirCatalogos));

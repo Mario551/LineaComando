@@ -6,6 +6,7 @@ using PER.Comandos.LineaComandos.Cola.Almacen;
 using PER.Comandos.LineaComandos.Cola.Colas;
 using PER.Comandos.LineaComandos.Cola.Resultados;
 using PER.Mensajeria.Aplicacion.Contexto;
+using PER.Mensajeria.Core.Multimedia;
 
 namespace PER.Mensajeria.Builder.Contexto.EjecutorComandos.LineaComando;
 
@@ -185,10 +186,17 @@ public class EjecutorComandoLineaComandoServicio : IEjecutorComandoContextoServi
                 resultado.MensajeError ?? $"El comando {comandoId} fallo sin detalle.");
         }
 
-        string contenido = resultado.Salida is string salidaTexto
-            ? salidaTexto
-            : JsonSerializer.Serialize(resultado.Salida);
-        return ResultadoComandoContexto.Exito(contenido);
+        return resultado.Salida switch
+        {
+            string salidaTexto => ResultadoComandoContexto.Exito(salidaTexto),
+            ResultadoMultimediaComando multimedia => ResultadoComandoContexto.ExitoMultimedia(
+                multimedia,
+                JsonSerializer.Serialize(multimedia)),
+            RespuestaMultimediaComando respuesta => ResultadoComandoContexto.ExitoRespuestaMultimedia(
+                respuesta,
+                JsonSerializer.Serialize(respuesta)),
+            _ => ResultadoComandoContexto.Exito(JsonSerializer.Serialize(resultado.Salida))
+        };
     }
 
     public async Task AbandonarAsync(

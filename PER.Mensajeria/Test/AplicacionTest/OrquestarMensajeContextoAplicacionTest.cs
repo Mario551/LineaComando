@@ -2,6 +2,8 @@ using AplicacionTest.Fakes;
 using AplicacionTest.Infraestructura;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using PER.Mensajeria.API.Canal;
+using PER.Mensajeria.Aplicacion.Archivos;
 using PER.Mensajeria.Aplicacion.ColaMensajeria.Salida;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.OrquestarMensajeContexto;
@@ -112,6 +114,7 @@ public class OrquestarMensajeContextoAplicacionTest
             new OrquestarMensajeContextoAplicacion(
                 unitOfWorkFactory,
                 contextoConversacion,
+                CrearPreparador(unitOfWorkFactory, registroLogger),
                 new RegistrarMensajeSalidaFallaPrueba(),
                 colaSalida,
                 logger);
@@ -921,9 +924,23 @@ public class OrquestarMensajeContextoAplicacionTest
         return new OrquestarMensajeContextoAplicacion(
             unitOfWorkFactory,
             contextoConversacionServicio,
+            CrearPreparador(unitOfWorkFactory, registroLogger),
             registrarMensajeSalidaAplicacion,
             colaSalida,
             logger);
+    }
+
+    private static IPrepararArchivosMensajeAplicacion CrearPreparador(
+        UnitOfWorkFactoryPrueba unitOfWorkFactory,
+        RegistroLoggerPrueba registroLogger)
+    {
+        return new PrepararArchivosMensajeAplicacion(
+            unitOfWorkFactory,
+            Array.Empty<IObtencionArchivoCanal>(),
+            Array.Empty<IAlmacenamientoArchivosMensajeria>(),
+            new ConfiguracionPreparacionArchivos(),
+            TimeProvider.System,
+            new LoggerPrueba<PrepararArchivosMensajeAplicacion>(registroLogger));
     }
 
     private static MensajeSalienteContexto CrearMensajeSalienteDesdeEntrada(DAOMensaje mensajeEntrada)

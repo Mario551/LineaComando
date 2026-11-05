@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using PER.Mensajeria.Entidad.DTO.IntencionOpenRouter;
 
@@ -9,6 +10,15 @@ namespace PER.Mensajeria.Aplicacion.Contexto.IntencionOpenRouter;
 public class OpenRouterCliente : IOpenRouterCliente
 {
     private const string RutaChat = "chat/completions";
+    private const string MarcadorBytesOmitidos = " bytes omitidos";
+
+    private static readonly Regex PatronDataUrl = new(
+        "data:(?<mime>[^;\"]+);base64,(?<datos>[A-Za-z0-9+/=]+)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly Regex PatronAudioBase64 = new(
+        "\"data\":\"(?<datos>[A-Za-z0-9+/=]{128,})\"",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private readonly HttpClient httpClient;
     private readonly ILogger<OpenRouterCliente> logger;
@@ -28,6 +38,8 @@ public class OpenRouterCliente : IOpenRouterCliente
         ArgumentNullException.ThrowIfNull(solicitud);
 
         string solicitudJson = JsonSerializer.Serialize(solicitud, OpenRouterSerializacion.Opciones);
+        // La informacion tecnica no debe guardar el base64 completo de los medios.
+        string solicitudJsonRegistro = SanitizarBase64(solicitudJson);
         using HttpRequestMessage peticion = new(HttpMethod.Post, RutaChat)
         {
             Content = new StringContent(solicitudJson, Encoding.UTF8, "application/json")
@@ -51,7 +63,7 @@ public class OpenRouterCliente : IOpenRouterCliente
                     (int)respuestaHttp.StatusCode);
                 return ResultadoOpenRouterCliente.Fallo(
                     respuestaHttp.StatusCode,
-                    solicitudJson,
+                    solicitudJsonRegistro,
                     respuestaJson,
                     "OpenRouter devolvio JSON invalido.",
                     "invalid_json");
@@ -72,7 +84,7 @@ public class OpenRouterCliente : IOpenRouterCliente
                 return ResultadoOpenRouterCliente.Exito(
                     respuestaHttp.StatusCode,
                     respuesta,
-                    solicitudJson,
+                    solicitudJsonRegistro,
                     respuestaJson);
             }
 
@@ -90,7 +102,7 @@ public class OpenRouterCliente : IOpenRouterCliente
 
             return ResultadoOpenRouterCliente.Fallo(
                 respuestaHttp.StatusCode,
-                solicitudJson,
+                solicitudJsonRegistro,
                 respuestaJson,
                 mensaje,
                 tipoError,
@@ -105,7 +117,7 @@ public class OpenRouterCliente : IOpenRouterCliente
             logger.LogError(excepcion, "La solicitud a OpenRouter supero el timeout configurado.");
             return ResultadoOpenRouterCliente.Fallo(
                 null,
-                solicitudJson,
+                solicitudJsonRegistro,
                 string.Empty,
                 "La solicitud a OpenRouter supero el timeout configurado.",
                 "timeout");
@@ -115,7 +127,7 @@ public class OpenRouterCliente : IOpenRouterCliente
             logger.LogError(excepcion, "Fallo la comunicacion HTTP con OpenRouter.");
             return ResultadoOpenRouterCliente.Fallo(
                 excepcion.StatusCode,
-                solicitudJson,
+                solicitudJsonRegistro,
                 string.Empty,
                 excepcion.Message,
                 "http_request_error");
@@ -132,6 +144,42 @@ public class OpenRouterCliente : IOpenRouterCliente
         return JsonSerializer.Deserialize<DTOOpenRouterRespuestaChat>(
             respuestaJson,
             OpenRouterSerializacion.Opciones);
+    }
+
+    private static string SanitizarBase64(string solicitudJson)
+    {
+        if (!solicitudJson.Contains(";base64,", StringComparison.Ordinal)
+            && !solicitudJson.Contains("\"data\":\"", StringComparison.Ordinal))
+        {
+            return solicitudJson;
+        }
+
+        string sinDataUrl = PatronDataUrl.Replace(
+            solicitudJson,
+            coincidencia => string.Concat(
+                "data:",
+                coincidencia.Groups["mime"].Value,
+                ";base64,",
+                CalcularBytesBase64(coincidencia.Groups["datos"].Value).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                MarcadorBytesOmitidos));
+
+        return PatronAudioBase64.Replace(
+            sinDataUrl,
+            coincidencia => string.Concat(
+                "\"data\":\"",
+                CalcularBytesBase64(coincidencia.Groups["datos"].Value).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                MarcadorBytesOmitidos,
+                "\""));
+    }
+
+    private static long CalcularBytesBase64(string datos)
+    {
+        int relleno = datos.EndsWith("==", StringComparison.Ordinal)
+            ? 2
+            : datos.EndsWith('=')
+                ? 1
+                : 0;
+        return (datos.Length / 4L * 3L) - relleno;
     }
 
     private static string? ObtenerTipoError(DTOOpenRouterError? error)

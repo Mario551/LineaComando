@@ -1,6 +1,8 @@
 using AplicacionTest.Infraestructura;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using PER.Mensajeria.API.Canal;
+using PER.Mensajeria.Aplicacion.Archivos;
 using PER.Mensajeria.Aplicacion.ColaMensajeria.Salida;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
@@ -128,6 +130,13 @@ public class ContextoConversacionServicioSalidaInvalidaBaseDatosTest
         OrquestarMensajeContextoAplicacion orquestador = new(
             unitOfWorkFactory,
             servicio,
+            new PrepararArchivosMensajeAplicacion(
+                unitOfWorkFactory,
+                Array.Empty<IObtencionArchivoCanal>(),
+                Array.Empty<IAlmacenamientoArchivosMensajeria>(),
+                new ConfiguracionPreparacionArchivos(),
+                TimeProvider.System,
+                new LoggerPrueba<PrepararArchivosMensajeAplicacion>(registroLogger)),
             new RegistrarMensajeSalidaAplicacion(unitOfWorkFactory),
             new ColaEventosMensajeriaSalidaServicio(),
             new LoggerPrueba<OrquestarMensajeContextoAplicacion>(registroLogger));

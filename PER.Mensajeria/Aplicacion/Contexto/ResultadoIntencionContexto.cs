@@ -13,6 +13,7 @@ public sealed class ResultadoIntencionContexto
     public string? CodigoComando { get; private set; }
     public string? ToolCallID { get; private set; }
     public int? CiclosHaciaAtras { get; private set; }
+    public long? IDArchivo { get; private set; }
     public Dictionary<string, string> ParametrosComando { get; private set; } = [];
     public List<MensajeSalienteContexto> MensajesSalientes { get; private set; } = [];
     public IReadOnlyList<string> ErroresValidacionSalida { get; private set; } = [];
@@ -84,6 +85,25 @@ public sealed class ResultadoIntencionContexto
             InformacionTecnicaLlamadaIA = informacionTecnicaLlamadaIA,
             ContenidoDecision = contenidoDecision,
             CiclosHaciaAtras = ciclosHaciaAtras,
+            ToolCallID = toolCallID
+        };
+    }
+
+    public static ResultadoIntencionContexto VerArchivo(
+        InformacionTecnicaLlamadaIAContexto informacionTecnicaLlamadaIA,
+        string contenidoDecision,
+        long idArchivo,
+        string? toolCallID = null)
+    {
+        ValidarContrato(informacionTecnicaLlamadaIA, contenidoDecision);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(idArchivo);
+
+        return new ResultadoIntencionContexto
+        {
+            TipoAccion = AccionContextoTipo.VerArchivo,
+            InformacionTecnicaLlamadaIA = informacionTecnicaLlamadaIA,
+            ContenidoDecision = contenidoDecision,
+            IDArchivo = idArchivo,
             ToolCallID = toolCallID
         };
     }

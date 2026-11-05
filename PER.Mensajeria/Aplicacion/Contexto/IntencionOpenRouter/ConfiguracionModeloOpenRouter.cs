@@ -37,6 +37,12 @@ public abstract class ConfiguracionModeloOpenRouter
     public int MaximoLlamadasCompactacion { get; set; } = 32;
 
     /// <summary>
+    /// Tamano maximo del contenido de un archivo para adjuntarlo a la IA. Los
+    /// archivos mayores se omiten y se registran en el log.
+    /// </summary>
+    public long TamanoMaximoBytesIA { get; set; } = SeleccionAdjuntosEntradaIA.TamanoMaximoBytesPorDefecto;
+
+    /// <summary>
     /// Tipos de contenido que el modelo acepta como entrada. El texto siempre
     /// esta soportado; el host puede ajustar estos valores al configurar el
     /// modelo.

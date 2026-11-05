@@ -38,6 +38,11 @@ public class TipoNotificacionAdministradorConfiguracion
                 {
                     ID = "limite_iteraciones_alcanzado",
                     Descripcion = "Límite de iteraciones alcanzado"
+                },
+                new DAOTipoNotificacionAdministrador
+                {
+                    ID = "envio_multimedia_fallido",
+                    Descripcion = "Envío multimedia fallido"
                 });
         }
     }

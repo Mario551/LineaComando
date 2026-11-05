@@ -3,6 +3,8 @@ using AplicacionTest.Infraestructura;
 using Microsoft.EntityFrameworkCore;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
+using PER.Mensajeria.Aplicacion.Contexto.Multimedia;
+using PER.Mensajeria.Core.Multimedia;
 using PER.Mensajeria.Datos.Contexto;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.DTO;
@@ -212,12 +214,245 @@ public class EjecucionComandoContextoAplicacionTest
 
     private static EjecucionComandoContextoAplicacion CrearAplicacion(
         ContextoEjecucionPrueba contextoPrueba,
-        IEjecutorComandoContextoServicio ejecutor)
+        IEjecutorComandoContextoServicio ejecutor,
+        IRegistroProveedoresUrlMultimedia? registroProveedoresUrlMultimedia = null,
+        ConfiguracionMultimediaComando? configuracionMultimediaComando = null)
     {
         return new EjecucionComandoContextoAplicacion(
             contextoPrueba.UnitOfWorkFactory,
             ejecutor,
-            contextoPrueba.RegistrarContextoIAAplicacion);
+            contextoPrueba.RegistrarContextoIAAplicacion,
+            registroProveedoresUrlMultimedia,
+            configuracionMultimediaComando);
+    }
+
+    public static IEnumerable<object[]> MotoresYErroresForma1
+    {
+        get
+        {
+            foreach (object[] motor in BaseDatosPrueba.Motores)
+            {
+                yield return [motor[0], "ids-repetidos"];
+                yield return [motor[0], "proveedor-inexistente"];
+                yield return [motor[0], "demasiados-elementos"];
+            }
+        }
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task FinalizarComando_Forma1_DebeGuardarJson(MotorBaseDatosPrueba motor)
+    {
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        ContextoEjecucionPrueba contextoPrueba = await CrearContextoPruebaAsync(baseDatos);
+        RegistroProveedoresUrlMultimedia registro = new();
+        registro.Registrar("catalogo");
+        ResultadoMultimediaComando multimedia = CrearResultadoMultimedia(1);
+        EjecutorComandoContextoServicioFake ejecutor = new(
+            EstadoEjecucionComandoExternaContextoTipo.Pendiente,
+            ResultadoComandoContexto.ExitoMultimedia(
+                multimedia,
+                JsonSerializer.Serialize(multimedia)));
+        EjecucionComandoContextoAplicacion aplicacion = CrearAplicacion(
+            contextoPrueba,
+            ejecutor,
+            registro);
+
+        ResultadoEjecucionComandoContexto? resultado = await aplicacion.ReanudarActivaAsync(
+            contextoPrueba.Solicitud,
+            [contextoPrueba.Comando],
+            CancellationToken.None);
+
+        Assert.NotNull(resultado);
+        Assert.True(resultado.Resultado.Exitoso);
+
+        await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
+        DAOMetadataEntradaContextoIA entrada = await contexto.MetadataEntradasContextoIA
+            .AsNoTracking()
+            .SingleAsync(entradaActual => entradaActual.ID == resultado.MetadataEntradaResultado!.ID);
+        Assert.Contains("SKU-1", entrada.Contenido);
+        Assert.Contains("catalogo/sku-1", entrada.Contenido);
+        Assert.DoesNotContain("http", entrada.Contenido);
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(MotoresYErroresForma1))]
+    public async Task FinalizarComando_Forma1Invalida_DebeFallar(
+        MotorBaseDatosPrueba motor,
+        string escenario)
+    {
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        ContextoEjecucionPrueba contextoPrueba = await CrearContextoPruebaAsync(baseDatos);
+        RegistroProveedoresUrlMultimedia registro = new();
+        registro.Registrar("catalogo");
+        ConfiguracionMultimediaComando configuracion = new();
+        ResultadoMultimediaComando multimedia = escenario switch
+        {
+            "ids-repetidos" => CrearResultadoConIdentificadores("SKU-1", "SKU-1"),
+            "proveedor-inexistente" => CrearResultadoConProveedor("otro"),
+            _ => CrearResultadoMultimedia(2)
+        };
+        if (escenario == "demasiados-elementos")
+        {
+            configuracion.MaximoElementosPorResultado = 1;
+        }
+
+        EjecutorComandoContextoServicioFake ejecutor = new(
+            EstadoEjecucionComandoExternaContextoTipo.Pendiente,
+            ResultadoComandoContexto.ExitoMultimedia(
+                multimedia,
+                JsonSerializer.Serialize(multimedia)));
+        EjecucionComandoContextoAplicacion aplicacion = CrearAplicacion(
+            contextoPrueba,
+            ejecutor,
+            registro,
+            configuracion);
+
+        ResultadoEjecucionComandoContexto? resultado = await aplicacion.ReanudarActivaAsync(
+            contextoPrueba.Solicitud,
+            [contextoPrueba.Comando],
+            CancellationToken.None);
+
+        Assert.NotNull(resultado);
+        Assert.False(resultado.Resultado.Exitoso);
+        await AssertIntentosAsync(
+            baseDatos,
+            contextoPrueba.Solicitud.IDProcesamientoInternoMensaje,
+            1,
+            "fallida");
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task FinalizarComando_Forma2_DebeRegistrarSalidasYResumen(MotorBaseDatosPrueba motor)
+    {
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        ContextoEjecucionPrueba contextoPrueba = await CrearContextoPruebaAsync(baseDatos);
+        RegistroProveedoresUrlMultimedia registro = new();
+        registro.Registrar("catalogo");
+        RespuestaMultimediaComando respuesta = new()
+        {
+            ResumenParaIA = "Se enviaron dos mensajes al cliente.",
+            Mensajes =
+            [
+                new MensajeMultimediaComando { Texto = "Aqui tienes el catalogo" },
+                new MensajeMultimediaComando
+                {
+                    Elemento = new ElementoMultimedia
+                    {
+                        Identificador = "SKU-1",
+                        TipoContenido = TipoContenidoMultimedia.ImagenJpeg,
+                        Referencia = new ReferenciaMultimedia { Clave = "catalogo/sku-1" },
+                        Descripcion = "Gafas",
+                        Pie = "Ref. 123"
+                    }
+                }
+            ]
+        };
+        EjecutorComandoContextoServicioFake ejecutor = new(
+            EstadoEjecucionComandoExternaContextoTipo.Pendiente,
+            ResultadoComandoContexto.ExitoRespuestaMultimedia(
+                respuesta,
+                JsonSerializer.Serialize(respuesta)));
+        EjecucionComandoContextoAplicacion aplicacion = CrearAplicacion(
+            contextoPrueba,
+            ejecutor,
+            registro);
+
+        ResultadoEjecucionComandoContexto? resultado = await aplicacion.ReanudarActivaAsync(
+            contextoPrueba.Solicitud,
+            [contextoPrueba.Comando],
+            CancellationToken.None);
+
+        Assert.NotNull(resultado);
+        Assert.True(resultado.Resultado.Exitoso);
+
+        await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
+        DAOMetadataEntradaContextoIA entrada = await contexto.MetadataEntradasContextoIA
+            .AsNoTracking()
+            .SingleAsync(entradaActual => entradaActual.ID == resultado.MetadataEntradaResultado!.ID);
+        Assert.Equal(respuesta.ResumenParaIA, entrada.Contenido);
+
+        List<DAOMensaje> salidas = await contexto.Mensajes
+            .AsNoTracking()
+            .Where(mensaje => mensaje.IDDireccionMensaje == "salida")
+            .OrderBy(mensaje => mensaje.ID)
+            .ToListAsync();
+        Assert.Equal(2, salidas.Count);
+        Assert.Equal("texto", salidas[0].IDTipoMensaje);
+        Assert.Equal("Aqui tienes el catalogo", salidas[0].Contenido);
+        Assert.Equal("imagen", salidas[1].IDTipoMensaje);
+        Assert.Equal("Ref. 123", salidas[1].Contenido);
+
+        DAOArchivoMensaje archivo = await contexto.ArchivosMensaje
+            .AsNoTracking()
+            .SingleAsync();
+        Assert.Equal(TipoContenidoMultimedia.ImagenJpeg.Mime, archivo.IDTipoContenidoArchivo);
+        Assert.Equal("catalogo", archivo.ProveedorAlmacenamiento);
+        Assert.Equal("catalogo/sku-1", archivo.UbicacionArchivo);
+        Assert.Equal($"{entrada.ID}:SKU-1", archivo.IdentificadorExternoArchivo);
+        Assert.Equal("no_requerido", archivo.IDEstadoPreparacionArchivo);
+
+        List<DAOEnvioMensaje> envios = await contexto.EnviosMensaje
+            .AsNoTracking()
+            .ToListAsync();
+        Assert.Equal(2, envios.Count);
+        Assert.All(envios, envio => Assert.Equal("pendiente", envio.IDEstadoEnvioMensaje));
+    }
+
+    private static ResultadoMultimediaComando CrearResultadoMultimedia(int cantidad)
+    {
+        return new ResultadoMultimediaComando
+        {
+            Texto = "Estos son los elementos disponibles.",
+            VigenteHasta = DateTimeOffset.Now.AddHours(1),
+            Elementos = Enumerable.Range(1, cantidad)
+                .Select(indice => new ElementoMultimedia
+                {
+                    Identificador = $"SKU-{indice}",
+                    TipoContenido = TipoContenidoMultimedia.ImagenJpeg,
+                    Referencia = new ReferenciaMultimedia { Clave = $"catalogo/sku-{indice}" },
+                    Descripcion = "Gafas negras de sol",
+                    Pie = "Ref. 123"
+                })
+                .ToList()
+        };
+    }
+
+    private static ResultadoMultimediaComando CrearResultadoConIdentificadores(
+        params string[] identificadores)
+    {
+        return new ResultadoMultimediaComando
+        {
+            Elementos = identificadores
+                .Select(identificador => new ElementoMultimedia
+                {
+                    Identificador = identificador,
+                    TipoContenido = TipoContenidoMultimedia.ImagenJpeg,
+                    Referencia = new ReferenciaMultimedia { Clave = "catalogo/sku" }
+                })
+                .ToList()
+        };
+    }
+
+    private static ResultadoMultimediaComando CrearResultadoConProveedor(string proveedor)
+    {
+        return new ResultadoMultimediaComando
+        {
+            Elementos =
+            [
+                new ElementoMultimedia
+                {
+                    Identificador = "SKU-1",
+                    TipoContenido = TipoContenidoMultimedia.ImagenJpeg,
+                    Referencia = new ReferenciaMultimedia
+                    {
+                        Proveedor = proveedor,
+                        Clave = "catalogo/sku-1"
+                    }
+                }
+            ]
+        };
     }
 
     private static async Task<ContextoEjecucionPrueba> CrearContextoPruebaAsync(

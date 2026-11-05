@@ -26,4 +26,10 @@ public sealed class ConfiguracionIntencionOpenCode
     /// el host puede ampliarlas al configurar la intencion.
     /// </summary>
     public CapacidadesModeloIA Capacidades { get; } = new();
+
+    /// <summary>
+    /// Tamano maximo del contenido de un archivo para adjuntarlo a la IA. Los
+    /// archivos mayores se omiten y se registran en el log.
+    /// </summary>
+    public long TamanoMaximoBytesIA { get; set; } = SeleccionAdjuntosEntradaIA.TamanoMaximoBytesPorDefecto;
 }

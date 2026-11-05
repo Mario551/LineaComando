@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using PER.Mensajeria.API.Comunicacion;
 using PER.Mensajeria.Aplicacion.CargarEventosMensajeriaSalidaPendientes;
 using PER.Mensajeria.Aplicacion.ColaMensajeria.Salida;
+using PER.Mensajeria.Aplicacion.EnvioMultimedia;
 using PER.Mensajeria.Entidad.DTO;
 using PER.Mensajeria.Servicio.Mensaje;
 
@@ -22,6 +23,7 @@ public class MensajeriaWorker : BackgroundService
     private readonly IColaEventosMensajeriaSalidaServicio colaEventosMensajeriaSalidaServicio;
     private readonly IServiceScopeFactory serviceScopeFactory;
     private readonly ILogger<MensajeriaWorker> logger;
+    private readonly IPreparadorUrlMultimediaEnvio? preparadorUrlMultimediaEnvio;
 
     public MensajeriaWorker(
         IRecepcionMensajeriaAPI recepcionMensajeriaAPI,
@@ -29,7 +31,8 @@ public class MensajeriaWorker : BackgroundService
         IMensajeServicio mensajeServicio,
         IColaEventosMensajeriaSalidaServicio colaEventosMensajeriaSalidaServicio,
         IServiceScopeFactory serviceScopeFactory,
-        ILogger<MensajeriaWorker> logger)
+        ILogger<MensajeriaWorker> logger,
+        IPreparadorUrlMultimediaEnvio? preparadorUrlMultimediaEnvio = null)
     {
         this.recepcionMensajeriaAPI = recepcionMensajeriaAPI;
         List<IEnvioMensajeriaAPI> envios = enviosMensajeriaAPI.Distinct().ToList();
@@ -44,6 +47,7 @@ public class MensajeriaWorker : BackgroundService
         this.colaEventosMensajeriaSalidaServicio = colaEventosMensajeriaSalidaServicio;
         this.serviceScopeFactory = serviceScopeFactory;
         this.logger = logger;
+        this.preparadorUrlMultimediaEnvio = preparadorUrlMultimediaEnvio;
     }
 
     public async Task EjecutarEntradaAsync(CancellationToken cancellationToken)
@@ -114,6 +118,41 @@ public class MensajeriaWorker : BackgroundService
     {
         ArgumentNullException.ThrowIfNull(mensaje);
 
+        bool esMultimedia = PreparadorUrlMultimediaEnvio.EsMensajeConMultimedia(mensaje);
+
+        if (preparadorUrlMultimediaEnvio is not null)
+        {
+            ResultadoPreparacionUrlMultimedia preparacion;
+            try
+            {
+                preparacion = await preparadorUrlMultimediaEnvio.PrepararAsync(
+                    mensaje,
+                    cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception excepcion)
+            {
+                if (!esMultimedia)
+                {
+                    throw;
+                }
+
+                preparacion = ResultadoPreparacionUrlMultimedia.Fallida(excepcion.Message);
+            }
+
+            if (!preparacion.Correcta)
+            {
+                await ProcesarFalloEnvioMultimediaAsync(
+                    mensaje,
+                    preparacion.Error ?? "No se pudo preparar la URL del archivo multimedia.",
+                    cancellationToken);
+                return;
+            }
+        }
+
         DTOResultadoEnvioMensaje resultado;
 
         try
@@ -142,11 +181,24 @@ public class MensajeriaWorker : BackgroundService
         }
         catch (Exception excepcion)
         {
-            logger.LogError(
-                excepcion,
-                "Error enviando mensaje por la comunicacion externa. IDEnvioMensaje={IDEnvioMensaje}",
-                mensaje.IDEnvioMensaje);
+            if (!esMultimedia)
+            {
+                logger.LogError(
+                    excepcion,
+                    "Error enviando mensaje por la comunicacion externa. IDEnvioMensaje={IDEnvioMensaje}",
+                    mensaje.IDEnvioMensaje);
+            }
+
             resultado = CrearResultadoFallido(mensaje.IDEnvioMensaje, excepcion.Message);
+        }
+
+        if (resultado.Estado == EstadoFallido && esMultimedia)
+        {
+            await ProcesarFalloEnvioMultimediaAsync(
+                mensaje,
+                resultado.Error ?? "Error al enviar el mensaje multimedia.",
+                cancellationToken);
+            return;
         }
 
         try
@@ -162,6 +214,73 @@ public class MensajeriaWorker : BackgroundService
             logger.LogError(
                 excepcion,
                 "No se pudo confirmar el resultado del envio. Se volvera a publicar. IDEnvioMensaje={IDEnvioMensaje}",
+                mensaje.IDEnvioMensaje);
+            colaEventosMensajeriaSalidaServicio.Publicar(new EventoMensajeriaSalida
+            {
+                IDEnvioMensaje = mensaje.IDEnvioMensaje,
+                FechaCreacion = DateTime.Now
+            });
+            await Task.Delay(EsperaReintento, cancellationToken);
+        }
+    }
+
+    private async Task ProcesarFalloEnvioMultimediaAsync(
+        DTOEnvioMensajePendiente mensaje,
+        string error,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using AsyncServiceScope alcance = serviceScopeFactory.CreateAsyncScope();
+            IRegistrarFalloEnvioMultimediaAplicacion registrarFallo = alcance.ServiceProvider
+                .GetRequiredService<IRegistrarFalloEnvioMultimediaAplicacion>();
+            ResultadoRegistroFalloEnvioMultimedia resultado = await registrarFallo.EjecutarAsync(
+                mensaje,
+                error,
+                cancellationToken);
+
+            if (resultado.YaResuelto)
+            {
+                logger.LogInformation(
+                    "El envio multimedia ya no estaba pendiente; no se reintenta. IDEnvioMensaje={IDEnvioMensaje}",
+                    mensaje.IDEnvioMensaje);
+                return;
+            }
+
+            if (resultado.Reintentar)
+            {
+                logger.LogWarning(
+                    "Fallo al enviar multimedia. Se reintentara al final de la cola. "
+                    + "IDEnvioMensaje={IDEnvioMensaje}, Intento={Intento}, Error={Error}",
+                    mensaje.IDEnvioMensaje,
+                    resultado.Intentos,
+                    error);
+
+                colaEventosMensajeriaSalidaServicio.Publicar(new EventoMensajeriaSalida
+                {
+                    IDEnvioMensaje = mensaje.IDEnvioMensaje,
+                    FechaCreacion = DateTime.Now
+                });
+                return;
+            }
+
+            logger.LogError(
+                "El envio multimedia quedo fallido tras {Intentos} intentos. "
+                + "IDEnvioMensaje={IDEnvioMensaje}, Error={Error}",
+                resultado.Intentos,
+                mensaje.IDEnvioMensaje,
+                error);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception excepcion)
+        {
+            logger.LogError(
+                excepcion,
+                "No se pudo registrar el fallo del envio multimedia. Se volvera a publicar. "
+                + "IDEnvioMensaje={IDEnvioMensaje}",
                 mensaje.IDEnvioMensaje);
             colaEventosMensajeriaSalidaServicio.Publicar(new EventoMensajeriaSalida
             {

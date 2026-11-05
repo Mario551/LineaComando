@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using PER.Comandos.LineaComandos.Builder;
+using PER.Mensajeria.Builder.Multimedia;
 using PER.Mensajeria.Datos.Esquema;
 
 namespace PER.Mensajeria.Builder;
@@ -24,9 +25,12 @@ public static class MensajeriaBuilderExtension
             HeredarBaseDatosLineaComando(lineaComandoBuilder, builder);
         }
 
-        lineaComandoBuilder.AgregarInicializadorExterno((proveedor, _, cancellationToken) =>
-            proveedor.GetRequiredService<IInicializadorEsquemaMensajeria>()
-                .InicializarAsync(cancellationToken));
+        lineaComandoBuilder.AgregarInicializadorExterno(async (proveedor, _, cancellationToken) =>
+        {
+            VerificacionArranqueMultimedia.Verificar(proveedor);
+            await proveedor.GetRequiredService<IInicializadorEsquemaMensajeria>()
+                .InicializarAsync(cancellationToken);
+        });
 
         return lineaComandoBuilder;
     }

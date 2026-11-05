@@ -9,6 +9,13 @@ public class MensajeSalienteContexto
     public string? TelefonoDestino { get; set; }
     public string? Contenido { get; set; }
     public DateTime FechaMensaje { get; set; }
+
+    /// <summary>Identificador del elemento multimedia elegido por la IA, si aplica.</summary>
+    public string? IdentificadorMultimedia { get; set; }
+
+    /// <summary>Comentario que la IA acompana al elemento multimedia, si lo hay.</summary>
+    public string? ComentarioMultimedia { get; set; }
+
     public List<ArchivoMensajeContexto> Archivos { get; set; } = [];
     public MensajeInteractivoSalienteContexto? Interactivo { get; set; }
     public List<OpcionMensajeSalienteContexto> Opciones { get; set; } = [];
