@@ -366,7 +366,6 @@ public class IntencionOpenCodeTest
         "{\"accion\":\"consultar_mensajes_linea_anterior\",\"ciclosHaciaAtras\":0}",
         "entera positiva")]
     [InlineData("no-es-json", "JSON")]
-    [InlineData("", "parte de texto")]
     public void InterpretarDecision_ContenidoInvalido_DebeRetornarError(
         string contenido,
         string textoEsperado)
@@ -385,6 +384,54 @@ public class IntencionOpenCodeTest
             textoEsperado,
             resultado.Error,
             StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void AdaptadorOpenCode_RespuestaVacia_DebeSerSalidaInvalida(
+        string? contenido)
+    {
+        OpenCodeAgenteAdaptador adaptador = CrearAdaptador();
+
+        ResultadoIntencionContexto resultado =
+            adaptador.InterpretarDecision(
+                CrearSolicitudIntencion(),
+                CrearRespuestaExitosa(contenido));
+
+        Assert.Equal(
+            AccionContextoTipo.SalidaInvalida,
+            resultado.TipoAccion);
+        Assert.Contains(
+            "La respuesta llegó vacía",
+            resultado.Error,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            resultado.ErroresValidacionSalida,
+            error => error.Contains(
+                "La respuesta llegó vacía",
+                StringComparison.Ordinal));
+        Assert.False(string.IsNullOrWhiteSpace(resultado.ContenidoDecision));
+    }
+
+    [Fact]
+    public void AdaptadorOpenCode_ContenidoVacioTrasLimpiarJson_DebeSerSalidaInvalida()
+    {
+        OpenCodeAgenteAdaptador adaptador = CrearAdaptador();
+
+        ResultadoIntencionContexto resultado =
+            adaptador.InterpretarDecision(
+                CrearSolicitudIntencion(),
+                CrearRespuestaExitosa("```\n```"));
+
+        Assert.Equal(
+            AccionContextoTipo.SalidaInvalida,
+            resultado.TipoAccion);
+        Assert.Contains(
+            "La respuesta llegó vacía",
+            resultado.Error,
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -984,7 +1031,7 @@ public class IntencionOpenCodeTest
 
     private static ResultadoOpenCodeCliente<DTOOpenCodeRespuestaMensaje>
         CrearRespuestaExitosa(
-            string contenido,
+            string? contenido,
             string idMensaje = "msg-assistant")
     {
         DTOOpenCodeRespuestaMensaje respuesta = new()

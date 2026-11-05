@@ -494,6 +494,69 @@ public class IntencionOpenRouterMiniMaxTest
         Assert.Equal("stop", resultado.InformacionTecnicaLlamadaIA.FinishReason);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void AdaptadorOpenRouter_RespuestaVacia_DebeSerSalidaInvalida(string? contenido)
+    {
+        MiniMaxOpenRouterAdaptador adaptador = CrearAdaptador();
+
+        ResultadoIntencionContexto resultado = adaptador.InterpretarDecision(
+            CrearSolicitudIntencion(),
+            CrearRespuestaTerminal(contenido));
+
+        Assert.Equal(AccionContextoTipo.SalidaInvalida, resultado.TipoAccion);
+        Assert.Contains("La respuesta llegó vacía", resultado.Error, StringComparison.Ordinal);
+        Assert.Contains(
+            resultado.ErroresValidacionSalida,
+            error => error.Contains("La respuesta llegó vacía", StringComparison.Ordinal));
+        Assert.Equal("stop", resultado.InformacionTecnicaLlamadaIA.FinishReason);
+    }
+
+    [Fact]
+    public void AdaptadorOpenRouter_ContenidoVacioTrasLimpiarJson_DebeSerSalidaInvalida()
+    {
+        MiniMaxOpenRouterAdaptador adaptador = CrearAdaptador();
+
+        ResultadoIntencionContexto resultado = adaptador.InterpretarDecision(
+            CrearSolicitudIntencion(),
+            CrearRespuestaTerminal("```\n```"));
+
+        Assert.Equal(AccionContextoTipo.SalidaInvalida, resultado.TipoAccion);
+        Assert.Contains("La respuesta llegó vacía", resultado.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AdaptadorOpenRouter_HistorialConRespuestaVacia_DebeSerValido()
+    {
+        MiniMaxOpenRouterAdaptador adaptador = CrearAdaptador();
+        SolicitudIntencionContexto solicitud = CrearSolicitudIntencion();
+        solicitud.MetadataEntradasContextoIA =
+        [
+            CrearEntrada(1, "user", "mensaje_entrada", "Consulta el pedido 54013"),
+            CrearEntrada(2, "assistant", "respuesta_final", string.Empty),
+            CrearEntrada(
+                3,
+                "user",
+                "resultado_validacion_salida",
+                "La respuesta no se envió porque no cumple el protocolo. Corrige estos errores y vuelve a responder:\n"
+                    + "- La respuesta llegó vacía. Responde con una acción válida en JSON (responder, no_responder o una herramienta).")
+        ];
+
+        DTOOpenRouterSolicitudChat resultado = adaptador.CrearSolicitudDecision(solicitud);
+
+        List<DTOOpenRouterMensaje> mensajes = resultado.Mensajes.Skip(1).ToList();
+        Assert.Equal(["user", "assistant", "user"], mensajes.Select(mensaje => mensaje.Rol));
+        Assert.Contains("(respuesta vacía)", mensajes[1].Contenido);
+        Assert.Contains("RESULTADO_VALIDACION_SALIDA", mensajes[2].Contenido);
+        Assert.Contains("La respuesta llegó vacía", mensajes[2].Contenido);
+        Assert.All(
+            resultado.Mensajes.Where(mensaje => mensaje.Rol == "assistant"),
+            mensaje => Assert.False(
+                string.IsNullOrWhiteSpace(ObtenerCuerpoMensaje(mensaje.Contenido))));
+    }
+
     [Fact]
     public void AdaptadorOpenRouter_JsonRoto_SigueSiendoError()
     {
@@ -883,6 +946,19 @@ public class IntencionOpenRouterMiniMaxTest
         return contenido[(saltoLinea + 1)..];
     }
 
+    private static string? ObtenerCuerpoMensaje(string? contenido)
+    {
+        if (contenido is null)
+        {
+            return null;
+        }
+
+        int saltoLinea = contenido.IndexOf('\n');
+        return saltoLinea < 0
+            ? contenido
+            : contenido[(saltoLinea + 1)..];
+    }
+
     private static ResultadoOpenRouterCliente CrearRespuestaTool(
         string id,
         string nombre,
@@ -943,7 +1019,7 @@ public class IntencionOpenRouterMiniMaxTest
             "{\"response\":true}");
     }
 
-    private static ResultadoOpenRouterCliente CrearRespuestaTerminal(string contenido)
+    private static ResultadoOpenRouterCliente CrearRespuestaTerminal(string? contenido)
     {
         DTOOpenRouterRespuestaChat respuesta = new()
         {

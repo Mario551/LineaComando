@@ -15,6 +15,9 @@ public class MiniMaxOpenRouterAdaptador : IOpenRouterModeloAdaptador
     private const string TipoResultadoConsultaMensajesLineaAnterior = "resultado_consulta_mensajes_linea_anterior";
     private const string TipoResultadoValidacionSalida = "resultado_validacion_salida";
     private const string PrefijoResultadoValidacionSalida = "RESULTADO_VALIDACION_SALIDA";
+    private const string ErrorRespuestaVacia = "La respuesta llegó vacía. Responde con una acción válida en JSON (responder, no_responder o una herramienta).";
+    // La API no admite mensajes assistant con contenido vacio en el historial; se registra un marcador.
+    private const string MarcadorRespuestaVacia = "(respuesta vacía)";
 
     private readonly ConfiguracionMiniMaxOpenRouter configuracion;
     private readonly ILectorMensajesSalientes lectorMensajesSalientes;
@@ -382,10 +385,16 @@ public class MiniMaxOpenRouterAdaptador : IOpenRouterModeloAdaptador
         MetadataEntradaContextoIA entrada,
         IReadOnlyDictionary<string, ComandoContexto> comandosPorHerramienta)
     {
+        string contenidoEntrada = CrearContenidoContexto(entrada);
+        if (entrada.IDRolContextoIA == "assistant" && string.IsNullOrWhiteSpace(contenidoEntrada))
+        {
+            contenidoEntrada = MarcadorRespuestaVacia;
+        }
+
         DTOOpenRouterMensaje mensaje = new()
         {
             Rol = entrada.IDRolContextoIA,
-            Contenido = FormatearContenidoConFecha(entrada.FechaEntrada, CrearContenidoContexto(entrada)),
+            Contenido = FormatearContenidoConFecha(entrada.FechaEntrada, contenidoEntrada),
             IDLlamadaHerramienta = entrada.IDRolContextoIA == "tool"
                 ? entrada.ToolCallID
                 : null
@@ -572,14 +581,14 @@ public class MiniMaxOpenRouterAdaptador : IOpenRouterModeloAdaptador
         string? contenido,
         InformacionTecnicaLlamadaIAContexto metadata)
     {
-        if (string.IsNullOrWhiteSpace(contenido))
+        string contenidoLimpio = LimpiarJson(contenido);
+        if (string.IsNullOrWhiteSpace(contenidoLimpio))
         {
-            return CrearErrorDecision(metadata, "OpenRouter no devolvio content ni tool_calls.");
+            return CrearSalidaInvalidaRespuestaVacia(metadata);
         }
 
         try
         {
-            string contenidoLimpio = LimpiarJson(contenido);
             using JsonDocument documento = JsonDocument.Parse(contenidoLimpio);
             JsonElement raiz = documento.RootElement;
             string accion = LeerString(raiz, "accion").ToLowerInvariant();
@@ -660,6 +669,16 @@ public class MiniMaxOpenRouterAdaptador : IOpenRouterModeloAdaptador
         string contenido = JsonSerializer.Serialize(new { accion = "error", error });
         metadata.Content = contenido;
         return ResultadoIntencionContexto.ConError(metadata, contenido, error);
+    }
+
+    private static ResultadoIntencionContexto CrearSalidaInvalidaRespuestaVacia(
+        InformacionTecnicaLlamadaIAContexto metadata)
+    {
+        metadata.Error = ErrorRespuestaVacia;
+        return ResultadoIntencionContexto.SalidaInvalida(
+            metadata,
+            MarcadorRespuestaVacia,
+            [ErrorRespuestaVacia]);
     }
 
     private static bool EsLimiteVentana(ResultadoOpenRouterCliente resultado)

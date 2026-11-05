@@ -1,7 +1,11 @@
 using AplicacionTest.Infraestructura;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using PER.Mensajeria.Aplicacion.ColaMensajeria.Salida;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
+using PER.Mensajeria.Aplicacion.OrquestarMensajeContexto;
+using PER.Mensajeria.Aplicacion.RegistrarMensajeSalida;
 using PER.Mensajeria.Datos.Contexto;
 using PER.Mensajeria.Entidad.DAO;
 
@@ -103,6 +107,124 @@ public class ContextoConversacionServicioSalidaInvalidaBaseDatosTest
         Assert.Equal(3, validaciones.Count);
     }
 
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task RespuestaVacia_DebeVolverAPedirYEnviar(
+        MotorBaseDatosPrueba motor)
+    {
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        (DAOMensaje mensaje, DAOProcesamientoInternoMensaje procesamiento) =
+            await baseDatos.CrearMensajeEntradaPendienteAsync();
+        SolicitudContextoConversacion solicitud = CrearSolicitud(mensaje, procesamiento);
+        IntencionContextoFake intencion = new(
+            CrearRespuestaVacia(),
+            CrearRespuestaValida());
+        ContextoConversacionServicio servicio = CrearServicio(
+            baseDatos,
+            intencion,
+            maximoIteraciones: 3);
+        UnitOfWorkFactoryPrueba unitOfWorkFactory = new(baseDatos);
+        RegistroLoggerPrueba registroLogger = new();
+        OrquestarMensajeContextoAplicacion orquestador = new(
+            unitOfWorkFactory,
+            servicio,
+            new RegistrarMensajeSalidaAplicacion(unitOfWorkFactory),
+            new ColaEventosMensajeriaSalidaServicio(),
+            new LoggerPrueba<OrquestarMensajeContextoAplicacion>(registroLogger));
+
+        ResultadoOrquestarMensajeContexto resultado = await orquestador.EjecutarAsync(
+            procesamiento.ID,
+            CancellationToken.None);
+
+        Assert.Equal(ResultadoOrquestarMensajeContextoTipo.Procesado, resultado.Tipo);
+        Assert.Equal(2, intencion.Llamadas.Count);
+
+        SolicitudIntencionContexto segundaLlamada = intencion.Llamadas[1];
+        Assert.Contains(
+            segundaLlamada.MetadataEntradasContextoIA,
+            entrada => entrada.IDTipoEntradaContextoIA == TipoEntradaResultadoValidacionSalida
+                && entrada.Contenido is not null
+                && entrada.Contenido.Contains("La respuesta llegó vacía", StringComparison.Ordinal));
+        Assert.Contains(
+            segundaLlamada.MetadataEntradasContextoIA,
+            entrada => entrada.IDRolContextoIA == "assistant"
+                && entrada.IDTipoEntradaContextoIA == "respuesta_final"
+                && !string.IsNullOrWhiteSpace(entrada.Contenido));
+
+        await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
+        DAOProcesamientoInternoMensaje procesamientoActualizado =
+            await contexto.ProcesamientosInternosMensaje
+                .SingleAsync(procesamientoActual => procesamientoActual.ID == procesamiento.ID);
+        List<DAOMetadataEntradaContextoIA> validaciones = await contexto
+            .MetadataEntradasContextoIA
+            .AsNoTracking()
+            .Where(entrada =>
+                entrada.IDLineaConversacion == solicitud.IDLineaConversacion
+                && entrada.IDTipoEntradaContextoIA == TipoEntradaResultadoValidacionSalida)
+            .ToListAsync();
+        List<DAOMetadataEntradaContextoIA> respuestasFinales = await contexto
+            .MetadataEntradasContextoIA
+            .AsNoTracking()
+            .Where(entrada =>
+                entrada.IDLineaConversacion == solicitud.IDLineaConversacion
+                && entrada.IDTipoEntradaContextoIA == "respuesta_final")
+            .OrderBy(entrada => entrada.Orden)
+            .ToListAsync();
+
+        Assert.Equal("procesado", procesamientoActualizado.IDEstadoProcesamientoInternoMensaje);
+        Assert.NotNull(procesamientoActualizado.FechaProcesado);
+        Assert.Single(validaciones);
+        Assert.Equal(2, respuestasFinales.Count);
+        Assert.Contains(
+            respuestasFinales,
+            entrada => entrada.Contenido is not null
+                && entrada.Contenido.Contains("respuesta valida", StringComparison.Ordinal));
+        Assert.All(
+            respuestasFinales,
+            entrada => Assert.False(string.IsNullOrWhiteSpace(entrada.Contenido)));
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task RespuestaVacia_Siempre_DebeTerminarEnLimite(
+        MotorBaseDatosPrueba motor)
+    {
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        (DAOMensaje mensaje, DAOProcesamientoInternoMensaje procesamiento) =
+            await baseDatos.CrearMensajeEntradaPendienteAsync();
+        SolicitudContextoConversacion solicitud = CrearSolicitud(mensaje, procesamiento);
+        IntencionContextoFake intencion = IntencionContextoFake.Siempre(
+            _ => CrearRespuestaVacia());
+        ContextoConversacionServicio servicio = CrearServicio(
+            baseDatos,
+            intencion,
+            maximoIteraciones: 3);
+
+        ResultadoContextoConversacion resultado = await servicio.ResolverAsync(
+            solicitud,
+            CancellationToken.None);
+
+        Assert.Equal(ResultadoContextoConversacionTipo.LimiteIteracionesAlcanzado, resultado.TipoResultado);
+        Assert.Equal(3, resultado.IteracionesRealizadas);
+        Assert.Equal(3, resultado.MaximoIteraciones);
+        Assert.Equal(3, intencion.Llamadas.Count);
+        Assert.Empty(resultado.MensajesSalientes);
+
+        await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
+        List<DAOMetadataEntradaContextoIA> validaciones = await contexto
+            .MetadataEntradasContextoIA
+            .AsNoTracking()
+            .Where(entrada =>
+                entrada.IDLineaConversacion == solicitud.IDLineaConversacion
+                && entrada.IDTipoEntradaContextoIA == TipoEntradaResultadoValidacionSalida)
+            .ToListAsync();
+
+        Assert.Equal(3, validaciones.Count);
+        Assert.All(
+            validaciones,
+            validacion => Assert.Contains("La respuesta llegó vacía", validacion.Contenido));
+    }
+
     private static ContextoConversacionServicio CrearServicio(
         BaseDatosPrueba baseDatos,
         IntencionContextoFake intencion,
@@ -144,6 +266,15 @@ public class ContextoConversacionServicioSalidaInvalidaBaseDatosTest
             IdentificadorExternoMensaje = mensaje.IdentificadorExternoMensaje,
             FechaMensaje = mensaje.FechaMensaje
         };
+    }
+
+    private static ResultadoIntencionContexto CrearRespuestaVacia()
+    {
+        const string error = "La respuesta llegó vacía. Responde con una acción válida en JSON (responder, no_responder o una herramienta).";
+        return ResultadoIntencionContexto.SalidaInvalida(
+            CrearInformacionTecnica(AccionContextoTipo.SalidaInvalida),
+            "(respuesta vacía)",
+            [error]);
     }
 
     private static ResultadoIntencionContexto CrearSalidaInvalida(string error)

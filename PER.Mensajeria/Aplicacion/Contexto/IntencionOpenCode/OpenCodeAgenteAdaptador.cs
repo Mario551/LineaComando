@@ -9,6 +9,8 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
 {
     private const string TipoResultadoValidacionSalida = "resultado_validacion_salida";
     private const string PrefijoResultadoValidacionSalida = "RESULTADO_VALIDACION_SALIDA";
+    private const string ErrorRespuestaVacia = "La respuesta llegó vacía. Responde con una acción válida en JSON (responder, no_responder o una herramienta).";
+    private const string MarcadorRespuestaVacia = "(respuesta vacía)";
 
     private readonly ConfiguracionIntencionOpenCode configuracion;
     private readonly ILectorMensajesSalientes lectorMensajesSalientes;
@@ -109,9 +111,7 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
         DTOOpenCodeRespuestaMensaje? respuesta = resultado.Respuesta;
         if (respuesta is null)
         {
-            return CrearErrorDecision(
-                informacionTecnica,
-                "OpenCode devolvio una respuesta vacia.");
+            return CrearSalidaInvalidaRespuestaVacia(informacionTecnica);
         }
 
         if (respuesta.Informacion.Error is not null)
@@ -146,9 +146,7 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
         string contenido = ObtenerContenido(respuesta.Partes);
         if (string.IsNullOrWhiteSpace(contenido))
         {
-            return CrearErrorDecision(
-                informacionTecnica,
-                "OpenCode no devolvio una parte de texto con la decision.");
+            return CrearSalidaInvalidaRespuestaVacia(informacionTecnica);
         }
 
         return InterpretarContenidoDecision(
@@ -408,6 +406,11 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
         try
         {
             string contenidoLimpio = LimpiarJson(contenido);
+            if (string.IsNullOrWhiteSpace(contenidoLimpio))
+            {
+                return CrearSalidaInvalidaRespuestaVacia(informacionTecnica);
+            }
+
             using JsonDocument documento =
                 JsonDocument.Parse(contenidoLimpio);
             JsonElement raiz = documento.RootElement;
@@ -642,6 +645,16 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
             informacionTecnica,
             contenido,
             error);
+    }
+
+    private static ResultadoIntencionContexto CrearSalidaInvalidaRespuestaVacia(
+        InformacionTecnicaLlamadaIAContexto informacionTecnica)
+    {
+        informacionTecnica.Error = ErrorRespuestaVacia;
+        return ResultadoIntencionContexto.SalidaInvalida(
+            informacionTecnica,
+            MarcadorRespuestaVacia,
+            [ErrorRespuestaVacia]);
     }
 
     private static ResultadoCompactacionOpenCode CrearErrorCompactacion(
