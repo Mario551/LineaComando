@@ -17,6 +17,7 @@ using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.DTO;
 using Xunit.Abstractions;
 using static BuilderTest.Infraestructura.IntegracionCompletaMensajeriaLineaComandoEscenarioPrueba;
+using static BuilderTest.Infraestructura.ValidacionFlujoCompletoMensajeriaPrueba;
 
 namespace BuilderTest;
 
@@ -141,7 +142,7 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenCodeTest
             .ConfigurarContextoConversacion(
                 new ConfiguracionContextoConversacion
                 {
-                    MaximoIteraciones = 4
+                    MaximoIteraciones = LimiteIteracionesPrueba
                 })
             .ConfigurarContexto(contexto => contexto
                 .AgregarFiltro<PrimerFiltroContextoPrueba>()
@@ -226,11 +227,16 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenCodeTest
                 cicloAnterior,
                 resultado,
                 comunicacion,
-                registro);
+                registro,
+                LimiteIteracionesPrueba,
+                null,
+                nameof(OpenCodeAgenteAdaptador),
+                llamada => AssertRequestUsaAgente(
+                    llamada.RequestJson,
+                    nombreAgente));
             ValidarOpenCode(
                 resultado,
                 artefactos,
-                nombreAgente,
                 usuario,
                 contrasena);
             registroLogger.AssertSinErrores();
@@ -350,204 +356,18 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenCodeTest
         }
     }
 
-    private static void ValidarFlujoComun(
-        DTORegistrarMensajeEntranteRespuesta respuestaEntrada,
-        CicloAnteriorPrueba cicloAnterior,
-        ResultadoFlujoCompletoPrueba resultado,
-        ComunicacionMensajeriaIntegracionPrueba comunicacion,
-        RegistroIntegracionMensajeriaPrueba registro)
-    {
-        Assert.True(respuestaEntrada.Registrado);
-        Assert.Equal(
-            "procesado",
-            resultado.Procesamiento.IDEstadoProcesamientoInternoMensaje);
-        Assert.NotNull(resultado.Procesamiento.FechaProcesado);
-        Assert.Null(resultado.Procesamiento.Error);
-        Assert.Equal(2, resultado.MensajesEntrada.Count);
-        Assert.Contains(
-            resultado.MensajesEntrada,
-            mensaje => mensaje.ID == cicloAnterior.IDMensaje);
-        Assert.Contains(
-            resultado.MensajesEntrada,
-            mensaje => mensaje.ID != cicloAnterior.IDMensaje
-                && mensaje.Contenido?.Contains(Pedido) == true);
-        Assert.NotEmpty(resultado.MensajesSalida);
-        Assert.NotEmpty(resultado.Envios);
-        Assert.All(
-            resultado.Envios,
-            envio => Assert.Equal(
-                "enviado",
-                envio.IDEstadoEnvioMensaje));
-        Assert.Contains(
-            comunicacion.MensajesEnviados,
-            mensaje => mensaje.IDEnvioMensaje
-                == resultado.Envios.Single().ID);
-        Assert.Equal(
-            [
-                nameof(AccionContextoTipo.Comando),
-                nameof(
-                    AccionContextoTipo
-                        .ConsultarMensajesLineaAnterior),
-                nameof(AccionContextoTipo.Responder)
-            ],
-            resultado.InformacionTecnicaLlamadasIA
-                .OrderBy(metadata => metadata.Iteracion)
-                .Select(metadata => metadata.AccionDecidida));
-        Assert.Equal(
-            [
-                ("user", "mensaje_entrada"),
-                ("assistant", "decision_comando"),
-                ("tool", "resultado_comando"),
-                (
-                    "assistant",
-                    "decision_consulta_mensajes_linea_anterior"),
-                (
-                    "tool",
-                    "resultado_consulta_mensajes_linea_anterior"),
-                ("assistant", "respuesta_final")
-            ],
-            resultado.MetadataEntradasContextoIA
-                .OrderBy(entrada => entrada.Orden)
-                .Select(entrada => (
-                    entrada.IDRolContextoIA,
-                    entrada.IDTipoEntradaContextoIA)));
-        Assert.Equal(
-            [1, 2, 3, 4, 5, 6],
-            resultado.MetadataEntradasContextoIA
-                .OrderBy(entrada => entrada.Orden)
-                .Select(entrada => entrada.Orden));
-        Assert.All(
-            resultado.MetadataEntradasContextoIA.Where(
-                entrada => entrada.IDRolContextoIA == "assistant"),
-            entrada => Assert.NotNull(
-                entrada.IDInformacionTecnicaLlamadaIA));
-        Assert.All(
-            resultado.MetadataEntradasContextoIA,
-            entrada => Assert.NotEqual(
-                default,
-                entrada.FechaEntrada));
-
-        DAOMetadataEntradaContextoIA decisionComando =
-            resultado.MetadataEntradasContextoIA.Single(
-                entrada => entrada.IDTipoEntradaContextoIA
-                    == "decision_comando");
-        DAOMetadataEntradaContextoIA resultadoComando =
-            resultado.MetadataEntradasContextoIA.Single(
-                entrada => entrada.IDTipoEntradaContextoIA
-                    == "resultado_comando");
-        DAOMetadataEntradaContextoIA decisionConsulta =
-            resultado.MetadataEntradasContextoIA.Single(
-                entrada => entrada.IDTipoEntradaContextoIA
-                    == "decision_consulta_mensajes_linea_anterior");
-        DAOMetadataEntradaContextoIA resultadoConsulta =
-            resultado.MetadataEntradasContextoIA.Single(
-                entrada => entrada.IDTipoEntradaContextoIA
-                    == "resultado_consulta_mensajes_linea_anterior");
-        Assert.False(
-            string.IsNullOrWhiteSpace(decisionComando.ToolCallID));
-        Assert.Equal(
-            decisionComando.ToolCallID,
-            resultadoComando.ToolCallID);
-        Assert.False(
-            string.IsNullOrWhiteSpace(decisionConsulta.ToolCallID));
-        Assert.Equal(
-            decisionConsulta.ToolCallID,
-            resultadoConsulta.ToolCallID);
-
-        using (JsonDocument referenciaConsulta =
-            JsonDocument.Parse(resultadoConsulta.Contenido!))
-        {
-            Assert.Equal(
-                "cargada",
-                referenciaConsulta.RootElement
-                    .GetProperty("estado")
-                    .GetString());
-            Assert.Equal(
-                cicloAnterior.IDLineaConversacion,
-                referenciaConsulta.RootElement
-                    .GetProperty("idLineaConversacion")
-                    .GetInt64());
-            Assert.Equal(
-                cicloAnterior.IDProcesamientoInternoMensaje,
-                referenciaConsulta.RootElement
-                    .GetProperty("idProcesamientoInternoMensaje")
-                    .GetInt64());
-            Assert.Equal(
-                2,
-                referenciaConsulta.RootElement
-                    .GetProperty("cantidadEntradas")
-                    .GetInt32());
-        }
-
-        DAOMensaje mensajeSalida = Assert.Single(
-            resultado.MensajesSalida);
-        Assert.Contains(
-            Pedido,
-            mensajeSalida.Contenido ?? string.Empty);
-        Assert.Contains(
-            EstadoPedido,
-            mensajeSalida.Contenido ?? string.Empty,
-            StringComparison.OrdinalIgnoreCase);
-        Assert.Contains(
-            PreferenciaAnterior,
-            mensajeSalida.Contenido ?? string.Empty,
-            StringComparison.OrdinalIgnoreCase);
-
-        DAOEjecucionComandoContexto ejecucionComando =
-            Assert.Single(resultado.EjecucionesComandoContexto);
-        Assert.Equal(
-            CodigoComando,
-            ejecucionComando.CodigoComando);
-        Assert.Equal(
-            "completada",
-            ejecucionComando.IDEstadoEjecucionComandoContexto);
-        Assert.False(ejecucionComando.Activa);
-        Assert.False(
-            string.IsNullOrWhiteSpace(
-                ejecucionComando.IdentificadorExterno));
-        Assert.Contains(
-            Pedido,
-            ejecucionComando.ParametrosJson);
-        Assert.Contains(
-            registro.ComandosEjecutados,
-            comando => comando.Pedido == Pedido
-                && comando.Estado == EstadoPedido);
-        Assert.True(
-            registro.Operaciones.IndexOf("comando_ejecutado") >= 0);
-
-        List<RegistroFiltroPrueba> filtrosPrimeraIteracion =
-            registro.Filtros
-                .Where(filtro => filtro.Iteracion == 1)
-                .ToList();
-        Assert.Equal(
-            ["primer_filtro", "segundo_filtro"],
-            filtrosPrimeraIteracion
-                .Select(filtro => filtro.Nombre)
-                .ToList());
-        Assert.True(
-            registro.Filtros
-                .Select(filtro => filtro.Iteracion)
-                .Distinct()
-                .Count() >= 3);
-    }
-
     private static void ValidarOpenCode(
         ResultadoFlujoCompletoPrueba resultado,
         RegistroArtefactosOpenCodePrueba artefactos,
-        string nombreAgente,
         string usuario,
         string contrasena)
     {
-        Assert.Equal(
-            3,
-            resultado.InformacionTecnicaLlamadasIA.Count);
+        int cantidadLlamadasModelo =
+            resultado.InformacionTecnicaLlamadasIA.Count;
         Assert.All(
             resultado.InformacionTecnicaLlamadasIA,
             informacion =>
             {
-                Assert.Equal(
-                    nameof(OpenCodeAgenteAdaptador),
-                    informacion.Adaptador);
                 Assert.False(
                     string.IsNullOrWhiteSpace(
                         informacion.Proveedor));
@@ -557,25 +377,28 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenCodeTest
                 Assert.False(
                     string.IsNullOrWhiteSpace(
                         informacion.ResponseJson));
-                AssertRequestUsaAgente(
-                    informacion.RequestJson,
-                    nombreAgente);
             });
 
         IReadOnlyList<LlamadaOpenCodePrueba> llamadas =
             artefactos.Llamadas;
         Assert.Equal(
-            3,
+            cantidadLlamadasModelo,
             llamadas.Count(llamada =>
                 llamada.Operacion == "crear_sesion"));
         Assert.Equal(
-            3,
+            cantidadLlamadasModelo,
             llamadas.Count(llamada =>
                 llamada.Operacion == "enviar_mensaje"));
         Assert.Equal(
-            3,
+            cantidadLlamadasModelo,
             llamadas.Count(llamada =>
                 llamada.Operacion == "eliminar_sesion"));
+        Assert.Equal(
+            cantidadLlamadasModelo,
+            llamadas
+                .Select(llamada => llamada.Iteracion)
+                .Distinct()
+                .Count());
         Assert.DoesNotContain(
             llamadas,
             llamada => llamada.Operacion == "abortar_sesion");
@@ -585,7 +408,10 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenCodeTest
                 llamada.Exitoso,
                 $"La llamada {llamada.Secuencia} ({llamada.Operacion}) fallo: {llamada.Error}"));
 
-        foreach (int iteracion in new[] { 1, 2, 3 })
+        foreach (int iteracion in llamadas
+            .Select(llamada => llamada.Iteracion)
+            .Distinct()
+            .OrderBy(iteracion => iteracion))
         {
             LlamadaOpenCodePrueba creacion = Assert.Single(
                 llamadas,

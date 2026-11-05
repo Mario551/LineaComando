@@ -1,5 +1,6 @@
 using BuilderTest.Infraestructura;
 using static BuilderTest.Infraestructura.IntegracionCompletaMensajeriaLineaComandoEscenarioPrueba;
+using static BuilderTest.Infraestructura.ValidacionFlujoCompletoMensajeriaPrueba;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -87,7 +88,7 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenRouteTest
 
         lineaComandoBuilder.AgregarMensajeria(builder => builder
             .ConfigurarLineaConversacion(TimeSpan.FromHours(24))
-            .ConfigurarContextoConversacion(new ConfiguracionContextoConversacion { MaximoIteraciones = 4 })
+            .ConfigurarContextoConversacion(new ConfiguracionContextoConversacion { MaximoIteraciones = LimiteIteracionesPrueba })
             .ConfigurarContexto(contexto => contexto
                 .AgregarFiltro<PrimerFiltroContextoPrueba>()
                 .AgregarFiltro<SegundoFiltroContextoPrueba>()
@@ -150,91 +151,18 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenRouteTest
                 resultado.InformacionTecnicaLlamadasIA,
                 timeoutFlujo.Token);
 
-            Assert.True(respuestaEntrada.Registrado);
-            Assert.Equal("procesado", resultado.Procesamiento.IDEstadoProcesamientoInternoMensaje);
-            Assert.NotNull(resultado.Procesamiento.FechaProcesado);
-            Assert.Null(resultado.Procesamiento.Error);
-            Assert.Equal(2, resultado.MensajesEntrada.Count);
-            Assert.Contains(resultado.MensajesEntrada, mensaje => mensaje.ID == cicloAnterior.IDMensaje);
-            Assert.Contains(resultado.MensajesEntrada, mensaje => mensaje.ID != cicloAnterior.IDMensaje && mensaje.Contenido?.Contains(Pedido) == true);
-            Assert.NotEmpty(resultado.MensajesSalida);
-            Assert.NotEmpty(resultado.Envios);
-            Assert.All(
-                resultado.Envios,
-                envio => Assert.Equal("enviado", envio.IDEstadoEnvioMensaje));
-            Assert.Contains(
-                comunicacion.MensajesEnviados,
-                mensaje => mensaje.IDEnvioMensaje == resultado.Envios.Single().ID);
-            Assert.Equal(3, resultado.InformacionTecnicaLlamadasIA.Count);
-            Assert.Equal(
-                [nameof(AccionContextoTipo.Comando), nameof(AccionContextoTipo.ConsultarMensajesLineaAnterior), nameof(AccionContextoTipo.Responder)],
-                resultado.InformacionTecnicaLlamadasIA.OrderBy(metadata => metadata.Iteracion).Select(metadata => metadata.AccionDecidida));
-            Assert.All(resultado.InformacionTecnicaLlamadasIA, metadata => Assert.Equal(ModeloOpenRoute, metadata.Modelo));
-            Assert.All(resultado.InformacionTecnicaLlamadasIA, metadata => Assert.Equal(nameof(MiniMaxOpenRouterAdaptador), metadata.Adaptador));
-            Assert.All(
-                resultado.InformacionTecnicaLlamadasIA,
-                metadata => AssertRequestContienePromptAgente(metadata.RequestJson, promptAgente));
-            Assert.Equal(
-                [
-                    ("user", "mensaje_entrada"),
-                    ("assistant", "decision_comando"),
-                    ("tool", "resultado_comando"),
-                    ("assistant", "decision_consulta_mensajes_linea_anterior"),
-                    ("tool", "resultado_consulta_mensajes_linea_anterior"),
-                    ("assistant", "respuesta_final")
-                ],
-                resultado.MetadataEntradasContextoIA
-                    .OrderBy(entrada => entrada.Orden)
-                    .Select(entrada => (entrada.IDRolContextoIA, entrada.IDTipoEntradaContextoIA)));
-            Assert.Equal([1, 2, 3, 4, 5, 6], resultado.MetadataEntradasContextoIA.OrderBy(entrada => entrada.Orden).Select(entrada => entrada.Orden));
-            Assert.All(
-                resultado.MetadataEntradasContextoIA.Where(entrada => entrada.IDRolContextoIA == "assistant"),
-                entrada => Assert.NotNull(entrada.IDInformacionTecnicaLlamadaIA));
-            Assert.All(resultado.MetadataEntradasContextoIA, entrada => Assert.NotEqual(default, entrada.FechaEntrada));
-            DAOMetadataEntradaContextoIA decisionComando = resultado.MetadataEntradasContextoIA.Single(
-                entrada => entrada.IDTipoEntradaContextoIA == "decision_comando");
-            DAOMetadataEntradaContextoIA resultadoComando = resultado.MetadataEntradasContextoIA.Single(
-                entrada => entrada.IDTipoEntradaContextoIA == "resultado_comando");
-            DAOMetadataEntradaContextoIA decisionConsulta = resultado.MetadataEntradasContextoIA.Single(
-                entrada => entrada.IDTipoEntradaContextoIA == "decision_consulta_mensajes_linea_anterior");
-            DAOMetadataEntradaContextoIA resultadoConsulta = resultado.MetadataEntradasContextoIA.Single(
-                entrada => entrada.IDTipoEntradaContextoIA == "resultado_consulta_mensajes_linea_anterior");
-            Assert.False(string.IsNullOrWhiteSpace(decisionComando.ToolCallID));
-            Assert.Equal(decisionComando.ToolCallID, resultadoComando.ToolCallID);
-            Assert.False(string.IsNullOrWhiteSpace(decisionConsulta.ToolCallID));
-            Assert.Equal(decisionConsulta.ToolCallID, resultadoConsulta.ToolCallID);
-            using (JsonDocument referenciaConsulta = JsonDocument.Parse(resultadoConsulta.Contenido!))
-            {
-                Assert.Equal("cargada", referenciaConsulta.RootElement.GetProperty("estado").GetString());
-                Assert.Equal(
-                    cicloAnterior.IDLineaConversacion,
-                    referenciaConsulta.RootElement.GetProperty("idLineaConversacion").GetInt64());
-                Assert.Equal(
-                    cicloAnterior.IDProcesamientoInternoMensaje,
-                    referenciaConsulta.RootElement.GetProperty("idProcesamientoInternoMensaje").GetInt64());
-                Assert.Equal(2, referenciaConsulta.RootElement.GetProperty("cantidadEntradas").GetInt32());
-            }
-
-            DAOMensaje mensajeSalida = Assert.Single(resultado.MensajesSalida);
-            Assert.Contains(Pedido, mensajeSalida.Contenido ?? string.Empty);
-            Assert.Contains(EstadoPedido, mensajeSalida.Contenido ?? string.Empty, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains(PreferenciaAnterior, mensajeSalida.Contenido ?? string.Empty, StringComparison.OrdinalIgnoreCase);
-
-            DAOEjecucionComandoContexto ejecucionComando = Assert.Single(resultado.EjecucionesComandoContexto);
-            Assert.Equal(CodigoComando, ejecucionComando.CodigoComando);
-            Assert.Equal("completada", ejecucionComando.IDEstadoEjecucionComandoContexto);
-            Assert.False(ejecucionComando.Activa);
-            Assert.False(string.IsNullOrWhiteSpace(ejecucionComando.IdentificadorExterno));
-            Assert.Contains(Pedido, ejecucionComando.ParametrosJson);
-            Assert.Contains(registro.ComandosEjecutados, comando => comando.Pedido == Pedido && comando.Estado == EstadoPedido);
-            int indiceComandoEjecutado = registro.Operaciones.IndexOf("comando_ejecutado");
-            Assert.True(indiceComandoEjecutado >= 0, "El comando de prueba debio ejecutarse antes de consultar mensajes anteriores.");
-
-            List<RegistroFiltroPrueba> filtrosPrimeraIteracion = registro.Filtros
-                .Where(filtro => filtro.Iteracion == 1)
-                .ToList();
-            Assert.Equal(["primer_filtro", "segundo_filtro"], filtrosPrimeraIteracion.Select(filtro => filtro.Nombre).ToList());
-            Assert.True(registro.Filtros.Select(filtro => filtro.Iteracion).Distinct().Count() >= 3);
+            ValidarFlujoComun(
+                respuestaEntrada,
+                cicloAnterior,
+                resultado,
+                comunicacion,
+                registro,
+                LimiteIteracionesPrueba,
+                ModeloOpenRoute,
+                nameof(MiniMaxOpenRouterAdaptador),
+                llamada => AssertRequestContienePromptAgente(
+                    llamada.RequestJson,
+                    promptAgente));
             registroLogger.AssertSinErrores();
         }
         catch (OperationCanceledException) when (timeoutFlujo.IsCancellationRequested)

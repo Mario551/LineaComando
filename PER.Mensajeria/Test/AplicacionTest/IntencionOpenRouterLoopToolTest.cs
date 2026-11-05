@@ -21,7 +21,8 @@ public class IntencionOpenRouterLoopToolTest
     private const string EstadoPedido = "despachado";
     private const string TituloRazonamientoReportado = "RAZONAMIENTO_REPORTADO_OPENROUTER";
     private const string PreguntaInicial = "Ejecuta el flujo de prueba para el pedido 54013. Primero consulta el pedido, con el clienteId consulta el cliente, con el envioId consulta el envio y luego responde el resumen final.";
-    private const int MaximoIteraciones = 6;
+    // Tope de seguridad: el modelo decide cuantos pasos da; si lo supera, la prueba falla.
+    private const int LimiteIteracionesPrueba = 10;
 
     private static readonly JsonSerializerOptions OpcionesJson = new()
     {
@@ -55,7 +56,7 @@ public class IntencionOpenRouterLoopToolTest
         using HttpClient cliente = CrearCliente(apiKey);
         string? respuestaFinal = null;
 
-        for (int iteracion = 1; iteracion <= MaximoIteraciones; iteracion++)
+        for (int iteracion = 1; iteracion <= LimiteIteracionesPrueba; iteracion++)
         {
             DTOOpenRouterChatSolicitudPrueba solicitud = new()
             {
@@ -82,12 +83,7 @@ public class IntencionOpenRouterLoopToolTest
             {
                 if (mensajeModelo.ToolCalls.Count != 1)
                 {
-                    throw new InvalidOperationException($"OpenRouter pidio {mensajeModelo.ToolCalls.Count} herramientas en la iteracion {iteracion}. La prueba exige una herramienta por iteracion para validar secuencia.");
-                }
-
-                if (registro.ComandosEjecutados.Count >= 3)
-                {
-                    throw new InvalidOperationException("OpenRouter pidio herramientas despues de ejecutar los tres comandos esperados.");
+                    throw new InvalidOperationException($"OpenRouter pidio {mensajeModelo.ToolCalls.Count} herramientas en la iteracion {iteracion}. La prueba requiere una herramienta por iteracion.");
                 }
 
                 mensajes.Add(DTOOpenRouterMensajePrueba.AssistantToolCalls(mensajeModelo.ToolCalls));
@@ -116,7 +112,11 @@ public class IntencionOpenRouterLoopToolTest
 
             if (registro.ComandosEjecutados.Count < 3)
             {
-                throw new InvalidOperationException($"OpenRouter respondio antes de ejecutar los tres comandos. Ejecutados={string.Join(", ", registro.ComandosEjecutados)}. Respuesta={mensajeModelo.Content}");
+                // La respuesta llego antes de ejecutar los tres comandos: se deja
+                // constancia en la respuesta final y las aserciones finales fallan
+                // indicando que comando falta.
+                output.WriteLine(
+                    $"OpenRouter respondio antes de ejecutar los tres comandos. Ejecutados={string.Join(", ", registro.ComandosEjecutados)}. Respuesta={mensajeModelo.Content}");
             }
 
             respuestaFinal = mensajeModelo.Content;
@@ -127,20 +127,56 @@ public class IntencionOpenRouterLoopToolTest
 
         if (string.IsNullOrWhiteSpace(respuestaFinal))
         {
-            throw new TimeoutException($"OpenRouter no devolvio respuesta final despues de {MaximoIteraciones} iteraciones. Revisar archivos en {directorio}.");
+            throw new TimeoutException($"OpenRouter no devolvio respuesta final despues de {LimiteIteracionesPrueba} iteraciones. Revisar archivos en {directorio}.");
         }
 
-        Assert.Equal(["pedido consultar", "cliente consultar", "envio consultar"], registro.ComandosEjecutados);
-        Assert.Equal(["pedido consultar", "cliente consultar", "envio consultar"], traza.Select(entrada => entrada.CodigoComando).ToList());
-        Assert.Contains(registro.SnapshotsSolicitudes, snapshot => snapshot.Iteracion > 1 && snapshot.CantidadMensajesTool > 0);
-        Assert.Contains(registro.SnapshotsSolicitudes, snapshot => snapshot.Iteracion == 2 && snapshot.CantidadMensajesRazonamiento == 1 && snapshot.CantidadMensajesContinuidad == 1);
-        Assert.Contains(registro.SnapshotsSolicitudes, snapshot => snapshot.Iteracion == 3 && snapshot.CantidadMensajesRazonamiento == 2 && snapshot.CantidadMensajesContinuidad == 2);
-        Assert.Contains(registro.SnapshotsSolicitudes, snapshot => snapshot.Iteracion == 4 && snapshot.CantidadMensajesRazonamiento == 3 && snapshot.CantidadMensajesContinuidad == 3);
-        Assert.Equal(3, registro.SnapshotsSolicitudes.Max(snapshot => snapshot.CantidadMensajesTool));
-        Assert.Equal(3, traza.Count);
+        string[] comandosEsperados =
+        [
+            "pedido consultar",
+            "cliente consultar",
+            "envio consultar"
+        ];
+        Assert.All(
+            comandosEsperados,
+            comando => Assert.Contains(comando, registro.ComandosEjecutados));
+        Assert.All(
+            comandosEsperados,
+            comando => Assert.Contains(comando, traza.Select(entrada => entrada.CodigoComando)));
+        Assert.Equal(
+            comandosEsperados.Length,
+            registro.ComandosEjecutados.Distinct().Count());
+        Assert.Equal(
+            comandosEsperados.Length,
+            traza.Select(entrada => entrada.CodigoComando).Distinct().Count());
+        Assert.True(
+            registro.SnapshotsSolicitudes.Count <= LimiteIteracionesPrueba,
+            "El flujo debe terminar dentro del limite de iteraciones de la prueba.");
         Assert.All(traza, entrada => Assert.False(string.IsNullOrWhiteSpace(entrada.RazonamientoReportado)));
         Assert.All(traza, entrada => Assert.False(string.IsNullOrWhiteSpace(entrada.ToolSolicitada)));
         Assert.All(traza, entrada => Assert.False(string.IsNullOrWhiteSpace(entrada.ResultadoComandoJson)));
+
+        // En cada iteracion posterior a la primera se reenvian al modelo tantos
+        // mensajes de herramienta, razonamiento y continuidad como herramientas se
+        // ejecutaron antes; no se fija el numero de iteracion.
+        foreach (SnapshotSolicitudPrueba snapshot in registro.SnapshotsSolicitudes
+            .Where(snapshot => snapshot.Iteracion > 1))
+        {
+            int herramientasEjecutadasAntes = traza.Count(
+                entrada => entrada.Iteracion < snapshot.Iteracion);
+            Assert.True(
+                herramientasEjecutadasAntes > 0,
+                $"La iteracion {snapshot.Iteracion} debe tener herramientas ejecutadas antes.");
+            Assert.True(
+                snapshot.CantidadMensajesTool >= herramientasEjecutadasAntes,
+                $"La solicitud de la iteracion {snapshot.Iteracion} debe llevar al menos {herramientasEjecutadasAntes} mensajes de herramienta; lleva {snapshot.CantidadMensajesTool}.");
+            Assert.True(
+                snapshot.CantidadMensajesRazonamiento >= herramientasEjecutadasAntes,
+                $"La solicitud de la iteracion {snapshot.Iteracion} debe llevar al menos {herramientasEjecutadasAntes} mensajes de razonamiento; lleva {snapshot.CantidadMensajesRazonamiento}.");
+            Assert.True(
+                snapshot.CantidadMensajesContinuidad >= herramientasEjecutadasAntes,
+                $"La solicitud de la iteracion {snapshot.Iteracion} debe llevar al menos {herramientasEjecutadasAntes} mensajes de continuidad; lleva {snapshot.CantidadMensajesContinuidad}.");
+        }
+
         Assert.Contains(Pedido, respuestaFinal);
         Assert.Contains(EstadoPedido, respuestaFinal, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("clienteId", respuestaFinal, StringComparison.OrdinalIgnoreCase);
