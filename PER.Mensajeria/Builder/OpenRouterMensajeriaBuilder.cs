@@ -29,14 +29,33 @@ public class OpenRouterMensajeriaBuilder : IOpenRouterMensajeriaBuilder
     {
         ConfiguracionMiniMaxOpenRouter configuracion = new(promptAgente);
         configurar?.Invoke(configuracion);
+        return ConfigurarModelo<ConfiguracionMiniMaxOpenRouter, MiniMaxOpenRouterAdaptador>(configuracion);
+    }
 
+    public IOpenRouterMensajeriaBuilder UsarMiMo(
+        string promptAgente,
+        Action<ConfiguracionMiMoOpenRouter>? configurar = null)
+    {
+        ConfiguracionMiMoOpenRouter configuracion = new(promptAgente);
+        configurar?.Invoke(configuracion);
+        return ConfigurarModelo<ConfiguracionMiMoOpenRouter, MiMoOpenRouterAdaptador>(configuracion);
+    }
+
+    private IOpenRouterMensajeriaBuilder ConfigurarModelo<TConfiguracion, TAdaptador>(
+        TConfiguracion configuracion)
+        where TConfiguracion : ConfiguracionModeloOpenRouter
+        where TAdaptador : class, IOpenRouterModeloAdaptador
+    {
         RemoverServicios<ConfiguracionMiniMaxOpenRouter>();
+        RemoverServicios<ConfiguracionMiMoOpenRouter>();
+        RemoverServicios<ICapacidadesModeloIA>();
         RemoverServicios<IOpenRouterModeloAdaptador>();
         RemoverServicios<IIntencionContextoConversacionServicio>();
         RemoverServicios<IOpenRouterCliente>();
 
         servicios.AddSingleton(configuracion);
-        servicios.AddTransient<IOpenRouterModeloAdaptador, MiniMaxOpenRouterAdaptador>();
+        servicios.AddSingleton<ICapacidadesModeloIA>(configuracion.Capacidades);
+        servicios.AddTransient<IOpenRouterModeloAdaptador, TAdaptador>();
         servicios.AddTransient<IIntencionContextoConversacionServicio, OpenRouterIntencionContextoServicio>();
         servicios
             .AddHttpClient<IOpenRouterCliente, OpenRouterCliente>(cliente =>

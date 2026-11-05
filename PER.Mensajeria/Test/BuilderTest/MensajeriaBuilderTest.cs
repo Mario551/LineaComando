@@ -76,6 +76,102 @@ public class MensajeriaBuilderTest
     }
 
     [Fact]
+    public void UsarMiMo_DebeRegistrarModeloYProveedorPorDefecto()
+    {
+        ServiceCollection servicios = new();
+        servicios.AddLogging();
+        ContextoMensajeriaBuilder builder = new(servicios);
+
+        builder.UsarIntencionOpenRouter("api-key-prueba", openRouter => openRouter.UsarMiMo(PromptAgentePrueba));
+
+        using ServiceProvider serviceProvider = servicios.BuildServiceProvider();
+        ConfiguracionMiMoOpenRouter configuracion =
+            serviceProvider.GetRequiredService<ConfiguracionMiMoOpenRouter>();
+        ICapacidadesModeloIA capacidades =
+            serviceProvider.GetRequiredService<ICapacidadesModeloIA>();
+
+        Assert.Equal("xiaomi/mimo-v2.6-flash", configuracion.Modelo);
+        Assert.Equal("xiaomi", configuracion.Proveedor);
+        Assert.Equal(1_048_576, configuracion.LimiteVentanaTokens);
+        Assert.Equal(PromptAgentePrueba, configuracion.PromptAgente);
+        Assert.IsType<MiMoOpenRouterAdaptador>(serviceProvider.GetRequiredService<IOpenRouterModeloAdaptador>());
+        Assert.IsType<OpenRouterIntencionContextoServicio>(serviceProvider.GetRequiredService<IIntencionContextoConversacionServicio>());
+        Assert.True(capacidades.Imagen);
+        Assert.True(capacidades.Audio);
+        Assert.True(capacidades.Video);
+        Assert.False(capacidades.Documento);
+    }
+
+    [Fact]
+    public void UsarMiniMax_SigueFuncionando()
+    {
+        ServiceCollection servicios = new();
+        servicios.AddLogging();
+        ContextoMensajeriaBuilder builder = new(servicios);
+
+        builder.UsarIntencionOpenRouter("api-key-prueba", openRouter => openRouter.UsarMiniMax(PromptAgentePrueba));
+
+        using ServiceProvider serviceProvider = servicios.BuildServiceProvider();
+        ConfiguracionMiniMaxOpenRouter configuracion =
+            serviceProvider.GetRequiredService<ConfiguracionMiniMaxOpenRouter>();
+        ICapacidadesModeloIA capacidades =
+            serviceProvider.GetRequiredService<ICapacidadesModeloIA>();
+
+        Assert.Equal("minimax/minimax-m3", configuracion.Modelo);
+        Assert.Equal("minimax", configuracion.Proveedor);
+        Assert.Equal(1_000_000, configuracion.LimiteVentanaTokens);
+        Assert.IsType<MiniMaxOpenRouterAdaptador>(serviceProvider.GetRequiredService<IOpenRouterModeloAdaptador>());
+        Assert.True(capacidades.Imagen);
+        Assert.False(capacidades.Audio);
+        Assert.True(capacidades.Video);
+        Assert.False(capacidades.Documento);
+    }
+
+    [Fact]
+    public void CapacidadesModelo_Configurables()
+    {
+        ServiceCollection servicios = new();
+        servicios.AddLogging();
+        ContextoMensajeriaBuilder builder = new(servicios);
+
+        builder.UsarIntencionOpenRouter(
+            "api-key-prueba",
+            openRouter => openRouter.UsarMiMo(PromptAgentePrueba, configuracion =>
+            {
+                configuracion.Capacidades.Audio = false;
+                configuracion.Capacidades.Documento = true;
+            }));
+
+        using ServiceProvider serviceProvider = servicios.BuildServiceProvider();
+        ICapacidadesModeloIA capacidades =
+            serviceProvider.GetRequiredService<ICapacidadesModeloIA>();
+
+        Assert.True(capacidades.Imagen);
+        Assert.False(capacidades.Audio);
+        Assert.True(capacidades.Video);
+        Assert.True(capacidades.Documento);
+    }
+
+    [Fact]
+    public void UsarIntencionOpenCode_CapacidadesPorDefectoSoloTexto()
+    {
+        ServiceCollection servicios = new();
+        servicios.AddLogging();
+        ContextoMensajeriaBuilder builder = new(servicios);
+
+        ConfigurarOpenCode(builder);
+
+        using ServiceProvider serviceProvider = servicios.BuildServiceProvider();
+        ICapacidadesModeloIA capacidades =
+            serviceProvider.GetRequiredService<ICapacidadesModeloIA>();
+
+        Assert.False(capacidades.Imagen);
+        Assert.False(capacidades.Audio);
+        Assert.False(capacidades.Video);
+        Assert.False(capacidades.Documento);
+    }
+
+    [Fact]
     public void UsarIntencionOpenCode_DebeRegistrarClienteTipadoAdaptadorEIntencion()
     {
         ServiceCollection servicios = new();

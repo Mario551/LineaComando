@@ -446,6 +446,7 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         AgregarSiNoExisteSingleton(new ConfiguracionTiposMensajeEntrada());
         AgregarSiNoExisteSingleton(new ConfiguracionTiposMensajeSalida());
         AgregarSiNoExisteSingleton(new ConfiguracionNotificacionAdministrador());
+        AgregarSiNoExisteSingleton<ICapacidadesModeloIA, CapacidadesModeloIA>();
     }
 
     private void AgregarSiNoExisteScoped<TServicio, TImplementacion>()

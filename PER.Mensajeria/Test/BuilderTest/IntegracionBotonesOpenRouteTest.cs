@@ -33,7 +33,7 @@ namespace BuilderTest;
 /// </summary>
 public class IntegracionBotonesOpenRouteTest
 {
-    private const string ModeloOpenRoute = "minimax/minimax-m3";
+    private const string ModeloOpenRoute = "xiaomi/mimo-v2.6-flash";
     private const string Remitente = "573163432479";
     private const string MensajeUsuario =
         "Quiero agendar una cita, ¿qué días tienen disponibles?";
@@ -99,12 +99,12 @@ public class IntegracionBotonesOpenRouteTest
             })
             .ConfigurarContexto(contexto => contexto
                 .UsarCatalogoComandos<CatalogoComandosLineaComandoPrueba>()
-                .UsarIntencionOpenRouter(apiKey!, openRouter => openRouter.UsarMiniMax(
+                .UsarIntencionOpenRouter(apiKey!, openRouter => openRouter.UsarMiMo(
                     promptAgente,
-                    minimax =>
+                    mimo =>
                     {
-                        minimax.MaximoTokens = 30000;
-                        minimax.Temperatura = 0;
+                        mimo.MaximoTokens = 30000;
+                        mimo.Temperatura = 0;
                     }))
                 .UsarEjecutorLineaComando())
             .AgregarWorkerOrquestador()
@@ -335,7 +335,7 @@ public class IntegracionBotonesOpenRouteTest
             {
                 Assert.Equal(ModeloOpenRoute, llamada.Modelo);
                 Assert.Equal(
-                    nameof(MiniMaxOpenRouterAdaptador),
+                    nameof(MiMoOpenRouterAdaptador),
                     llamada.Adaptador);
             });
 

@@ -1,3 +1,5 @@
+using PER.Mensajeria.Aplicacion.Contexto;
+
 namespace PER.Mensajeria.Aplicacion.Contexto.IntencionOpenCode;
 
 public sealed class ConfiguracionIntencionOpenCode
@@ -18,4 +20,10 @@ public sealed class ConfiguracionIntencionOpenCode
     public Uri? Servidor { get; set; }
     public ConfiguracionAutenticacionBasicaOpenCode? AutenticacionBasica { get; set; }
     public TimeSpan Timeout { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Capacidades de entrada del agente de OpenCode. Por defecto solo texto;
+    /// el host puede ampliarlas al configurar la intencion.
+    /// </summary>
+    public CapacidadesModeloIA Capacidades { get; } = new();
 }

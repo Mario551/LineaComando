@@ -1,22 +1,12 @@
 namespace PER.Mensajeria.Aplicacion.Contexto.IntencionOpenRouter;
 
-public class ConfiguracionMiniMaxOpenRouter
+public class ConfiguracionMiniMaxOpenRouter : ConfiguracionModeloOpenRouter
 {
     public ConfiguracionMiniMaxOpenRouter(string promptAgente)
+        : base(promptAgente, "minimax/minimax-m3", "minimax", 1_000_000)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(promptAgente);
-        PromptAgente = promptAgente;
+        // OpenRouter declara texto, imagen y video como entrada de MiniMax M3.
+        Capacidades.Imagen = true;
+        Capacidades.Video = true;
     }
-
-    public string PromptAgente { get; }
-    public string Modelo { get; set; } = "minimax/minimax-m3";
-    public string Proveedor { get; set; } = "minimax";
-    public int LimiteVentanaTokens { get; } = 1_000_000;
-    public int MaximoTokens { get; set; } = 30000;
-    public decimal? Temperatura { get; set; }
-    public bool? RazonamientoHabilitado { get; set; }
-    public string? EsfuerzoRazonamiento { get; set; }
-    public int? MaximoTokensRazonamiento { get; set; }
-    public bool? ExcluirRazonamiento { get; set; }
-    public int MaximoLlamadasCompactacion { get; set; } = 32;
 }

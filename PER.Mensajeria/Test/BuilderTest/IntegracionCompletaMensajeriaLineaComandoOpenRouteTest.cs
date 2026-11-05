@@ -43,7 +43,7 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenRouteTest
         this.output = output;
     }
 
-    private const string ModeloOpenRoute = "minimax/minimax-m3";
+    private const string ModeloOpenRoute = "xiaomi/mimo-v2.6-flash";
     private static readonly TimeSpan TiempoEsperaFlujo = TimeSpan.FromMinutes(10);
 
     public static IEnumerable<object[]> Motores
@@ -93,12 +93,12 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenRouteTest
                 .AgregarFiltro<PrimerFiltroContextoPrueba>()
                 .AgregarFiltro<SegundoFiltroContextoPrueba>()
                 .UsarCatalogoComandos<CatalogoComandosLineaComandoPrueba>()
-                .UsarIntencionOpenRouter(apiKey, openRouter => openRouter.UsarMiniMax(
+                .UsarIntencionOpenRouter(apiKey, openRouter => openRouter.UsarMiMo(
                     promptAgente,
-                    minimax =>
+                    mimo =>
                 {
-                    minimax.MaximoTokens = 30000;
-                    minimax.Temperatura = 0;
+                    mimo.MaximoTokens = 30000;
+                    mimo.Temperatura = 0;
                 }))
                 .UsarEjecutorLineaComando())
             .AgregarWorkerOrquestador()
@@ -159,7 +159,7 @@ public class IntegracionCompletaMensajeriaLineaComandoOpenRouteTest
                 registro,
                 LimiteIteracionesPrueba,
                 ModeloOpenRoute,
-                nameof(MiniMaxOpenRouterAdaptador),
+                nameof(MiMoOpenRouterAdaptador),
                 llamada => AssertRequestContienePromptAgente(
                     llamada.RequestJson,
                     promptAgente));

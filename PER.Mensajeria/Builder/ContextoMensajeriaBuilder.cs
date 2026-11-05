@@ -86,11 +86,13 @@ public class ContextoMensajeriaBuilder : IContextoMensajeriaBuilder
         ValidarConfiguracionOpenCode(configuracion);
 
         RemoverServicios<ConfiguracionIntencionOpenCode>();
+        RemoverServicios<ICapacidadesModeloIA>();
         RemoverServicios<IOpenCodeAgenteAdaptador>();
         RemoverServicios<IIntencionContextoConversacionServicio>();
         RemoverServicios<IOpenCodeCliente>();
 
         servicios.AddSingleton(configuracion);
+        servicios.AddSingleton<ICapacidadesModeloIA>(configuracion.Capacidades);
         servicios.AddTransient<
             IOpenCodeAgenteAdaptador,
             OpenCodeAgenteAdaptador>();

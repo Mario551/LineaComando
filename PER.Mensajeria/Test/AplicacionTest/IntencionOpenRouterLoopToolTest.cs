@@ -13,7 +13,7 @@ namespace AplicacionTest;
 
 public class IntencionOpenRouterLoopToolTest
 {
-    private const string ModeloOpenRoute = "moonshotai/kimi-k2.6";
+    private const string ModeloOpenRoute = "xiaomi/mimo-v2.6-flash";
     private const string Pedido = "54013";
     private const string ClienteId = "cliente-7701";
     private const string EnvioId = "envio-9902";
