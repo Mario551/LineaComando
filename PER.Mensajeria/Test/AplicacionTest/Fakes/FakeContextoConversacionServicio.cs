@@ -49,6 +49,21 @@ public class FakeContextoConversacionServicio : IContextoConversacionServicio
         }, null);
     }
 
+    public static FakeContextoConversacionServicio LimiteIteraciones(
+        int maximoIteraciones,
+        int iteracionesRealizadas,
+        string? ultimaAccionDecidida = null)
+    {
+        return new FakeContextoConversacionServicio(new ResultadoContextoConversacion
+        {
+            TipoResultado = ResultadoContextoConversacionTipo.LimiteIteracionesAlcanzado,
+            Error = "Se alcanzo el maximo de iteraciones del contexto.",
+            MaximoIteraciones = maximoIteraciones,
+            IteracionesRealizadas = iteracionesRealizadas,
+            UltimaAccionDecidida = ultimaAccionDecidida
+        }, null);
+    }
+
     public static FakeContextoConversacionServicio LimiteVentana(
         ResultadoCompactacionIntencionContexto compactacion)
     {

@@ -1,10 +1,14 @@
 namespace PER.Mensajeria.Aplicacion.OrquestarMensajeContexto;
 
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using PER.Mensajeria.Aplicacion.ColaMensajeria.Salida;
 using PER.Mensajeria.Aplicacion.Contexto;
+using PER.Mensajeria.Aplicacion.Notificacion;
 using PER.Mensajeria.Aplicacion.RegistrarMensajeSalida;
+using PER.Mensajeria.Core.Constante;
+using PER.Mensajeria.Core.Notificacion;
 using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.DTO;
@@ -74,6 +78,13 @@ public class OrquestarMensajeContextoAplicacion : IOrquestarMensajeContextoAplic
                 throw new InvalidOperationException(resultadoContexto.Error ?? "El contexto devolvio error.");
             }
 
+            if (resultadoContexto.TipoResultado == ResultadoContextoConversacionTipo.LimiteIteracionesAlcanzado)
+            {
+                throw new LimiteIteracionesContextoException(
+                    resultadoContexto.Error ?? "Se alcanzo el maximo de iteraciones del contexto.",
+                    resultadoContexto);
+            }
+
             if (resultadoContexto.TipoResultado == ResultadoContextoConversacionTipo.LimiteVentanaAlcanzado)
             {
                 ResultadoCompactacionIntencionContexto compactacion = resultadoContexto.Compactacion
@@ -134,7 +145,13 @@ public class OrquestarMensajeContextoAplicacion : IOrquestarMensajeContextoAplic
             await MarcarErroresAsync(
                 datosProcesamiento.IDsProcesamientosInternosMensaje,
                 excepcion.Message,
-                cancellationToken);
+                cancellationToken,
+                excepcion is LimiteIteracionesContextoException limiteIteraciones
+                    ? datosProcesamiento
+                    : null,
+                excepcion is LimiteIteracionesContextoException limiteResultado
+                    ? limiteResultado.Resultado
+                    : null);
             return ResultadoOrquestarMensajeContexto.ConError(excepcion.Message);
         }
     }
@@ -503,6 +520,7 @@ public class OrquestarMensajeContextoAplicacion : IOrquestarMensajeContextoAplic
         {
             IDMensaje = mensajeCoordinador.IDMensaje,
             IDsMensajes = mensajesContexto.Select(mensaje => mensaje.IDMensaje).ToList(),
+            UltimoMensaje = mensajesContexto[^1],
             IDsProcesamientosInternosMensaje = procesamientosActivos
                 .OrderBy(procesamiento => procesamiento.FechaCreacion)
                 .ThenBy(procesamiento => procesamiento.ID)
@@ -568,22 +586,141 @@ public class OrquestarMensajeContextoAplicacion : IOrquestarMensajeContextoAplic
     private async Task MarcarErroresAsync(
         IReadOnlyList<long> idsProcesamientosInternosMensaje,
         string error,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        DatosProcesamientoMensaje? datosLimiteIteraciones = null,
+        ResultadoContextoConversacion? resultadoLimiteIteraciones = null)
     {
+        bool registrarNotificacion = datosLimiteIteraciones is not null
+            && resultadoLimiteIteraciones is not null;
+        const string nombrePuntoGuardado = "notificacion_limite_iteraciones";
+
         await using IUnitOfWorkScope alcanceUnitOfWork = unitOfWorkFactory.Crear();
         IUnitOfWork unitOfWork = alcanceUnitOfWork.UnitOfWork;
-        List<DAOProcesamientoInternoMensaje> procesamientos = await unitOfWork.ProcesamientoInternoMensajeRepositorio.Get()
-            .Where(procesamiento => idsProcesamientosInternosMensaje.Contains(procesamiento.ID))
-            .ToListAsync(cancellationToken);
+        bool transaccionActiva = false;
 
-        foreach (DAOProcesamientoInternoMensaje procesamiento in procesamientos)
+        if (registrarNotificacion)
         {
-            procesamiento.IDEstadoProcesamientoInternoMensaje = EstadoError;
-            procesamiento.Intentos++;
-            procesamiento.Error = error;
-            unitOfWork.ProcesamientoInternoMensajeRepositorio.Actualizar(procesamiento);
+            await unitOfWork.BeginTransactionAsync(cancellationToken);
+            transaccionActiva = true;
         }
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            List<DAOProcesamientoInternoMensaje> procesamientos = await unitOfWork.ProcesamientoInternoMensajeRepositorio.Get()
+                .Where(procesamiento => idsProcesamientosInternosMensaje.Contains(procesamiento.ID))
+                .ToListAsync(cancellationToken);
+
+            foreach (DAOProcesamientoInternoMensaje procesamiento in procesamientos)
+            {
+                procesamiento.IDEstadoProcesamientoInternoMensaje = EstadoError;
+                procesamiento.Intentos++;
+                procesamiento.Error = error;
+                unitOfWork.ProcesamientoInternoMensajeRepositorio.Actualizar(procesamiento);
+            }
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+
+            if (registrarNotificacion)
+            {
+                await unitOfWork.CrearPuntoGuardadoAsync(nombrePuntoGuardado, cancellationToken);
+                try
+                {
+                    SolicitudRegistroNotificacionAdministrador solicitud =
+                        CrearSolicitudNotificacionLimiteIteraciones(
+                            datosLimiteIteraciones!,
+                            resultadoLimiteIteraciones!);
+                    DAONotificacionAdministrador notificacion =
+                        RegistroNotificacionAdministrador.Crear(solicitud);
+
+                    await unitOfWork.NotificacionAdministradorRepositorio.AgregarAsync(
+                        notificacion,
+                        cancellationToken);
+                    await unitOfWork.SaveChangesAsync(cancellationToken);
+                    await unitOfWork.LiberarPuntoGuardadoAsync(
+                        nombrePuntoGuardado,
+                        cancellationToken);
+                }
+                catch (Exception excepcionNotificacion)
+                {
+                    logger.LogError(
+                        excepcionNotificacion,
+                        "Fallo el alta de la notificacion '{TipoNotificacion}' del lote. Los procesamientos se conservan en error. IDsProcesamientosInternosMensaje={IDsProcesamientosInternosMensaje}, IDConversacion={IDConversacion}, IDLineaConversacion={IDLineaConversacion}",
+                        TipoNotificacionAdministradorConstante.LimiteIteracionesAlcanzado,
+                        string.Join(",", datosLimiteIteraciones!.IDsProcesamientosInternosMensaje),
+                        datosLimiteIteraciones.IDConversacion,
+                        datosLimiteIteraciones.IDLineaConversacion);
+                    await unitOfWork.RevertirAPuntoGuardadoAsync(
+                        nombrePuntoGuardado,
+                        cancellationToken);
+                }
+
+                await unitOfWork.CommitTransactionAsync(cancellationToken);
+                transaccionActiva = false;
+            }
+        }
+        catch
+        {
+            if (transaccionActiva)
+            {
+                await unitOfWork.RollbackTransactionAsync(cancellationToken);
+            }
+
+            throw;
+        }
+    }
+
+    private static SolicitudRegistroNotificacionAdministrador CrearSolicitudNotificacionLimiteIteraciones(
+        DatosProcesamientoMensaje datos,
+        ResultadoContextoConversacion resultado)
+    {
+        MensajeEntranteContexto ultimoMensaje = datos.UltimoMensaje;
+        string remitente = ultimoMensaje.TelefonoOrigen ?? string.Empty;
+        int maximoIteraciones = resultado.MaximoIteraciones ?? 0;
+        string resumen = "Se alcanzó el máximo de "
+            + maximoIteraciones.ToString(CultureInfo.InvariantCulture)
+            + " iteraciones sin responder en la conversación "
+            + datos.IDConversacion.ToString(CultureInfo.InvariantCulture)
+            + " ("
+            + remitente
+            + ")";
+
+        List<DatoNotificacionAdministrador> datosNotificacion =
+        [
+            new("id_conversacion", datos.IDConversacion.ToString(CultureInfo.InvariantCulture)),
+            new("id_linea_conversacion", datos.IDLineaConversacion.ToString(CultureInfo.InvariantCulture)),
+            new("ids_mensajes", string.Join(",", datos.IDsMensajes)),
+            new("ids_procesamientos", string.Join(",", datos.IDsProcesamientosInternosMensaje)),
+            new("maximo_iteraciones", maximoIteraciones.ToString(CultureInfo.InvariantCulture)),
+            new("remitente", remitente),
+            new("ultimo_mensaje", Recortar(ultimoMensaje.Contenido, 500))
+        ];
+
+        if (!string.IsNullOrWhiteSpace(resultado.UltimaAccionDecidida))
+        {
+            datosNotificacion.Add(new DatoNotificacionAdministrador(
+                "ultima_accion_decidida",
+                resultado.UltimaAccionDecidida));
+        }
+
+        return new SolicitudRegistroNotificacionAdministrador
+        {
+            Tipo = TipoNotificacionAdministradorConstante.LimiteIteracionesAlcanzado,
+            Resumen = resumen,
+            IDConversacion = datos.IDConversacion,
+            IDMensaje = ultimoMensaje.IDMensaje,
+            Datos = datosNotificacion
+        };
+    }
+
+    private static string Recortar(string? texto, int longitudMaxima)
+    {
+        if (string.IsNullOrEmpty(texto))
+        {
+            return string.Empty;
+        }
+
+        return texto.Length <= longitudMaxima
+            ? texto
+            : texto[..longitudMaxima];
     }
 
     private static IReadOnlyList<long> ValidarIDsProcesamientos(
@@ -608,10 +745,24 @@ public class OrquestarMensajeContextoAplicacion : IOrquestarMensajeContextoAplic
     {
         public long IDMensaje { get; init; }
         public required IReadOnlyList<long> IDsMensajes { get; init; }
+        public required MensajeEntranteContexto UltimoMensaje { get; init; }
         public required IReadOnlyList<long> IDsProcesamientosInternosMensaje { get; init; }
         public long IDConversacion { get; init; }
         public long IDLineaConversacion { get; init; }
         public required SolicitudContextoConversacion SolicitudContexto { get; init; }
+    }
+
+    private sealed class LimiteIteracionesContextoException : InvalidOperationException
+    {
+        public LimiteIteracionesContextoException(
+            string mensaje,
+            ResultadoContextoConversacion resultado)
+            : base(mensaje)
+        {
+            Resultado = resultado;
+        }
+
+        public ResultadoContextoConversacion Resultado { get; }
     }
 
     private sealed class ArchivoMensajeLote

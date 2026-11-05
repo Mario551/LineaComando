@@ -2022,6 +2022,11 @@ namespace PER.Mensajeria.Datos.Migraciones.PostgreSql
                         {
                             ID = "mensaje_no_entregado",
                             Descripcion = "Mensaje no entregado"
+                        },
+                        new
+                        {
+                            ID = "limite_iteraciones_alcanzado",
+                            Descripcion = "Límite de iteraciones alcanzado"
                         });
                 });
 

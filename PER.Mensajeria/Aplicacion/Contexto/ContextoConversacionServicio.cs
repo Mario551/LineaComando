@@ -95,6 +95,8 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
 
         List<DatoIntermedioContexto> datosIntermedios = CrearDatosIntermedios(entradasProcesamiento);
         int iteracionInicial = entradasProcesamiento.Count(entrada => entrada.IDInformacionTecnicaLlamadaIA.HasValue) + 1;
+        int iteracionUltimaEjecutada = iteracionInicial - 1;
+        AccionContextoTipo? ultimaAccionDecidida = null;
 
         for (int iteracion = iteracionInicial; iteracion <= configuracion.MaximoIteraciones; iteracion++)
         {
@@ -128,6 +130,8 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
                 cancellationToken);
 
             ValidarContratoInformacionTecnicaLlamadaIA(decision, iteracion);
+            iteracionUltimaEjecutada = iteracion;
+            ultimaAccionDecidida = decision.TipoAccion;
             ComandoContexto? comandoDecision = ObtenerComandoAutorizado(decision, comandos);
             SolicitudPrepararEjecucionComandoContexto? preparacionEjecucion = CrearPreparacionEjecucion(
                 decision,
@@ -160,7 +164,9 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
             return ObtenerResultadoFinal(resultadoDecision);
         }
 
-        return CrearError("Se alcanzo el maximo de iteraciones del contexto.");
+        return CrearLimiteIteracionesAlcanzado(
+            iteracionUltimaEjecutada,
+            ultimaAccionDecidida);
     }
 
     private async Task AsegurarMetadataEntradasMensajesInicialesAsync(
@@ -684,6 +690,20 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
         {
             TipoResultado = ResultadoContextoConversacionTipo.Error,
             Error = error
+        };
+    }
+
+    private ResultadoContextoConversacion CrearLimiteIteracionesAlcanzado(
+        int iteracionesRealizadas,
+        AccionContextoTipo? ultimaAccionDecidida)
+    {
+        return new ResultadoContextoConversacion
+        {
+            TipoResultado = ResultadoContextoConversacionTipo.LimiteIteracionesAlcanzado,
+            Error = "Se alcanzo el maximo de iteraciones del contexto.",
+            IteracionesRealizadas = iteracionesRealizadas,
+            MaximoIteraciones = configuracion.MaximoIteraciones,
+            UltimaAccionDecidida = ultimaAccionDecidida?.ToString()
         };
     }
 

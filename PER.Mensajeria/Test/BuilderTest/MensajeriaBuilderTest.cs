@@ -705,6 +705,42 @@ public class MensajeriaBuilderTest
         Assert.Same(configuracionEsperada, descriptor.ImplementationInstance);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void ConfigurarContextoConversacion_MaximoIteracionesInvalido_DebeFallar(int maximoIteraciones)
+    {
+        ServiceCollection servicios = new();
+
+        ArgumentOutOfRangeException excepcion = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            servicios.AgregarMensajeria(builder =>
+                builder.ConfigurarContextoConversacion(new ConfiguracionContextoConversacion
+                {
+                    MaximoIteraciones = maximoIteraciones
+                })));
+
+        Assert.Equal(nameof(ConfiguracionContextoConversacion.MaximoIteraciones), excepcion.ParamName);
+        Assert.Contains(maximoIteraciones.ToString(), excepcion.Message);
+    }
+
+    [Fact]
+    public void ConfigurarContextoConversacion_MaximoIteracionesValido_DebeRegistrarse()
+    {
+        ServiceCollection servicios = new();
+
+        servicios.AgregarMensajeria(builder =>
+            builder.ConfigurarContextoConversacion(new ConfiguracionContextoConversacion
+            {
+                MaximoIteraciones = 8
+            }));
+
+        using ServiceProvider serviceProvider = servicios.BuildServiceProvider();
+        ConfiguracionContextoConversacion configuracion = serviceProvider
+            .GetRequiredService<ConfiguracionContextoConversacion>();
+
+        Assert.Equal(8, configuracion.MaximoIteraciones);
+    }
+
     [Fact]
     public void ConfigurarTiposMensajeEntrada_DesdeConfiguracion_DebeLeerDesactivados()
     {

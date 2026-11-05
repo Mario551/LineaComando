@@ -17,11 +17,24 @@ public sealed class RegistroNotificacionAdministrador : IRegistroNotificacionAdm
         SolicitudRegistroNotificacionAdministrador solicitud,
         CancellationToken cancellationToken)
     {
+        DAONotificacionAdministrador notificacion = Crear(solicitud);
+
+        await unitOfWork.NotificacionAdministradorRepositorio.AgregarAsync(
+            notificacion,
+            cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return notificacion.ID;
+    }
+
+    internal static DAONotificacionAdministrador Crear(
+        SolicitudRegistroNotificacionAdministrador solicitud)
+    {
         ArgumentNullException.ThrowIfNull(solicitud);
         ArgumentException.ThrowIfNullOrWhiteSpace(solicitud.Tipo);
         ArgumentException.ThrowIfNullOrWhiteSpace(solicitud.Resumen);
 
-        DAONotificacionAdministrador notificacion = new()
+        return new DAONotificacionAdministrador
         {
             IDTipoNotificacionAdministrador = solicitud.Tipo,
             IDEstadoNotificacionAdministrador = EstadoNotificacionAdministradorConstante.Pendiente,
@@ -41,12 +54,5 @@ public sealed class RegistroNotificacionAdministrador : IRegistroNotificacionAdm
                 })
                 .ToList()
         };
-
-        await unitOfWork.NotificacionAdministradorRepositorio.AgregarAsync(
-            notificacion,
-            cancellationToken);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        return notificacion.ID;
     }
 }

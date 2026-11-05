@@ -6,6 +6,7 @@ using PER.Mensajeria.Aplicacion.ColaMensajeria.Salida;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.OrquestarMensajeContexto;
 using PER.Mensajeria.Aplicacion.RegistrarMensajeSalida;
+using PER.Mensajeria.Core.Constante;
 using PER.Mensajeria.Datos.Contexto;
 using PER.Mensajeria.Entidad.DAO;
 using LoggerOrquestarMensajeContexto = AplicacionTest.Infraestructura.LoggerPrueba<PER.Mensajeria.Aplicacion.OrquestarMensajeContexto.OrquestarMensajeContextoAplicacion>;
@@ -180,6 +181,125 @@ public class OrquestarMensajeContextoAplicacionTest
         Assert.Equal(1, await contexto.Mensajes.CountAsync());
         Assert.Equal(0, await contexto.EnviosMensaje.CountAsync());
         registroLogger.AssertContieneError("Error final del contexto");
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task Orquestar_LimiteIteraciones_DebeMarcarErrorYNotificar(MotorBaseDatosPrueba motor)
+    {
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        (DAOMensaje mensaje, DAOProcesamientoInternoMensaje procesamiento) =
+            await baseDatos.CrearMensajeEntradaPendienteAsync();
+        FakeContextoConversacionServicio contextoConversacion =
+            FakeContextoConversacionServicio.LimiteIteraciones(
+                maximoIteraciones: 2,
+                iteracionesRealizadas: 2,
+                ultimaAccionDecidida: AccionContextoTipo.ConsultarMensajesLineaAnterior.ToString());
+        RegistroLoggerPrueba registroLogger = new();
+        IOrquestarMensajeContextoAplicacion aplicacion = CrearAplicacion(
+            baseDatos,
+            contextoConversacion,
+            registroLogger);
+
+        ResultadoOrquestarMensajeContexto resultado = await aplicacion.EjecutarAsync(
+            procesamiento.ID,
+            CancellationToken.None);
+
+        await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
+        DAOProcesamientoInternoMensaje procesamientoActualizado =
+            await contexto.ProcesamientosInternosMensaje.SingleAsync();
+        DAOLineaConversacion linea = await contexto.LineasConversacion
+            .SingleAsync(lineaActual => lineaActual.ID == mensaje.IDLineaConversacion);
+        DAONotificacionAdministrador notificacion = await contexto.NotificacionesAdministrador
+            .Include(notificacionActual => notificacionActual.Datos)
+            .SingleAsync();
+
+        Assert.Equal(ResultadoOrquestarMensajeContextoTipo.Error, resultado.Tipo);
+        Assert.Equal("error", procesamientoActualizado.IDEstadoProcesamientoInternoMensaje);
+        Assert.Equal(1, procesamientoActualizado.Intentos);
+        Assert.Contains("maximo de iteraciones", procesamientoActualizado.Error);
+        Assert.Equal(
+            TipoNotificacionAdministradorConstante.LimiteIteracionesAlcanzado,
+            notificacion.IDTipoNotificacionAdministrador);
+        Assert.Equal("pendiente", notificacion.IDEstadoNotificacionAdministrador);
+        Assert.Equal(linea.IDConversacion, notificacion.IDConversacion);
+        Assert.Equal(mensaje.ID, notificacion.IDMensaje);
+        Assert.Contains("máximo de 2 iteraciones", notificacion.Resumen);
+        Assert.Contains(linea.IDConversacion.ToString(), notificacion.Resumen);
+        Assert.Contains("3001234567", notificacion.Resumen);
+        Assert.Equal(
+            [
+                "id_conversacion",
+                "id_linea_conversacion",
+                "ids_mensajes",
+                "ids_procesamientos",
+                "maximo_iteraciones",
+                "remitente",
+                "ultimo_mensaje",
+                "ultima_accion_decidida"
+            ],
+            notificacion.Datos
+                .OrderBy(dato => dato.Orden)
+                .Select(dato => dato.Clave));
+        Assert.Equal(
+            linea.IDConversacion.ToString(),
+            notificacion.Datos.Single(dato => dato.Clave == "id_conversacion").Valor);
+        Assert.Equal(
+            mensaje.IDLineaConversacion.ToString(),
+            notificacion.Datos.Single(dato => dato.Clave == "id_linea_conversacion").Valor);
+        Assert.Equal(
+            mensaje.ID.ToString(),
+            notificacion.Datos.Single(dato => dato.Clave == "ids_mensajes").Valor);
+        Assert.Equal(
+            procesamiento.ID.ToString(),
+            notificacion.Datos.Single(dato => dato.Clave == "ids_procesamientos").Valor);
+        Assert.Equal(
+            "2",
+            notificacion.Datos.Single(dato => dato.Clave == "maximo_iteraciones").Valor);
+        Assert.Equal(
+            "3001234567",
+            notificacion.Datos.Single(dato => dato.Clave == "remitente").Valor);
+        Assert.Equal(
+            mensaje.Contenido,
+            notificacion.Datos.Single(dato => dato.Clave == "ultimo_mensaje").Valor);
+        Assert.Equal(
+            AccionContextoTipo.ConsultarMensajesLineaAnterior.ToString(),
+            notificacion.Datos.Single(dato => dato.Clave == "ultima_accion_decidida").Valor);
+        Assert.Equal(1, await contexto.Mensajes.CountAsync());
+        Assert.Empty(await contexto.EnviosMensaje.ToListAsync());
+        registroLogger.AssertContieneError("maximo de iteraciones");
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task Orquestar_OtroError_NoDebeNotificar(MotorBaseDatosPrueba motor)
+    {
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        (DAOMensaje _, DAOProcesamientoInternoMensaje procesamiento) =
+            await baseDatos.CrearMensajeEntradaPendienteAsync();
+        FakeContextoConversacionServicio contextoConversacion =
+            FakeContextoConversacionServicio.ConExcepcion(
+                new InvalidOperationException("Fallo simulado de la intencion."));
+        RegistroLoggerPrueba registroLogger = new();
+        IOrquestarMensajeContextoAplicacion aplicacion = CrearAplicacion(
+            baseDatos,
+            contextoConversacion,
+            registroLogger);
+
+        ResultadoOrquestarMensajeContexto resultado = await aplicacion.EjecutarAsync(
+            procesamiento.ID,
+            CancellationToken.None);
+
+        await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
+        DAOProcesamientoInternoMensaje procesamientoActualizado =
+            await contexto.ProcesamientosInternosMensaje.SingleAsync();
+
+        Assert.Equal(ResultadoOrquestarMensajeContextoTipo.Error, resultado.Tipo);
+        Assert.Equal("error", procesamientoActualizado.IDEstadoProcesamientoInternoMensaje);
+        Assert.Equal(1, procesamientoActualizado.Intentos);
+        Assert.Contains("Fallo simulado de la intencion", procesamientoActualizado.Error);
+        Assert.Empty(await contexto.NotificacionesAdministrador.ToListAsync());
+        registroLogger.AssertContieneError("Fallo simulado de la intencion");
     }
 
     [SkippableTheory]

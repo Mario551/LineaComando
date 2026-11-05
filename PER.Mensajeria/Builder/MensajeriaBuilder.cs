@@ -128,6 +128,8 @@ public class MensajeriaBuilder : IMensajeriaBuilder
 
     public IMensajeriaBuilder ConfigurarContextoConversacion(ConfiguracionContextoConversacion configuracion)
     {
+        ArgumentNullException.ThrowIfNull(configuracion);
+        configuracion.Validar();
         ReemplazarSingleton(configuracion);
         return this;
     }

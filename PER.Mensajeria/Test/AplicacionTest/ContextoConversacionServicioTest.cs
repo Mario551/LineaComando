@@ -725,8 +725,11 @@ public class ContextoConversacionServicioTest
 
         ResultadoContextoConversacion resultado = await servicio.ResolverAsync(CrearSolicitud(), CancellationToken.None);
 
-        Assert.Equal(ResultadoContextoConversacionTipo.Error, resultado.TipoResultado);
+        Assert.Equal(ResultadoContextoConversacionTipo.LimiteIteracionesAlcanzado, resultado.TipoResultado);
         Assert.Contains("maximo de iteraciones", resultado.Error);
+        Assert.Equal(2, resultado.IteracionesRealizadas);
+        Assert.Equal(2, resultado.MaximoIteraciones);
+        Assert.Equal(AccionContextoTipo.ConsultarMensajesLineaAnterior.ToString(), resultado.UltimaAccionDecidida);
         Assert.Equal(2, intencion.Llamadas.Count);
         Assert.Equal(2, consulta.ConsultasPorPosicion);
         Assert.Equal(2, registrar.InformacionesTecnicasLlamadasIA.Count);

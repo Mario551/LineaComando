@@ -367,4 +367,28 @@ public class UnitOfWork : IUnitOfWork
             transaccion = null;
         }
     }
+
+    public Task CrearPuntoGuardadoAsync(string nombre, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(nombre);
+        return ObtenerTransaccion().CreateSavepointAsync(nombre, cancellationToken);
+    }
+
+    public Task RevertirAPuntoGuardadoAsync(string nombre, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(nombre);
+        return ObtenerTransaccion().RollbackToSavepointAsync(nombre, cancellationToken);
+    }
+
+    public Task LiberarPuntoGuardadoAsync(string nombre, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(nombre);
+        return ObtenerTransaccion().ReleaseSavepointAsync(nombre, cancellationToken);
+    }
+
+    private IDbContextTransaction ObtenerTransaccion()
+    {
+        return transaccion
+            ?? throw new InvalidOperationException("No existe una transaccion activa.");
+    }
 }
