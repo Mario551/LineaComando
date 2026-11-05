@@ -425,7 +425,7 @@ public class IntegracionNoSoportadoInfobipTest
             From = Remitente,
             To = cuenta,
             IntegrationType = "WHATSAPP",
-            ReceivedAt = "2026-08-07T12:00:00.000+0000",
+            ReceivedAt = DateTime.UtcNow.ToString("O"),
             MessageId = messageId,
             Message = mensaje,
             Contact = new DTOInfobipContactProfile

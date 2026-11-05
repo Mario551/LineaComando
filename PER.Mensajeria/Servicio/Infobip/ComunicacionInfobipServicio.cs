@@ -337,7 +337,7 @@ public class ComunicacionInfobipServicio :
             {
                 IDEnvioMensaje = mensaje.IDEnvioMensaje,
                 Estado = EstadoGenericoEnviado,
-                IdentificadorExternoMensaje = resultadoCliente.Respuesta?.MessageId
+                IdentificadorExternoMensaje = resultadoCliente.Respuesta?.MessageIdEfectivo
             }
             : CrearResultadoFallido(mensaje.IDEnvioMensaje, error);
     }
@@ -408,10 +408,10 @@ public class ComunicacionInfobipServicio :
         DTOResultadoEnvioInfobipCliente resultado)
     {
         DTOInfobipRespuestaEnvio? respuesta = resultado.Respuesta;
-        DTOInfobipEstadoEnvio? estado = respuesta?.Status;
+        DTOInfobipEstadoEnvio? estado = respuesta?.StatusEfectivo;
         return resultado.EsExitosoHttp
             && string.IsNullOrWhiteSpace(resultado.ErrorTecnico)
-            && !string.IsNullOrWhiteSpace(respuesta?.MessageId)
+            && !string.IsNullOrWhiteSpace(respuesta?.MessageIdEfectivo)
             && estado?.GroupId == 1
             && string.Equals(estado.GroupName, "PENDING", StringComparison.OrdinalIgnoreCase)
             && estado.Name?.StartsWith("PENDING_", StringComparison.OrdinalIgnoreCase) == true;
@@ -422,8 +422,8 @@ public class ComunicacionInfobipServicio :
     {
         return resultado.EsExitosoHttp
             && (resultado.Respuesta is null
-                || string.IsNullOrWhiteSpace(resultado.Respuesta.MessageId)
-                || resultado.Respuesta.Status is null);
+                || string.IsNullOrWhiteSpace(resultado.Respuesta.MessageIdEfectivo)
+                || resultado.Respuesta.StatusEfectivo is null);
     }
 
     private static string ObtenerError(
@@ -444,9 +444,9 @@ public class ComunicacionInfobipServicio :
             return resultado.ErrorRespuesta.Error;
         }
 
-        if (!string.IsNullOrWhiteSpace(resultado.Respuesta?.Status?.Description))
+        if (!string.IsNullOrWhiteSpace(resultado.Respuesta?.StatusEfectivo?.Description))
         {
-            return resultado.Respuesta.Status.Description;
+            return resultado.Respuesta.StatusEfectivo.Description;
         }
 
         return "Infobip no aceptó el mensaje para envío.";

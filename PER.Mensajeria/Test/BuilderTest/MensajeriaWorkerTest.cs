@@ -4,7 +4,9 @@ using Microsoft.Extensions.Logging;
 using PER.Mensajeria.API.Comunicacion;
 using PER.Mensajeria.Aplicacion.CargarEventosMensajeriaSalidaPendientes;
 using PER.Mensajeria.Aplicacion.ColaMensajeria.Salida;
+using PER.Mensajeria.Aplicacion.EnvioVentana;
 using PER.Mensajeria.Aplicacion.RenovarLineaContexto;
+using PER.Mensajeria.Aplicacion.VentanaConversacion;
 using PER.Mensajeria.Builder.Worker;
 using PER.Mensajeria.Entidad.DTO;
 using PER.Mensajeria.Servicio.Mensaje;
@@ -180,6 +182,9 @@ public class MensajeriaWorkerTest
     {
         ServiceCollection servicios = new();
         servicios.AddScoped(_ => cargarEventos);
+        servicios.AddScoped<IVentanaConversacion>(_ => new VentanaAbiertaPrueba());
+        servicios.AddScoped<IRegistrarEnvioBloqueadoVentanaAplicacion>(
+            _ => new BloqueoVentanaPrueba());
         return servicios.BuildServiceProvider();
     }
 
@@ -350,6 +355,32 @@ public class MensajeriaWorkerTest
             Iniciado.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             throw new InvalidOperationException("La carga debio cancelarse.");
+        }
+    }
+
+    private sealed class VentanaAbiertaPrueba : IVentanaConversacion
+    {
+        public Task<EstadoVentanaConversacion> ObtenerEstadoAsync(
+            long idConversacion,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(new EstadoVentanaConversacion(
+                true,
+                DateTime.Now.AddHours(-1),
+                1));
+        }
+    }
+
+    private sealed class BloqueoVentanaPrueba : IRegistrarEnvioBloqueadoVentanaAplicacion
+    {
+        public Task<ResultadoRegistroEnvioBloqueadoVentana> EjecutarAsync(
+            DTOEnvioMensajePendiente mensaje,
+            EstadoVentanaConversacion ventana,
+            CancellationToken cancellationToken)
+        {
+            throw new InvalidOperationException(
+                "No se debe bloquear un envio con la ventana abierta.");
         }
     }
 }

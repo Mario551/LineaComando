@@ -957,6 +957,11 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         {
                             ID = "fallido",
                             Descripcion = "Fallido"
+                        },
+                        new
+                        {
+                            ID = "bloqueado_ventana",
+                            Descripcion = "Bloqueado por la ventana de 24 h"
                         });
                 });
 
@@ -2239,6 +2244,11 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         {
                             ID = "envio_multimedia_fallido",
                             Descripcion = "Envío multimedia fallido"
+                        },
+                        new
+                        {
+                            ID = "envio_bloqueado_ventana",
+                            Descripcion = "Envío bloqueado por la ventana de 24 h"
                         });
                 });
 

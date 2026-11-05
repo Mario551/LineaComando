@@ -23,6 +23,7 @@ using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 using PER.Mensajeria.Aplicacion.Contexto.IntencionOpenCode;
 using PER.Mensajeria.Aplicacion.Contexto.IntencionOpenRouter;
 using PER.Mensajeria.Aplicacion.Contexto.Salida;
+using PER.Mensajeria.Aplicacion.EnvioVentana;
 using PER.Mensajeria.Aplicacion.Infobip.Envio;
 using PER.Mensajeria.Aplicacion.Infobip.Mapeo;
 using PER.Mensajeria.Aplicacion.Infobip.Mapeo.Estrategias;
@@ -50,6 +51,40 @@ namespace BuilderTest;
 public class MensajeriaBuilderTest
 {
     private const string PromptAgentePrueba = "Eres un agente de prueba para mensajeria.";
+
+    [Fact]
+    public void ConfigurarPlantillaFueraDeVentana_DebeRegistrarla()
+    {
+        ServiceCollection servicios = new();
+        MensajeriaBuilder builder = new(servicios);
+        ConfiguracionPlantillaFueraDeVentana configuracion = new()
+        {
+            NombrePlantilla = "test_whatsapp_template_es",
+            Idioma = "es",
+            Marcadores = _ => ["Mario"]
+        };
+
+        builder.ConfigurarPlantillaFueraDeVentana(configuracion);
+
+        using ServiceProvider proveedor = servicios.BuildServiceProvider();
+        ConfiguracionPlantillaFueraDeVentana registrada = proveedor
+            .GetRequiredService<ConfiguracionPlantillaFueraDeVentana>();
+
+        Assert.Same(configuracion, registrada);
+        Assert.True(registrada.Configurada);
+        Assert.Equal("test_whatsapp_template_es", registrada.NombrePlantilla);
+        Assert.Equal("es", registrada.Idioma);
+
+        ArgumentException error = Assert.Throws<ArgumentException>(
+            () => builder.ConfigurarPlantillaFueraDeVentana(
+                new ConfiguracionPlantillaFueraDeVentana
+                {
+                    NombrePlantilla = string.Empty,
+                    Idioma = "es"
+                }));
+
+        Assert.Contains("nombre", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
 
     [Fact]
     public void UsarIntencionOpenRouterMiniMax_DebeRegistrarClienteTipadoAdaptadorEIntencion()

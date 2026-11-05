@@ -157,17 +157,20 @@ public sealed class EscenarioNotificacionPrueba : IAsyncDisposable
 /// <summary>Reloj fijo para que las fechas de las pruebas sean deterministas.</summary>
 public sealed class TimeProviderPrueba : TimeProvider
 {
-    public TimeProviderPrueba(DateTimeOffset ahora)
+    public TimeProviderPrueba(DateTimeOffset ahora, TimeZoneInfo? zonaHorariaLocal = null)
     {
         Ahora = ahora;
+        ZonaHorariaLocal = zonaHorariaLocal ?? TimeZoneInfo.Utc;
     }
 
     public DateTimeOffset Ahora { get; set; }
+
+    public TimeZoneInfo ZonaHorariaLocal { get; }
 
     public override DateTimeOffset GetUtcNow()
     {
         return Ahora;
     }
 
-    public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+    public override TimeZoneInfo LocalTimeZone => ZonaHorariaLocal;
 }

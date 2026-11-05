@@ -6,12 +6,17 @@ namespace AplicacionTest.Infraestructura;
 /// </summary>
 public sealed class TimeProviderInmediatoPrueba : TimeProvider
 {
-    public TimeProviderInmediatoPrueba(DateTimeOffset? ahora = null)
+    public TimeProviderInmediatoPrueba(
+        DateTimeOffset? ahora = null,
+        TimeZoneInfo? zonaHorariaLocal = null)
     {
         Ahora = ahora ?? new DateTimeOffset(2026, 11, 5, 10, 0, 0, TimeSpan.Zero);
+        ZonaHorariaLocal = zonaHorariaLocal ?? TimeZoneInfo.Utc;
     }
 
-    public DateTimeOffset Ahora { get; }
+    public DateTimeOffset Ahora { get; set; }
+
+    public TimeZoneInfo ZonaHorariaLocal { get; }
 
     public int TemporizadoresCreados { get; private set; }
 
@@ -20,7 +25,7 @@ public sealed class TimeProviderInmediatoPrueba : TimeProvider
         return Ahora;
     }
 
-    public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+    public override TimeZoneInfo LocalTimeZone => ZonaHorariaLocal;
 
     public override ITimer CreateTimer(
         TimerCallback callback,

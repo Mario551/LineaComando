@@ -49,12 +49,19 @@ public class AdaptadorMensajeSalidaInfobip : IAdaptadorMensajeSalidaInfobip
             return ResultadoAdaptacionInfobip.Fallo(errorComun);
         }
 
+        // Cuando el envío lleva plantilla, se usa siempre la estrategia de
+        // plantillas aunque el tipo original sea texto, botones, etc. El mensaje
+        // original sigue registrado y solo cambia la solicitud al canal.
+        string tipoMensaje = mensaje.Plantilla is not null
+            ? EstrategiaAdaptacionPlantillaInfobip.TipoMensaje
+            : mensaje.Mensaje.TipoMensaje;
+
         if (!estrategias.TryGetValue(
-                mensaje.Mensaje.TipoMensaje,
+                tipoMensaje,
                 out IEstrategiaAdaptacionSalidaInfobip? estrategia))
         {
             return ResultadoAdaptacionInfobip.Fallo(
-                $"El tipo de mensaje '{mensaje.Mensaje.TipoMensaje}' no está soportado "
+                $"El tipo de mensaje '{tipoMensaje}' no está soportado "
                 + "por el adaptador Infobip.");
         }
 

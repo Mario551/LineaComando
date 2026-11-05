@@ -442,6 +442,22 @@ public class EnvioMultimediaComandoTest
             contexto.LineasConversacion.Add(linea);
             await contexto.SaveChangesAsync();
 
+            // La ventana de WhatsApp debe estar abierta: se siembra un mensaje
+            // entrante reciente para que estas pruebas sigan enviando como antes.
+            contexto.Mensajes.Add(new DAOMensaje
+            {
+                IDLineaConversacion = linea.ID,
+                IDTipoMensaje = TipoMensajeConstante.Texto,
+                IDDireccionMensaje = DireccionMensajeConstante.Entrada,
+                TelefonoOrigen = TelefonoUsuario,
+                TelefonoDestino = Cuenta,
+                Contenido = "mensaje entrante de la prueba",
+                FechaMensaje = fecha,
+                FechaCreacion = fecha,
+                FechaActualizacion = fecha
+            });
+            await contexto.SaveChangesAsync();
+
             return (conversacion.ID, linea.ID);
         }
 

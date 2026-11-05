@@ -43,6 +43,11 @@ public class TipoNotificacionAdministradorConfiguracion
                 {
                     ID = "envio_multimedia_fallido",
                     Descripcion = "Envío multimedia fallido"
+                },
+                new DAOTipoNotificacionAdministrador
+                {
+                    ID = "envio_bloqueado_ventana",
+                    Descripcion = "Envío bloqueado por la ventana de 24 h"
                 });
         }
     }

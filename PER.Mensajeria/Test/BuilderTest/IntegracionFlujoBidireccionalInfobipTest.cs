@@ -433,7 +433,7 @@ public class IntegracionFlujoBidireccionalInfobipTest
                     From = "573163432479",
                     To = cuenta,
                     IntegrationType = "WHATSAPP",
-                    ReceivedAt = "2026-08-07T12:00:00.000+0000",
+                    ReceivedAt = DateTime.UtcNow.ToString("O"),
                     MessageId = $"infobip-entrada-{Guid.NewGuid():N}",
                     Message = new DTOInfobipMessage
                     {
@@ -471,7 +471,7 @@ public class IntegracionFlujoBidireccionalInfobipTest
                     From = "573163432479",
                     To = cuenta,
                     IntegrationType = "WHATSAPP",
-                    ReceivedAt = "2026-08-07T12:00:00.000+0000",
+                    ReceivedAt = DateTime.UtcNow.ToString("O"),
                     MessageId = $"infobip-imagen-{Guid.NewGuid():N}",
                     Message = new DTOInfobipMessage
                     {

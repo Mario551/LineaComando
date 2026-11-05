@@ -7,6 +7,8 @@ using PER.Mensajeria.API.Comunicacion;
 using PER.Mensajeria.Aplicacion.CargarEventosMensajeriaSalidaPendientes;
 using PER.Mensajeria.Aplicacion.ColaMensajeria.Salida;
 using PER.Mensajeria.Aplicacion.EnvioMultimedia;
+using PER.Mensajeria.Aplicacion.EnvioVentana;
+using PER.Mensajeria.Aplicacion.VentanaConversacion;
 using PER.Mensajeria.Entidad.DTO;
 using PER.Mensajeria.Servicio.Mensaje;
 
@@ -118,9 +120,24 @@ public class MensajeriaWorker : BackgroundService
     {
         ArgumentNullException.ThrowIfNull(mensaje);
 
-        bool esMultimedia = PreparadorUrlMultimediaEnvio.EsMensajeConMultimedia(mensaje);
+        // La ventana se comprueba antes de preparar las URL y de adaptar al canal:
+        // fuera de la ventana se envia una plantilla si esta configurada o se
+        // bloquea el envio. En ninguno de los dos casos se resuelven medios.
+        PreparacionVentana preparacionVentana = await PrepararVentanaAsync(
+            mensaje,
+            cancellationToken);
 
-        if (preparadorUrlMultimediaEnvio is not null)
+        if (preparacionVentana.Bloqueado)
+        {
+            return;
+        }
+
+        DTOEnvioMensajePendiente mensajeParaEnviar =
+            preparacionVentana.Mensaje ?? mensaje;
+        bool esMultimedia = !preparacionVentana.EsPlantilla
+            && PreparadorUrlMultimediaEnvio.EsMensajeConMultimedia(mensaje);
+
+        if (!preparacionVentana.EsPlantilla && preparadorUrlMultimediaEnvio is not null)
         {
             ResultadoPreparacionUrlMultimedia preparacion;
             try
@@ -158,7 +175,7 @@ public class MensajeriaWorker : BackgroundService
         try
         {
             resultado = await envio.EnviarMensajeAsync(
-                mensaje,
+                mensajeParaEnviar,
                 cancellationToken);
             ArgumentNullException.ThrowIfNull(resultado);
 
@@ -204,6 +221,12 @@ public class MensajeriaWorker : BackgroundService
         try
         {
             await mensajeServicio.RegistrarResultadoEnvioAsync(resultado, cancellationToken);
+
+            if (resultado.Estado == EstadoEnviado && preparacionVentana.EsPlantilla)
+            {
+                await MarcarPlantillaEnviadaAsync(
+                    mensaje.Mensaje.IDConversacion);
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -223,6 +246,99 @@ public class MensajeriaWorker : BackgroundService
             await Task.Delay(EsperaReintento, cancellationToken);
         }
     }
+
+    /// <summary>
+    /// Comprueba la ventana de 24 h de WhatsApp. Si esta abierta, el envio sigue su
+    /// camino normal. Si esta cerrada y hay una plantilla configurada, prepara el
+    /// envio de la plantilla; si no hay plantilla, o la conversacion ya se atendio
+    /// con una, marca el envio como <c>bloqueado_ventana</c> y notifica.
+    /// </summary>
+    private async Task<PreparacionVentana> PrepararVentanaAsync(
+        DTOEnvioMensajePendiente mensaje,
+        CancellationToken cancellationToken)
+    {
+        await using AsyncServiceScope alcance = serviceScopeFactory.CreateAsyncScope();
+        IVentanaConversacion ventana = alcance.ServiceProvider
+            .GetRequiredService<IVentanaConversacion>();
+        EstadoVentanaConversacion estado = await ventana.ObtenerEstadoAsync(
+            mensaje.Mensaje.IDConversacion,
+            cancellationToken);
+
+        if (estado.Abierta)
+        {
+            return new PreparacionVentana(mensaje, false, false);
+        }
+
+        IPlantillaFueraDeVentanaAplicacion plantilla = alcance.ServiceProvider
+            .GetRequiredService<IPlantillaFueraDeVentanaAplicacion>();
+        ResultadoPreparacionPlantillaFueraDeVentana preparacion =
+            await plantilla.PrepararAsync(mensaje, estado, cancellationToken);
+
+        if (preparacion.PuedeEnviar && preparacion.Mensaje is not null)
+        {
+            logger.LogInformation(
+                "Se enviara una plantilla porque la ventana de 24 h esta cerrada. "
+                + "IDEnvioMensaje={IDEnvioMensaje}, IDConversacion={IDConversacion}, "
+                + "Plantilla={Plantilla}",
+                mensaje.IDEnvioMensaje,
+                mensaje.Mensaje.IDConversacion,
+                preparacion.Mensaje.Plantilla?.NombrePlantilla);
+
+            return new PreparacionVentana(preparacion.Mensaje, true, false);
+        }
+
+        IRegistrarEnvioBloqueadoVentanaAplicacion bloqueo = alcance.ServiceProvider
+            .GetRequiredService<IRegistrarEnvioBloqueadoVentanaAplicacion>();
+        ResultadoRegistroEnvioBloqueadoVentana resultado = await bloqueo.EjecutarAsync(
+            mensaje,
+            estado,
+            cancellationToken);
+
+        if (resultado.YaResuelto)
+        {
+            logger.LogInformation(
+                "El envio ya no estaba pendiente; no se bloquea de nuevo. IDEnvioMensaje={IDEnvioMensaje}",
+                mensaje.IDEnvioMensaje);
+            return new PreparacionVentana(null, false, true);
+        }
+
+        logger.LogWarning(
+            "Envio bloqueado por la ventana de 24 h de WhatsApp. "
+            + "IDEnvioMensaje={IDEnvioMensaje}, IDConversacion={IDConversacion}, "
+            + "Destinatario={Destinatario}, HorasTranscurridas={HorasTranscurridas}, "
+            + "MotivoPlantilla={MotivoPlantilla}",
+            mensaje.IDEnvioMensaje,
+            mensaje.Mensaje.IDConversacion,
+            mensaje.IdentificadorDestinatario,
+            estado.HorasTranscurridas,
+            preparacion.Motivo);
+
+        return new PreparacionVentana(null, false, true);
+    }
+
+    private async Task MarcarPlantillaEnviadaAsync(long idConversacion)
+    {
+        try
+        {
+            await using AsyncServiceScope alcance = serviceScopeFactory.CreateAsyncScope();
+            IPlantillaFueraDeVentanaAplicacion plantilla = alcance.ServiceProvider
+                .GetRequiredService<IPlantillaFueraDeVentanaAplicacion>();
+            plantilla.MarcarEnviada(idConversacion);
+        }
+        catch (Exception excepcion)
+        {
+            logger.LogWarning(
+                excepcion,
+                "No fue posible recordar la plantilla enviada en la conversacion. "
+                + "IDConversacion={IDConversacion}",
+                idConversacion);
+        }
+    }
+
+    private sealed record PreparacionVentana(
+        DTOEnvioMensajePendiente? Mensaje,
+        bool EsPlantilla,
+        bool Bloqueado);
 
     private async Task ProcesarFalloEnvioMultimediaAsync(
         DTOEnvioMensajePendiente mensaje,

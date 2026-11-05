@@ -22,6 +22,7 @@ using PER.Mensajeria.Aplicacion.Contexto.Salida;
 using PER.Mensajeria.Aplicacion.Contexto.Salida.Estrategias;
 using PER.Mensajeria.Aplicacion.Contexto.VerArchivoContexto;
 using PER.Mensajeria.Aplicacion.EnvioMultimedia;
+using PER.Mensajeria.Aplicacion.EnvioVentana;
 using PER.Mensajeria.Aplicacion.Infobip.CargarPendientes;
 using PER.Mensajeria.Aplicacion.Infobip.Cola;
 using PER.Mensajeria.Aplicacion.Infobip.ConfirmarMensajeEntrante;
@@ -38,6 +39,7 @@ using PER.Mensajeria.Aplicacion.RegistrarMensajeEntrante;
 using PER.Mensajeria.Aplicacion.RegistrarMensajeSalida;
 using PER.Mensajeria.Aplicacion.RegistrarResultadoEnvioMensaje;
 using PER.Mensajeria.Aplicacion.RenovarLineaContexto;
+using PER.Mensajeria.Aplicacion.VentanaConversacion;
 using PER.Mensajeria.Builder.Persistencia;
 using PER.Mensajeria.Builder.Worker;
 using PER.Mensajeria.Core.Multimedia;
@@ -246,6 +248,15 @@ public class MensajeriaBuilder : IMensajeriaBuilder
 
     public IMensajeriaBuilder ConfigurarNotificacionAdministrador(
         ConfiguracionNotificacionAdministrador configuracion)
+    {
+        ArgumentNullException.ThrowIfNull(configuracion);
+        configuracion.Validar();
+        ReemplazarSingleton(configuracion);
+        return this;
+    }
+
+    public IMensajeriaBuilder ConfigurarPlantillaFueraDeVentana(
+        ConfiguracionPlantillaFueraDeVentana configuracion)
     {
         ArgumentNullException.ThrowIfNull(configuracion);
         configuracion.Validar();
@@ -471,6 +482,7 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         AgregarEstrategiaAdaptacionSalida<EstrategiaAdaptacionBotonesInfobip>();
         AgregarEstrategiaAdaptacionSalida<EstrategiaAdaptacionListaInfobip>();
         AgregarEstrategiaAdaptacionSalida<EstrategiaAdaptacionContactoInfobip>();
+        AgregarEstrategiaAdaptacionSalida<EstrategiaAdaptacionPlantillaInfobip>();
         AgregarSiNoExisteSingleton<IAdaptadorMensajeSalidaInfobip,
             AdaptadorMensajeSalidaInfobip>();
         AgregarSiNoExisteScoped<IRegistrarIntentoEnvioInfobipAplicacion,
@@ -510,6 +522,17 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         AgregarSiNoExisteScoped<IObtenerMensajeSalidaPendienteAplicacion, ObtenerMensajeSalidaPendienteAplicacion>();
         AgregarSiNoExisteScoped<IRegistrarResultadoEnvioMensajeAplicacion, RegistrarResultadoEnvioMensajeAplicacion>();
         AgregarSiNoExisteScoped<IRegistrarFalloEnvioMultimediaAplicacion, RegistrarFalloEnvioMultimediaAplicacion>();
+        AgregarSiNoExisteScoped<IRegistrarEnvioBloqueadoVentanaAplicacion, RegistrarEnvioBloqueadoVentanaAplicacion>();
+        AgregarSiNoExisteSingleton<IRegistroPlantillaFueraDeVentanaServicio, RegistroPlantillaFueraDeVentanaServicio>();
+        AgregarSiNoExisteSingleton(new ConfiguracionPlantillaFueraDeVentana());
+        AgregarSiNoExisteScoped<IPlantillaFueraDeVentanaAplicacion, PlantillaFueraDeVentanaAplicacion>();
+        if (!ExisteServicio<IVentanaConversacion>())
+        {
+            servicios.AddScoped<IVentanaConversacion>(proveedor => new VentanaConversacion(
+                proveedor.GetRequiredService<IUnitOfWork>(),
+                proveedor.GetRequiredService<TimeProvider>()));
+        }
+
         AgregarSiNoExisteSingleton<IPreparadorUrlMultimediaEnvio, PreparadorUrlMultimediaEnvio>();
         servicios.AddHttpClient(
             PreparadorUrlMultimediaEnvio.NombreClienteHttp,

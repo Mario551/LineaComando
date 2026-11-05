@@ -52,6 +52,50 @@ public class AdaptadorMensajeSalidaInfobipTest
     }
 
     [Fact]
+    public void Adaptar_Plantilla_DebeUsarEndpointTemplate()
+    {
+        AdaptadorMensajeSalidaInfobip adaptador = CrearAdaptador();
+        DTOEnvioMensajePendiente mensaje = CrearMensaje("texto");
+        mensaje.Plantilla = new DTOPlantillaMensajeSaliente
+        {
+            NombrePlantilla = "test_whatsapp_template_en",
+            Idioma = "en",
+            Marcadores = ["Mario"]
+        };
+
+        DTOResultadoAdaptacionEnvioInfobip resultado = adaptador.Adaptar(mensaje);
+
+        Assert.True(resultado.Exitosa, resultado.Error);
+        Assert.NotNull(resultado.Solicitud);
+        Assert.Equal(
+            "/whatsapp/1/message/template",
+            resultado.Solicitud.Endpoint);
+
+        const string esperado = """
+            {
+              "messages": [
+                {
+                  "from": "573213155912",
+                  "to": "573163432479",
+                  "callbackData": "41",
+                  "content": {
+                    "templateName": "test_whatsapp_template_en",
+                    "templateData": {
+                      "body": { "placeholders": ["Mario"] }
+                    },
+                    "language": "en"
+                  }
+                }
+              ]
+            }
+            """;
+
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse(esperado),
+            JsonNode.Parse(resultado.Solicitud.CuerpoJson)));
+    }
+
+    [Fact]
     public void Adaptar_Botones()
     {
         AdaptadorMensajeSalidaInfobip adaptador = CrearAdaptador();
@@ -463,7 +507,8 @@ public class AdaptadorMensajeSalidaInfobipTest
             new EstrategiaAdaptacionUbicacionInfobip(),
             new EstrategiaAdaptacionBotonesInfobip(),
             new EstrategiaAdaptacionListaInfobip(),
-            new EstrategiaAdaptacionContactoInfobip()
+            new EstrategiaAdaptacionContactoInfobip(),
+            new EstrategiaAdaptacionPlantillaInfobip()
         ]);
     }
 

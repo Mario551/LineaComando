@@ -81,11 +81,11 @@ public class RegistrarIntentoEnvioInfobipAplicacion :
             return;
         }
 
-        DTOInfobipEstadoEnvio? estadoInfobip = resultado.Respuesta?.Status;
+        DTOInfobipEstadoEnvio? estadoInfobip = resultado.Respuesta?.StatusEfectivo;
         intento.IDEstado = estado;
         intento.RespuestaJson = resultado.CuerpoRespuesta;
         intento.StatusHttp = resultado.StatusHttp;
-        intento.MessageIDInfobip = resultado.Respuesta?.MessageId;
+        intento.MessageIDInfobip = resultado.Respuesta?.MessageIdEfectivo;
         intento.IDGrupoEstadoInfobip = estadoInfobip?.GroupId;
         intento.GrupoEstadoInfobip = estadoInfobip?.GroupName;
         intento.IDEstadoInfobip = estadoInfobip?.Id;

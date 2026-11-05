@@ -43,6 +43,13 @@ public class IntegracionMediosInfobipTest
     private const string NombreProveedorUrl = "catalogo";
     private const string PromptAgentePrueba = "Eres un agente de prueba breve.";
 
+    /// <summary>
+    /// Inactividad de las pruebas que esperan varios mensajes en un mismo lote.
+    /// Es holgada a proposito: el lote debe formarse aunque la maquina este cargada
+    /// y la publicacion de los dos eventos no sea simultanea.
+    /// </summary>
+    private static readonly TimeSpan TiempoInactividadLoteMedios = TimeSpan.FromSeconds(2);
+
     private static readonly TimeSpan EsperaMaxima = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan IntervaloSondeo = TimeSpan.FromMilliseconds(100);
 
@@ -76,6 +83,7 @@ public class IntegracionMediosInfobipTest
             new OpcionesEscenarioMedios
             {
                 ConAlmacenamiento = true,
+                TiempoInactividad = TiempoInactividadLoteMedios,
                 AccionesIa = [AccionIaPrueba.ResponderTexto("Es un gato.")]
             });
         using CancellationTokenSource timeout = new(EsperaMaxima);
@@ -86,19 +94,22 @@ public class IntegracionMediosInfobipTest
         {
             await escenario.IniciarAsync(timeout.Token);
 
+            // La imagen y la pregunta llegan en el mismo webhook, como cuando Infobip
+            // agrupa varios mensajes en una sola notificacion. El lote espera un
+            // tiempo de inactividad holgado (no una espera fija) para que el segundo
+            // mensaje se una aunque la maquina este cargada.
             await escenario.Receptor.RecibirAsync(
-                CrearWebhookMedio(
-                    escenario.Cuenta,
-                    messageIdImagen,
-                    "IMAGE",
-                    escenario.UrlMedia("imagen.png"),
-                    "un gato"),
-                timeout.Token);
-            await escenario.Receptor.RecibirAsync(
-                CrearWebhookTexto(
-                    escenario.Cuenta,
-                    $"infobip-pregunta-{Guid.NewGuid():N}",
-                    "¿qué es esto?"),
+                CrearWebhookConResultados(
+                    CrearResultadoMedio(
+                        escenario.Cuenta,
+                        messageIdImagen,
+                        "IMAGE",
+                        escenario.UrlMedia("imagen.png"),
+                        "un gato"),
+                    CrearResultadoTexto(
+                        escenario.Cuenta,
+                        $"infobip-pregunta-{Guid.NewGuid():N}",
+                        "¿qué es esto?")),
                 timeout.Token);
 
             ObservacionIaPrueba observacion = await escenario
@@ -166,6 +177,7 @@ public class IntegracionMediosInfobipTest
             new OpcionesEscenarioMedios
             {
                 ConAlmacenamiento = false,
+                TiempoInactividad = TiempoInactividadLoteMedios,
                 AccionesIa = [AccionIaPrueba.ResponderTexto("Es un gato.")]
             });
         using CancellationTokenSource timeout = new(EsperaMaxima);
@@ -175,19 +187,21 @@ public class IntegracionMediosInfobipTest
         {
             await escenario.IniciarAsync(timeout.Token);
 
+            // Igual que en ImagenYPregunta_IADebeRecibirLaImagen: ambos mensajes
+            // viajan en el mismo webhook y el lote usa una inactividad holgada para
+            // no depender de la latencia entre dos llamadas separadas.
             await escenario.Receptor.RecibirAsync(
-                CrearWebhookMedio(
-                    escenario.Cuenta,
-                    messageIdImagen,
-                    "IMAGE",
-                    escenario.UrlMedia("imagen.png"),
-                    "un gato"),
-                timeout.Token);
-            await escenario.Receptor.RecibirAsync(
-                CrearWebhookTexto(
-                    escenario.Cuenta,
-                    $"infobip-pregunta-{Guid.NewGuid():N}",
-                    "¿qué es esto?"),
+                CrearWebhookConResultados(
+                    CrearResultadoMedio(
+                        escenario.Cuenta,
+                        messageIdImagen,
+                        "IMAGE",
+                        escenario.UrlMedia("imagen.png"),
+                        "un gato"),
+                    CrearResultadoTexto(
+                        escenario.Cuenta,
+                        $"infobip-pregunta-{Guid.NewGuid():N}",
+                        "¿qué es esto?")),
                 timeout.Token);
 
             ObservacionIaPrueba observacion = await escenario
@@ -738,33 +752,77 @@ public class IntegracionMediosInfobipTest
         string messageId,
         DTOInfobipMessage mensaje)
     {
+        return CrearWebhookConResultados(CrearResultado(cuenta, messageId, mensaje));
+    }
+
+    private static DTOInfobipResult CrearResultadoTexto(
+        string cuenta,
+        string messageId,
+        string texto)
+    {
+        return CrearResultado(
+            cuenta,
+            messageId,
+            new DTOInfobipMessage
+            {
+                Type = "TEXT",
+                Text = texto
+            });
+    }
+
+    private static DTOInfobipResult CrearResultadoMedio(
+        string cuenta,
+        string messageId,
+        string tipo,
+        string url,
+        string? pie = null)
+    {
+        return CrearResultado(
+            cuenta,
+            messageId,
+            new DTOInfobipMessage
+            {
+                Type = tipo,
+                Url = url,
+                Caption = pie
+            });
+    }
+
+    private static DTOInfobipWebhook CrearWebhookConResultados(
+        params DTOInfobipResult[] resultados)
+    {
         return new DTOInfobipWebhook
         {
-            MessageCount = 1,
+            MessageCount = resultados.Length,
             PendingMessageCount = 0,
-            Results =
-            [
-                new DTOInfobipResult
-                {
-                    From = Remitente,
-                    To = cuenta,
-                    IntegrationType = "WHATSAPP",
-                    ReceivedAt = "2026-08-07T12:00:00.000+0000",
-                    MessageId = messageId,
-                    Message = mensaje,
-                    Contact = new DTOInfobipContactProfile
-                    {
-                        Name = "Mario",
-                        PhoneNumber = Remitente,
-                        UserId = "CO.1776622120445919"
-                    },
-                    Price = new DTOInfobipMessagePrice
-                    {
-                        PricePerMessage = 0,
-                        Currency = "USD"
-                    }
-                }
-            ]
+            Results = [.. resultados]
+        };
+    }
+
+    private static DTOInfobipResult CrearResultado(
+        string cuenta,
+        string messageId,
+        DTOInfobipMessage mensaje)
+    {
+        return new DTOInfobipResult
+        {
+            From = Remitente,
+            To = cuenta,
+            IntegrationType = "WHATSAPP",
+            ReceivedAt = DateTime.UtcNow.ToString("O"),
+            MessageId = messageId,
+            Message = mensaje,
+            Contact = new DTOInfobipContactProfile
+            {
+                Name = "Mario",
+                PhoneNumber = Remitente,
+                UserId = "CO.1776622120445919"
+            },
+            Price = new DTOInfobipMessagePrice
+            {
+                PricePerMessage = 0,
+                Currency = "USD"
+            }
         };
     }
 
@@ -954,6 +1012,8 @@ public class IntegracionMediosInfobipTest
         public int FallosProveedorUrlIniciales { get; init; }
 
         public bool ProveedorUrlFallaSiempre { get; init; }
+
+        public TimeSpan TiempoInactividad { get; init; } = TimeSpan.FromMilliseconds(200);
 
         public IReadOnlyList<AccionIaPrueba> AccionesIa { get; init; } = [];
     }
@@ -1547,7 +1607,7 @@ public class IntegracionMediosInfobipTest
                     .ConfigurarAgrupacionMensajesEntrada(
                         new ConfiguracionAgrupacionMensajesEntrada
                         {
-                            TiempoInactividad = TimeSpan.FromMilliseconds(200),
+                            TiempoInactividad = opciones.TiempoInactividad,
                             CantidadMaximaMensajesPorLote = 10
                         })
                     .ConfigurarContextoConversacion(
