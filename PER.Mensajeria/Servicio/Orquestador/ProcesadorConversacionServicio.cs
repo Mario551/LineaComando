@@ -91,6 +91,63 @@ internal sealed class ProcesadorConversacionServicio
         }
     }
 
+    /// <summary>
+    /// Anade varios eventos de una misma conversacion bajo el mismo bloqueo y notifica el
+    /// cambio una sola vez, despues de haberlos depositado todos. Asi el procesador no
+    /// puede extraer un lote a medias mientras se reconstruye el estado de arranque.
+    /// </summary>
+    public bool IntentarEncolarVarios(IReadOnlyList<EventoMensajeriaEntrada> eventosMensajeria)
+    {
+        ArgumentNullException.ThrowIfNull(eventosMensajeria);
+
+        foreach (EventoMensajeriaEntrada eventoMensajeria in eventosMensajeria)
+        {
+            if (eventoMensajeria.IDEstadoProcesamientoInternoMensaje
+                is not EstadoPendiente and not EstadoEnProceso)
+            {
+                throw new InvalidOperationException(
+                    $"El evento {eventoMensajeria.IDProcesamientoInternoMensaje} tiene el estado no soportado '{eventoMensajeria.IDEstadoProcesamientoInternoMensaje}'.");
+            }
+        }
+
+        lock (sincronizacion)
+        {
+            if (cerrado)
+            {
+                return false;
+            }
+
+            bool eventoAgregado = false;
+
+            foreach (EventoMensajeriaEntrada eventoMensajeria in eventosMensajeria)
+            {
+                if (!idsProcesamientos.Add(eventoMensajeria.IDProcesamientoInternoMensaje))
+                {
+                    logger.LogDebug(
+                        "Evento de contexto duplicado ignorado. IDProcesamientoInternoMensaje={IDProcesamientoInternoMensaje}, IDConversacion={IDConversacion}",
+                        eventoMensajeria.IDProcesamientoInternoMensaje,
+                        eventoMensajeria.IDConversacion);
+                    continue;
+                }
+
+                eventos.Enqueue(eventoMensajeria);
+                eventoAgregado = true;
+            }
+
+            if (!eventoAgregado)
+            {
+                return true;
+            }
+
+            marcaUltimoEvento = Stopwatch.GetTimestamp();
+            TaskCompletionSource<bool> cambioAnterior = cambioEventos;
+            cambioEventos = CrearFuenteCambio();
+            tareaProcesamiento ??= ProcesarColaAsync();
+            cambioAnterior.TrySetResult(true);
+            return true;
+        }
+    }
+
     private async Task ProcesarColaAsync()
     {
         try

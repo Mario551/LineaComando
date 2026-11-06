@@ -160,6 +160,15 @@ public class OrquestadorContextoWorkerTest
             return Task.CompletedTask;
         }
 
+        public Task EncolarRehidratadosAsync(
+            IReadOnlyList<EventoMensajeriaEntrada> eventosMensajeria,
+            CancellationToken cancellationToken)
+        {
+            pasos.Add("encola");
+            EventoEncolado.TrySetResult(Assert.Single(eventosMensajeria));
+            return Task.CompletedTask;
+        }
+
         public ValueTask DisposeAsync()
         {
             return ValueTask.CompletedTask;

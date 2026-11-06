@@ -69,10 +69,12 @@ public class OrquestadorContextoWorker : BackgroundService
 
         List<EventoMensajeriaPendiente> eventosPendientes = await cargarEventosMensajeriaPendientesAplicacion.EjecutarAsync(cancellationToken);
 
-        foreach (EventoMensajeriaPendiente eventoPendiente in eventosPendientes)
-        {
-            colaEventosMensajeriaEntradaServicio.PublicarRehidratado(ConvertirEvento(eventoPendiente));
-        }
+        // Se entregan directamente al orquestador en bloque, antes de empezar a consumir la
+        // cola viva, para que un lote interrumpido se reconstruya completo y se atienda
+        // antes que los eventos que lleguen durante el arranque.
+        await orquestadorContextoServicio.EncolarRehidratadosAsync(
+            eventosPendientes.Select(ConvertirEvento).ToList(),
+            cancellationToken);
 
         logger.LogInformation("Finaliza carga inicial de eventos pendientes de mensajeria. Eventos={CantidadEventos}", eventosPendientes.Count);
     }

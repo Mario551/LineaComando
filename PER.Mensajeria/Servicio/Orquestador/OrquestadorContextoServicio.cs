@@ -74,6 +74,33 @@ public sealed class OrquestadorContextoServicio : IOrquestadorContextoServicio
         }
     }
 
+    public Task EncolarRehidratadosAsync(
+        IReadOnlyList<EventoMensajeriaEntrada> eventosMensajeria,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(eventosMensajeria);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // Criterio de orden: por fecha de creacion del procesamiento (la de la base) y,
+        // para fechas iguales, por ID de procesamiento. El indice original solo desempata
+        // eventos totalmente equivalentes para conservar el orden de llegada.
+        List<EventoMensajeriaEntrada> eventosOrdenados = eventosMensajeria
+            .Select((evento, indice) => (Evento: evento, Indice: indice))
+            .OrderBy(elemento => elemento.Evento.FechaCreacion)
+            .ThenBy(elemento => elemento.Evento.IDProcesamientoInternoMensaje)
+            .ThenBy(elemento => elemento.Indice)
+            .Select(elemento => elemento.Evento)
+            .ToList();
+
+        foreach (IGrouping<long, EventoMensajeriaEntrada> grupo in eventosOrdenados
+                     .GroupBy(evento => evento.IDConversacion))
+        {
+            EntregarRehidratados(grupo.Key, grupo.ToList());
+        }
+
+        return Task.CompletedTask;
+    }
+
     public ValueTask DisposeAsync()
     {
         lock (cicloVida)
@@ -88,6 +115,34 @@ public sealed class OrquestadorContextoServicio : IOrquestadorContextoServicio
             }
 
             return new ValueTask(tareaDisposicion);
+        }
+    }
+
+    private void EntregarRehidratados(
+        long idConversacion,
+        IReadOnlyList<EventoMensajeriaEntrada> eventosMensajeria)
+    {
+        lock (cicloVida)
+        {
+            ObjectDisposedException.ThrowIf(disponiendo, this);
+
+            while (true)
+            {
+                ProcesadorConversacionServicio procesador = procesadores.GetOrAdd(
+                    idConversacion,
+                    CrearProcesador);
+
+                if (procesador.IntentarEncolarVarios(eventosMensajeria))
+                {
+                    logger.LogDebug(
+                        "Eventos rehidratados entregados al procesador de conversacion. Cantidad={Cantidad}, IDConversacion={IDConversacion}",
+                        eventosMensajeria.Count,
+                        idConversacion);
+                    return;
+                }
+
+                RetirarProcesador(idConversacion, procesador);
+            }
         }
     }
 

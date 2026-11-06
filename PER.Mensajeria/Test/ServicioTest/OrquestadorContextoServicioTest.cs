@@ -282,11 +282,146 @@ public class OrquestadorContextoServicioTest
             return Task.FromResult(ResultadoOrquestarMensajeContexto.Procesado());
         };
 
-        await escenario.Servicio.EncolarAsync(
-            CrearEvento(1, 10, "en_proceso"),
+        await escenario.Servicio.EncolarRehidratadosAsync(
+            [CrearEvento(1, 10, "en_proceso"), CrearEvento(2, 10, "en_proceso")],
             CancellationToken.None);
-        await escenario.Servicio.EncolarAsync(
-            CrearEvento(2, 10, "en_proceso"),
+
+        IReadOnlyList<long> idsProcesamientos = await loteProcesado.Task.WaitAsync(TiempoEspera);
+
+        Assert.Equal([1L, 2L], idsProcesamientos);
+        escenario.RegistroLogger.AssertSinErrores();
+    }
+
+    [Fact]
+    public async Task EncolarRehidratados_EnProceso_DebeFormarUnLoteSinEsperar()
+    {
+        await using EscenarioOrquestadorPrueba escenario = new(
+            tiempoInactividad: TimeSpan.FromSeconds(10),
+            cantidadMaximaMensajesPorLote: 1);
+        TaskCompletionSource<IReadOnlyList<long>> loteProcesado = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        escenario.Control.EjecutarLoteOrquestacionAsync = (idsProcesamientos, _) =>
+        {
+            loteProcesado.TrySetResult(idsProcesamientos);
+            return Task.FromResult(ResultadoOrquestarMensajeContexto.Procesado());
+        };
+        DateTime fecha = DateTime.UtcNow;
+
+        await escenario.Servicio.EncolarRehidratadosAsync(
+            [
+                CrearEvento(1, 10, "en_proceso", fecha),
+                CrearEvento(2, 10, "en_proceso", fecha.AddMilliseconds(1))
+            ],
+            CancellationToken.None);
+
+        IReadOnlyList<long> idsProcesamientos = await loteProcesado.Task.WaitAsync(TiempoEspera);
+
+        Assert.Equal([1L, 2L], idsProcesamientos);
+        escenario.RegistroLogger.AssertSinErrores();
+    }
+
+    [Fact]
+    public async Task EncolarRehidratados_EnProcesoYPendiente_DebeFormarDosLotesEnOrden()
+    {
+        await using EscenarioOrquestadorPrueba escenario = new(
+            tiempoInactividad: TimeSpan.FromMilliseconds(200),
+            cantidadMaximaMensajesPorLote: 10);
+        ConcurrentQueue<IReadOnlyList<long>> lotes = new();
+        TaskCompletionSource<bool> segundoLoteProcesado = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        escenario.Control.EjecutarLoteOrquestacionAsync = (idsProcesamientos, _) =>
+        {
+            lotes.Enqueue(idsProcesamientos);
+
+            if (lotes.Count == 2)
+            {
+                segundoLoteProcesado.TrySetResult(true);
+            }
+
+            return Task.FromResult(ResultadoOrquestarMensajeContexto.Procesado());
+        };
+        DateTime fecha = DateTime.UtcNow;
+
+        await escenario.Servicio.EncolarRehidratadosAsync(
+            [
+                CrearEvento(1, 10, "en_proceso", fecha),
+                CrearEvento(2, 10, "en_proceso", fecha.AddMilliseconds(1)),
+                CrearEvento(3, 10, "pendiente", fecha.AddMilliseconds(2))
+            ],
+            CancellationToken.None);
+
+        await segundoLoteProcesado.Task.WaitAsync(TiempoEspera);
+
+        Assert.Collection(
+            lotes.ToArray(),
+            primero => Assert.Equal([1L, 2L], primero),
+            segundo => Assert.Equal([3L], segundo));
+        escenario.RegistroLogger.AssertSinErrores();
+    }
+
+    [Fact]
+    public async Task EncolarRehidratados_VariasConversaciones_NoDebeMezclarlas()
+    {
+        await using EscenarioOrquestadorPrueba escenario = new(
+            tiempoInactividad: TimeSpan.FromSeconds(10),
+            cantidadMaximaMensajesPorLote: 10);
+        ConcurrentDictionary<long, IReadOnlyList<long>> lotesPorConversacion = new();
+        TaskCompletionSource<bool> dosLotesProcesados = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        escenario.Control.EjecutarLoteOrquestacionAsync = (idsProcesamientos, _) =>
+        {
+            long idConversacion = idsProcesamientos.All(id => id <= 2) ? 10 : 20;
+            lotesPorConversacion[idConversacion] = idsProcesamientos;
+
+            if (lotesPorConversacion.Count == 2)
+            {
+                dosLotesProcesados.TrySetResult(true);
+            }
+
+            return Task.FromResult(ResultadoOrquestarMensajeContexto.Procesado());
+        };
+        DateTime fecha = DateTime.UtcNow;
+
+        await escenario.Servicio.EncolarRehidratadosAsync(
+            [
+                CrearEvento(1, 10, "en_proceso", fecha),
+                CrearEvento(3, 20, "en_proceso", fecha.AddMilliseconds(1)),
+                CrearEvento(2, 10, "en_proceso", fecha.AddMilliseconds(2))
+            ],
+            CancellationToken.None);
+
+        await dosLotesProcesados.Task.WaitAsync(TiempoEspera);
+
+        Assert.Equal([1L, 2L], lotesPorConversacion[10]);
+        Assert.Equal([3L], lotesPorConversacion[20]);
+        escenario.RegistroLogger.AssertSinErrores();
+    }
+
+    [Fact]
+    public async Task EncolarRehidratados_DesordenadosDebeRespetarOrdenDeLlegada()
+    {
+        await using EscenarioOrquestadorPrueba escenario = new(
+            tiempoInactividad: TimeSpan.FromSeconds(10),
+            cantidadMaximaMensajesPorLote: 10);
+        TaskCompletionSource<IReadOnlyList<long>> loteProcesado = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        escenario.Control.EjecutarLoteOrquestacionAsync = (idsProcesamientos, _) =>
+        {
+            loteProcesado.TrySetResult(idsProcesamientos);
+            return Task.FromResult(ResultadoOrquestarMensajeContexto.Procesado());
+        };
+        DateTime fecha = DateTime.UtcNow;
+        EventoMensajeriaEntrada primero = CrearEvento(1, 10, "en_proceso", fecha);
+        EventoMensajeriaEntrada segundo = CrearEvento(
+            2,
+            10,
+            "en_proceso",
+            fecha.AddMilliseconds(1));
+
+        // Se entregan al reves de como llegaron a la base: el servicio debe restaurar el
+        // orden cronologico (fecha de creacion del procesamiento y, luego, su ID).
+        await escenario.Servicio.EncolarRehidratadosAsync(
+            [segundo, primero],
             CancellationToken.None);
 
         IReadOnlyList<long> idsProcesamientos = await loteProcesado.Task.WaitAsync(TiempoEspera);
@@ -508,7 +643,8 @@ public class OrquestadorContextoServicioTest
     private static EventoMensajeriaEntrada CrearEvento(
         long idProcesamiento,
         long idConversacion,
-        string estado = "pendiente")
+        string estado = "pendiente",
+        DateTime? fechaCreacion = null)
     {
         return new EventoMensajeriaEntrada
         {
@@ -517,7 +653,7 @@ public class OrquestadorContextoServicioTest
             IDEstadoProcesamientoInternoMensaje = estado,
             IDConversacion = idConversacion,
             IDLineaConversacion = idConversacion * 10,
-            FechaCreacion = DateTime.UtcNow
+            FechaCreacion = fechaCreacion ?? DateTime.UtcNow
         };
     }
 
