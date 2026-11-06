@@ -182,9 +182,10 @@ internal sealed class InicializadorModuloEsquemaInfobipV0
     }
 
     /// <summary>
-    /// Las configuraciones de Infobip usan fragmentos SQL sin delimitar para "key" y
-    /// "action". PostgreSQL los acepta, pero SQL Server los reserva, así que en SQL Server
-    /// se delimitan con corchetes al reproducir el esquema v0.
+    /// El esquema v0 conserva las columnas "key" y "action" (SQL Server las renombra en
+    /// una migracion posterior), pero las configuraciones las escriben sin delimitar en
+    /// las restricciones y filtros. SQL Server reserva esas palabras, así que al
+    /// reproducir el esquema v0 se delimitan con corchetes.
     /// </summary>
     private static string AjustarIdentificadoresReservadosSqlServer(string sql)
     {

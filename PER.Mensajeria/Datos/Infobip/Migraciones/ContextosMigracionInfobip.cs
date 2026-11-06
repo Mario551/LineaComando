@@ -49,6 +49,8 @@ public abstract class ContextoMigracionInfobip : DbContext, IContextoConComponen
         modelBuilder.ApplyConfiguration(
             new IntentoEnvioMensajeInfobipConfiguracion(incluirRelacionEnvioMensaje: true));
 
+        NombresColumnasReservadasInfobip.Aplicar(modelBuilder, esSqlServer);
+
         ConfiguracionModeloMensajeria.AplicarFechas(
             modelBuilder,
             esSqlServer,

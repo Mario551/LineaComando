@@ -122,6 +122,7 @@ public class MensajeriaContextoDB : DbContext, IContextoConEsquema
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(WebhookReceiptInfobipConfiguracion).Assembly,
             tipo => tipo.Namespace == typeof(WebhookReceiptInfobipConfiguracion).Namespace);
+        NombresColumnasReservadasInfobip.Aplicar(modelBuilder, esSqlServer);
 
         ConfiguracionModeloMensajeria.AplicarFechas(modelBuilder, esSqlServer);
     }

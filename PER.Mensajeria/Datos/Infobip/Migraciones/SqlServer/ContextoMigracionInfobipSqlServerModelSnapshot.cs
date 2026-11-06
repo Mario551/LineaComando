@@ -32,11 +32,28 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("ID"));
 
+                    b.Property<string>("ErrorPreparacion")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("error_preparacion");
+
                     b.Property<DateTime>("FechaCreacion")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
                         .HasColumnName("fecha_creacion")
                         .HasDefaultValueSql("LOCALTIMESTAMP");
+
+                    b.Property<DateTime?>("FechaPreparacion")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fecha_preparacion");
+
+                    b.Property<string>("IDEstadoPreparacionArchivo")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasDefaultValue("no_requerido")
+                        .HasColumnName("id_estado_preparacion_archivo");
 
                     b.Property<long>("IDMensaje")
                         .HasColumnType("bigint")
@@ -52,6 +69,12 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)")
                         .HasColumnName("identificador_externo_archivo");
+
+                    b.Property<int>("IntentosPreparacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("intentos_preparacion");
 
                     b.Property<string>("NombreArchivo")
                         .HasColumnType("nvarchar(max)")
@@ -72,7 +95,14 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("ubicacion_archivo");
 
+                    b.Property<string>("UbicacionOrigen")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("ubicacion_origen");
+
                     b.HasKey("ID");
+
+                    b.HasIndex("IDEstadoPreparacionArchivo")
+                        .HasDatabaseName("per_ix_archivos_mensaje_estado_preparacion");
 
                     b.HasIndex("IDMensaje");
 
@@ -914,6 +944,27 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
                         });
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOEstadoPreparacionArchivo", b =>
+                {
+                    b.Property<string>("ID")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("descripcion");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_estados_preparacion_archivo");
+
+                    b.ToTable("per_estados_preparacion_archivo", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOEstadoProcesamientoInternoMensaje", b =>
                 {
                     b.Property<string>("ID")
@@ -1194,6 +1245,47 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
                         });
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOMensajeInteractivo", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("ID"));
+
+                    b.Property<string>("Encabezado")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)")
+                        .HasColumnName("encabezado");
+
+                    b.Property<long>("IDMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_mensaje");
+
+                    b.Property<string>("Pie")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)")
+                        .HasColumnName("pie");
+
+                    b.Property<string>("TextoBoton")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("texto_boton");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_mensajes_interactivos");
+
+                    b.HasIndex("IDMensaje")
+                        .IsUnique()
+                        .HasDatabaseName("per_uk_mensajes_interactivos_mensaje");
+
+                    b.ToTable("per_mensajes_interactivos", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOMetadataEntradaContextoIA", b =>
                 {
                     b.Property<long>("ID")
@@ -1216,6 +1308,10 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
                     b.Property<DateTime>("FechaEntrada")
                         .HasColumnType("datetime2")
                         .HasColumnName("fecha_entrada");
+
+                    b.Property<long?>("IDArchivoMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_archivo_mensaje");
 
                     b.Property<long?>("IDCompactacionContextoIncorporada")
                         .HasColumnType("bigint")
@@ -1259,6 +1355,9 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
                         .HasColumnName("tool_call_id");
 
                     b.HasKey("ID");
+
+                    b.HasIndex("IDArchivoMensaje")
+                        .HasDatabaseName("per_ix_metadata_entradas_ia_archivo_mensaje");
 
                     b.HasIndex("IDCompactacionContextoIncorporada")
                         .HasDatabaseName("ix_metadata_entradas_ia_compactacion");
@@ -1350,6 +1449,61 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
                         .HasDatabaseName("ix_notificaciones_administrador_estado_fecha");
 
                     b.ToTable("per_notificaciones_administrador", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOOpcionMensaje", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("ID"));
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(72)
+                        .HasColumnType("nvarchar(72)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<long>("IDMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_mensaje");
+
+                    b.Property<string>("Identificador")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("identificador");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("int")
+                        .HasColumnName("orden");
+
+                    b.Property<string>("Seccion")
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)")
+                        .HasColumnName("seccion");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)")
+                        .HasColumnName("titulo");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_opciones_mensaje");
+
+                    b.HasIndex("IDMensaje", "Identificador")
+                        .IsUnique()
+                        .HasDatabaseName("per_uk_opciones_mensaje_mensaje_identificador");
+
+                    b.HasIndex("IDMensaje", "Orden")
+                        .HasDatabaseName("per_ix_opciones_mensaje_mensaje_orden");
+
+                    b.ToTable("per_opciones_mensaje", null, t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -1582,6 +1736,10 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
                         .HasColumnType("bigint")
                         .HasColumnName("id_mensaje");
 
+                    b.Property<long?>("IDOpcionMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_opcion_mensaje");
+
                     b.Property<string>("IdentificadorOpcion")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -1599,6 +1757,9 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
                     b.HasIndex("IDMensaje")
                         .IsUnique()
                         .HasDatabaseName("per_uk_respuestas_interactivas_mensaje_mensaje");
+
+                    b.HasIndex("IDOpcionMensaje")
+                        .HasDatabaseName("per_ix_respuestas_interactivas_mensaje_id_opcion_mensaje");
 
                     b.ToTable("per_respuestas_interactivas_mensaje", null, t =>
                         {
@@ -2569,7 +2730,7 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
 
                     b.Property<string>("Key")
                         .HasColumnType("nvarchar(450)")
-                        .HasColumnName("key");
+                        .HasColumnName("node_key");
 
                     b.Property<string>("NodeType")
                         .IsRequired()
@@ -2610,7 +2771,7 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
                     b.HasIndex("RecordIdFlowReplyMessagesInfobip", "Key")
                         .IsUnique()
                         .HasDatabaseName("per_uk_flow_response_nodes_root_key")
-                        .HasFilter("record_id_flow_response_nodes_infobip_parent IS NULL AND key IS NOT NULL");
+                        .HasFilter("record_id_flow_response_nodes_infobip_parent IS NULL AND node_key IS NOT NULL");
 
                     b.HasIndex("RecordIdFlowReplyMessagesInfobip", "RecordIdFlowResponseNodesInfobipParent", "ElementIndex")
                         .IsUnique()
@@ -2620,17 +2781,17 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
                     b.HasIndex("RecordIdFlowReplyMessagesInfobip", "RecordIdFlowResponseNodesInfobipParent", "Key")
                         .IsUnique()
                         .HasDatabaseName("per_uk_flow_response_nodes_sibling_key")
-                        .HasFilter("record_id_flow_response_nodes_infobip_parent IS NOT NULL AND key IS NOT NULL");
+                        .HasFilter("record_id_flow_response_nodes_infobip_parent IS NOT NULL AND node_key IS NOT NULL");
 
                     b.ToTable("per_flow_response_nodes_infobip", null, t =>
                         {
                             t.HasCheckConstraint("per_ck_flow_response_nodes_element_index", "element_index IS NULL OR element_index >= 0");
 
-                            t.HasCheckConstraint("per_ck_flow_response_nodes_key_or_index", "((key IS NOT NULL AND element_index IS NULL) OR (key IS NULL AND element_index IS NOT NULL))");
+                            t.HasCheckConstraint("per_ck_flow_response_nodes_key_or_index", "((node_key IS NOT NULL AND element_index IS NULL) OR (node_key IS NULL AND element_index IS NOT NULL))");
 
                             t.HasCheckConstraint("per_ck_flow_response_nodes_node_type", "node_type IN ('OBJECT', 'ARRAY', 'STRING', 'NUMBER', 'BOOLEAN', 'NULL')");
 
-                            t.HasCheckConstraint("per_ck_flow_response_nodes_root_key", "record_id_flow_response_nodes_infobip_parent IS NOT NULL OR key IS NOT NULL");
+                            t.HasCheckConstraint("per_ck_flow_response_nodes_root_key", "record_id_flow_response_nodes_infobip_parent IS NOT NULL OR node_key IS NOT NULL");
 
                             t.HasCheckConstraint("per_ck_flow_response_nodes_typed_value", "((node_type IN ('OBJECT', 'ARRAY', 'NULL') AND text_value IS NULL AND numeric_value IS NULL AND boolean_value IS NULL) OR (node_type = 'STRING' AND text_value IS NOT NULL AND numeric_value IS NULL AND boolean_value IS NULL) OR (node_type = 'NUMBER' AND text_value IS NULL AND numeric_value IS NOT NULL AND boolean_value IS NULL) OR (node_type = 'BOOLEAN' AND text_value IS NULL AND numeric_value IS NULL AND boolean_value IS NOT NULL))");
                         });
@@ -3369,7 +3530,7 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
 
                     b.Property<string>("Action")
                         .HasColumnType("nvarchar(max)")
-                        .HasColumnName("action");
+                        .HasColumnName("reaction_action");
 
                     b.Property<string>("Emoji")
                         .HasColumnType("nvarchar(max)")
@@ -3396,7 +3557,7 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
 
                     b.ToTable("per_reaction_messages_infobip", null, t =>
                         {
-                            t.HasCheckConstraint("per_ck_reaction_messages_action", "action IS NULL OR action IN ('ADDED', 'REMOVED')");
+                            t.HasCheckConstraint("per_ck_reaction_messages_action", "reaction_action IS NULL OR reaction_action IN ('ADDED', 'REMOVED')");
                         });
                 });
 
@@ -3770,6 +3931,13 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
 
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOArchivoMensaje", b =>
                 {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOEstadoPreparacionArchivo", null)
+                        .WithMany()
+                        .HasForeignKey("IDEstadoPreparacionArchivo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_archivos_mensaje_estado_preparacion");
+
                     b.HasOne("PER.Mensajeria.Entidad.DAO.DAOMensaje", null)
                         .WithMany()
                         .HasForeignKey("IDMensaje")
@@ -4058,8 +4226,24 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
                         .HasConstraintName("fk_mensajes_tipo_mensaje");
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOMensajeInteractivo", b =>
+                {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDMensaje")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_mensajes_interactivos_mensaje");
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOMetadataEntradaContextoIA", b =>
                 {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOArchivoMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDArchivoMensaje")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("per_fk_metadata_entradas_contexto_ia_archivo_mensaje");
+
                     b.HasOne("PER.Mensajeria.Entidad.DAO.DAOCompactacionContextoConversacion", null)
                         .WithMany()
                         .HasForeignKey("IDCompactacionContextoIncorporada")
@@ -4135,6 +4319,16 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
                         .HasConstraintName("fk_notificaciones_administrador_tipo");
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOOpcionMensaje", b =>
+                {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDMensaje")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_opciones_mensaje_mensaje");
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOParticipanteConversacion", b =>
                 {
                     b.HasOne("PER.Mensajeria.Entidad.DAO.DAOTipoParticipanteConversacion", null)
@@ -4207,6 +4401,12 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("per_fk_respuestas_interactivas_mensaje_mensaje");
+
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOOpcionMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDOpcionMensaje")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("per_fk_respuestas_interactivas_mensaje_opcion_mensaje");
                 });
 
             modelBuilder.Entity("PER.Mensajeria.Entidad.Infobip.DAO.AudioMessageInfobip", b =>

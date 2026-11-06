@@ -99,10 +99,7 @@ public class ContextosMigracionDatosTest
         {
             if (!string.IsNullOrWhiteSpace(comando.CommandText))
             {
-                string sql = motor == MotorBaseDatosMigracion.SqlServer
-                    ? AjustarIdentificadoresReservadosSqlServer(comando.CommandText)
-                    : comando.CommandText;
-                await destinoNucleo.Database.ExecuteSqlRawAsync(sql);
+                await destinoNucleo.Database.ExecuteSqlRawAsync(comando.CommandText);
             }
         }
 
@@ -116,18 +113,6 @@ public class ContextosMigracionDatosTest
     private static IRelationalModel ObtenerModeloRelacional(DbContext contexto)
     {
         return contexto.GetService<IDesignTimeModel>().Model.GetRelationalModel();
-    }
-
-    /// <summary>
-    /// Las configuraciones de Infobip usan fragmentos SQL sin delimitar para "key" y
-    /// "action", que SQL Server reserva. Se delimitan al generar el esquema en este motor.
-    /// </summary>
-    private static string AjustarIdentificadoresReservadosSqlServer(string sql)
-    {
-        return sql
-            .Replace("key IS", "[key] IS", StringComparison.Ordinal)
-            .Replace("action IS", "[action] IS", StringComparison.Ordinal)
-            .Replace("action IN", "[action] IN", StringComparison.Ordinal);
     }
 
     private static ContextoMigracionMensajeria CrearContextoMensajeria(
