@@ -338,11 +338,44 @@ public static class MigracionesPrueba
             END
             """;
 
-        await using SqlConnection conexionSqlServer = new(cadena);
-        await conexionSqlServer.OpenAsync();
-        await using SqlCommand comandoSqlServer = new(sql, conexionSqlServer);
-        comandoSqlServer.Parameters.AddWithValue("esquema", esquema);
-        await comandoSqlServer.ExecuteNonQueryAsync();
+        // Varias clases de prueba eliminan sus esquemas en paralelo. Si dos borrados
+        // coinciden, SQL Server puede elegir uno como victima de interbloqueo en las
+        // vistas del catalogo; se serializa el borrado y se reintenta por si choca con
+        // la creacion o migracion de otro esquema.
+        await LimpiezaSqlServer.WaitAsync();
+        try
+        {
+            await using SqlConnection conexionSqlServer = new(cadena);
+            await conexionSqlServer.OpenAsync();
+            await EjecutarConReintentoAsync(conexionSqlServer, sql, esquema);
+        }
+        finally
+        {
+            LimpiezaSqlServer.Release();
+        }
+    }
+
+    private static readonly SemaphoreSlim LimpiezaSqlServer = new(1, 1);
+
+    private static async Task EjecutarConReintentoAsync(
+        SqlConnection conexion,
+        string sql,
+        string esquema)
+    {
+        for (int intento = 1; ; intento++)
+        {
+            try
+            {
+                await using SqlCommand comando = new(sql, conexion);
+                comando.Parameters.AddWithValue("esquema", esquema);
+                await comando.ExecuteNonQueryAsync();
+                return;
+            }
+            catch (SqlException ex) when (ex.Number == 1205 && intento < 8)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(100 * intento));
+            }
+        }
     }
 
     /// <summary>Cadena de conexion base leida de la variable de entorno del motor.</summary>

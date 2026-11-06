@@ -632,9 +632,9 @@ public class IntegracionMediosInfobipTest
     [SkippableFact]
     public async Task MiMo_ImagenReal_DebeMencionarElRojo()
     {
-        Skip.IfNot(
+        Assert.True(
             MigracionesPrueba.EstaDisponible(MotorBaseDatosMigracion.PostgreSql),
-            "PostgreSQL no está disponible para la prueba real con MiMo.");
+            "PostgreSQL no responde para la prueba real con MiMo.");
         string? apiKey = Environment.GetEnvironmentVariable("OPENROUTE_MENSAJERIA");
         Skip.If(
             string.IsNullOrWhiteSpace(apiKey),

@@ -2,6 +2,7 @@ using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.SqlServer.Migrations.Internal;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace PER.Mensajeria.Datos.Migraciones;
 
@@ -109,6 +110,7 @@ public class HistorialMigracionesConLineaBaseSqlServer : SqlServerHistoryReposit
         {
             using DbCommand comando = conexion.CreateCommand();
             comando.CommandText = sql;
+            comando.Transaction = contexto.Database.CurrentTransaction?.GetDbTransaction();
             comando.ExecuteNonQuery();
         }
         finally
@@ -136,6 +138,7 @@ public class HistorialMigracionesConLineaBaseSqlServer : SqlServerHistoryReposit
         {
             await using DbCommand comando = conexion.CreateCommand();
             comando.CommandText = sql;
+            comando.Transaction = contexto.Database.CurrentTransaction?.GetDbTransaction();
             await comando.ExecuteNonQueryAsync(cancellationToken);
         }
         finally

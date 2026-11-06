@@ -93,7 +93,9 @@ ORDER BY t.name;");
         objetos.AddRange(tablas.Select(tabla => $"tabla:{tabla}"));
 
         var columnas = await entorno.ConsultarTextoAsync($@"
-SELECT t.name + '|' + c.name + '|' + ty.name + '|' +
+SELECT t.name COLLATE DATABASE_DEFAULT + '|' +
+       c.name COLLATE DATABASE_DEFAULT + '|' +
+       ty.name COLLATE DATABASE_DEFAULT + '|' +
        CAST(c.max_length AS VARCHAR(20)) + '|' +
        CAST(c.precision AS VARCHAR(20)) + '|' +
        CAST(c.scale AS VARCHAR(20)) + '|' +
@@ -110,12 +112,15 @@ ORDER BY t.name, c.column_id;");
         objetos.AddRange(columnas.Select(columna => $"columna:{columna}"));
 
         var indices = await entorno.ConsultarTextoAsync($@"
-SELECT t.name + '|' + i.name + '|' + i.type_desc + '|' +
+SELECT t.name COLLATE DATABASE_DEFAULT + '|' +
+       i.name COLLATE DATABASE_DEFAULT + '|' +
+       i.type_desc COLLATE DATABASE_DEFAULT + '|' +
        CAST(i.is_unique AS VARCHAR(5)) + '|' +
        CAST(i.is_primary_key AS VARCHAR(5)) + '|' +
        CAST(i.has_filter AS VARCHAR(5)) + '|' +
-       ISNULL(i.filter_definition, '') + '|' +
-       c.name + '|' + CAST(ic.key_ordinal AS VARCHAR(20)) + '|' +
+       ISNULL(i.filter_definition, N'') COLLATE DATABASE_DEFAULT + '|' +
+       c.name COLLATE DATABASE_DEFAULT + '|' +
+       CAST(ic.key_ordinal AS VARCHAR(20)) + '|' +
        CAST(ic.is_included_column AS VARCHAR(5))
 FROM sys.indexes i
 JOIN sys.tables t ON t.object_id = i.object_id
@@ -127,12 +132,16 @@ WHERE s.name = N'{esquema}'
   AND i.name IS NOT NULL
 ORDER BY t.name, i.name, ic.key_ordinal, c.name;");
 
-        objetos.AddRange(indices.Select(indice => $"indice:{indice}"));
+        objetos.AddRange(indices.Select(indice => $"indice:{NormalizarIndiceSqlServer(indice)}"));
 
         var clavesForaneas = await entorno.ConsultarTextoAsync($@"
-SELECT fk.name + '|' + tp.name + '|' + tr.name + '|' +
-       fk.delete_referential_action_desc + '|' +
-       pc.name + '|' + rc.name + '|' + CAST(fkc.constraint_column_id AS VARCHAR(20))
+SELECT fk.name COLLATE DATABASE_DEFAULT + '|' +
+       tp.name COLLATE DATABASE_DEFAULT + '|' +
+       tr.name COLLATE DATABASE_DEFAULT + '|' +
+       fk.delete_referential_action_desc COLLATE DATABASE_DEFAULT + '|' +
+       pc.name COLLATE DATABASE_DEFAULT + '|' +
+       rc.name COLLATE DATABASE_DEFAULT + '|' +
+       CAST(fkc.constraint_column_id AS VARCHAR(20))
 FROM sys.foreign_keys fk
 JOIN sys.tables tp ON tp.object_id = fk.parent_object_id
 JOIN sys.tables tr ON tr.object_id = fk.referenced_object_id
@@ -147,8 +156,14 @@ ORDER BY fk.name, fkc.constraint_column_id;");
         objetos.AddRange(clavesForaneas.Select(fk => $"fk:{fk}"));
 
         var modulos = await entorno.ConsultarTextoAsync($@"
-SELECT o.type + '|' + o.name + '|' +
-       replace(replace(m.definition, N'[{esquema}]', N'<esquema>'), N'{esquema}', N'<esquema>')
+SELECT o.type COLLATE DATABASE_DEFAULT + '|' +
+       o.name COLLATE DATABASE_DEFAULT + '|' +
+       replace(replace(
+           m.definition COLLATE DATABASE_DEFAULT,
+           N'[{esquema}]',
+           N'<esquema>'),
+           N'{esquema}',
+           N'<esquema>')
 FROM sys.objects o
 JOIN sys.schemas s ON s.schema_id = o.schema_id
 JOIN sys.sql_modules m ON m.object_id = o.object_id
@@ -162,12 +177,26 @@ ORDER BY o.name, o.type;");
     }
 
     /// <summary>
+    /// SQL Server genera nombres aleatorios para las restricciones sin nombre explícito;
+    /// dos ejecuciones del mismo esquema no tienen por qué coincidir.
+    /// </summary>
+    private static string NormalizarIndiceSqlServer(string indice)
+    {
+        return Regex.Replace(
+            indice,
+            @"^(?<tabla>[^|]*)\|(?<nombre>(?:PK|UQ|FK|IX)__[^|]*)\|",
+            "${tabla}|<auto>|");
+    }
+
+    /// <summary>
     /// Normaliza un módulo: colapsa espacios y unifica el entrecomillado de
-    /// identificadores simples ("tabla" y tabla son el mismo objeto en PostgreSQL).
+    /// identificadores simples ("tabla", [tabla] y tabla son el mismo objeto).
     /// </summary>
     private static string Colapsar(string texto)
     {
         var colapsado = Regex.Replace(texto, @"\s+", " ").Trim();
-        return Regex.Replace(colapsado, "\"([a-z_][a-z0-9_]*)\"", "$1");
+        colapsado = Regex.Replace(colapsado, "\"([a-z_][a-z0-9_]*)\"", "$1");
+        colapsado = Regex.Replace(colapsado, @"\[([A-Za-z_][A-Za-z0-9_]*)\]", "$1");
+        return Regex.Replace(colapsado, @"\|\s+", "|");
     }
 }

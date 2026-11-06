@@ -14,9 +14,10 @@ namespace ComandosColaTest.Helpers
         private string _mensaje = "Comando ejecutado correctamente";
         private bool _deberiaFallar = false;
         private int _tiempoEjecucionMs = 0;
+        private int _ejecuciones;
 
         /// <summary>Número de veces que se ha ejecutado esta instancia concreta.</summary>
-        public int Ejecuciones { get; private set; } = 0;
+        public int Ejecuciones => Volatile.Read(ref _ejecuciones);
 
         public ComandoPrueba(ILogger? logger = null)
         {
@@ -52,7 +53,7 @@ namespace ComandosColaTest.Helpers
 
             try
             {
-                Ejecuciones++;
+                Interlocked.Increment(ref _ejecuciones);
                 _logger?.LogInformation("Ejecutando comando de prueba: {Mensaje}", _mensaje);
 
                 if (_tiempoEjecucionMs > 0)

@@ -599,7 +599,7 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
                 constraints: table =>
                 {
                     table.PrimaryKey("per_pk_reaction_messages_infobip", x => x.record_id);
-                    table.CheckConstraint("per_ck_reaction_messages_action", "action IS NULL OR action IN ('ADDED', 'REMOVED')");
+                    table.CheckConstraint("per_ck_reaction_messages_action", "[action] IS NULL OR [action] IN ('ADDED', 'REMOVED')");
                     table.ForeignKey(
                         name: "per_fk_reaction_messages_inbound",
                         column: x => x.record_id_inbound_messages_infobip,
@@ -774,9 +774,9 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
                     table.PrimaryKey("per_pk_flow_response_nodes_infobip", x => x.record_id);
                     table.UniqueConstraint("per_uk_flow_response_nodes_owner_record", x => new { x.record_id_flow_reply_messages_infobip, x.record_id });
                     table.CheckConstraint("per_ck_flow_response_nodes_element_index", "element_index IS NULL OR element_index >= 0");
-                    table.CheckConstraint("per_ck_flow_response_nodes_key_or_index", "((key IS NOT NULL AND element_index IS NULL) OR (key IS NULL AND element_index IS NOT NULL))");
+                    table.CheckConstraint("per_ck_flow_response_nodes_key_or_index", "(([key] IS NOT NULL AND element_index IS NULL) OR ([key] IS NULL AND element_index IS NOT NULL))");
                     table.CheckConstraint("per_ck_flow_response_nodes_node_type", "node_type IN ('OBJECT', 'ARRAY', 'STRING', 'NUMBER', 'BOOLEAN', 'NULL')");
-                    table.CheckConstraint("per_ck_flow_response_nodes_root_key", "record_id_flow_response_nodes_infobip_parent IS NOT NULL OR key IS NOT NULL");
+                    table.CheckConstraint("per_ck_flow_response_nodes_root_key", "record_id_flow_response_nodes_infobip_parent IS NOT NULL OR [key] IS NOT NULL");
                     table.CheckConstraint("per_ck_flow_response_nodes_typed_value", "((node_type IN ('OBJECT', 'ARRAY', 'NULL') AND text_value IS NULL AND numeric_value IS NULL AND boolean_value IS NULL) OR (node_type = 'STRING' AND text_value IS NOT NULL AND numeric_value IS NULL AND boolean_value IS NULL) OR (node_type = 'NUMBER' AND text_value IS NULL AND numeric_value IS NOT NULL AND boolean_value IS NULL) OR (node_type = 'BOOLEAN' AND text_value IS NULL AND numeric_value IS NULL AND boolean_value IS NOT NULL))");
                     table.ForeignKey(
                         name: "per_fk_flow_response_nodes_flow_reply_message",
@@ -1041,7 +1041,7 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
                 table: "per_flow_response_nodes_infobip",
                 columns: new[] { "record_id_flow_reply_messages_infobip", "key" },
                 unique: true,
-                filter: "record_id_flow_response_nodes_infobip_parent IS NULL AND key IS NOT NULL");
+                filter: "record_id_flow_response_nodes_infobip_parent IS NULL AND [key] IS NOT NULL");
 
             migrationBuilder.CreateIndex(
                 name: "per_uk_flow_response_nodes_sibling_index",
@@ -1055,7 +1055,7 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
                 table: "per_flow_response_nodes_infobip",
                 columns: new[] { "record_id_flow_reply_messages_infobip", "record_id_flow_response_nodes_infobip_parent", "key" },
                 unique: true,
-                filter: "record_id_flow_response_nodes_infobip_parent IS NOT NULL AND key IS NOT NULL");
+                filter: "record_id_flow_response_nodes_infobip_parent IS NOT NULL AND [key] IS NOT NULL");
 
             migrationBuilder.CreateIndex(
                 name: "IX_per_image_messages_infobip_record_id_inbound_messages_infobip",

@@ -25,9 +25,9 @@ public class ProcesadorMultimediaLineaComandoTest
     [SkippableFact]
     public async Task ProcesadorMultimedia_ConLineaComando()
     {
-        Skip.IfNot(
+        Assert.True(
             MigracionesPrueba.EstaDisponible(MotorBaseDatosMigracion.PostgreSql),
-            "PostgreSQL no está disponible para la prueba de integración multimedia.");
+            "PostgreSQL no responde para la prueba de integración multimedia.");
 
         await using EsquemaPruebaMensajeria esquema = await MigracionesPrueba.CrearAsync(
             MotorBaseDatosMigracion.PostgreSql,

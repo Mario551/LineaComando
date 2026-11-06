@@ -232,9 +232,17 @@ IF SCHEMA_ID(N'{Esquema}') IS NOT NULL EXEC(N'DROP SCHEMA [{Esquema}]');
                 ? "LINEA_COMANDOS_CONEXION_POSTGRESQL"
                 : "LINEA_COMANDOS_CONEXION_SQLSERVER";
 
-            return Environment.GetEnvironmentVariable(variable)
-                ?? throw new InvalidOperationException(
+            string? cadena = Environment.GetEnvironmentVariable(variable);
+            if (string.IsNullOrWhiteSpace(cadena))
+            {
+                if (motor == MotorBaseDatosLineaComando.SqlServer)
+                    Assert.Skip($"SQL Server no está configurado: falta la variable {variable}.");
+
+                throw new InvalidOperationException(
                     $"La variable de entorno {variable} no está configurada.");
+            }
+
+            return cadena;
         }
 
         private static async Task ComprobarDisponibleAsync(

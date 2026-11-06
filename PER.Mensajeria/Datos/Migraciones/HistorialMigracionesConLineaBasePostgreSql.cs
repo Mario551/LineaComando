@@ -1,6 +1,7 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Migrations.Internal;
 
 namespace PER.Mensajeria.Datos.Migraciones;
@@ -107,6 +108,7 @@ public class HistorialMigracionesConLineaBasePostgreSql : NpgsqlHistoryRepositor
         {
             using DbCommand comando = conexion.CreateCommand();
             comando.CommandText = sql;
+            comando.Transaction = contexto.Database.CurrentTransaction?.GetDbTransaction();
             comando.ExecuteNonQuery();
         }
         finally
@@ -134,6 +136,7 @@ public class HistorialMigracionesConLineaBasePostgreSql : NpgsqlHistoryRepositor
         {
             await using DbCommand comando = conexion.CreateCommand();
             comando.CommandText = sql;
+            comando.Transaction = contexto.Database.CurrentTransaction?.GetDbTransaction();
             await comando.ExecuteNonQueryAsync(cancellationToken);
         }
         finally

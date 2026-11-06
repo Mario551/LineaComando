@@ -100,10 +100,13 @@ internal sealed class InicializadorModuloEsquemaInfobipV0
         {
             foreach (MigrationCommand comando in comandos)
             {
+                string sql = configuracion.Proveedor == ProveedorBaseDatosMensajeria.SqlServer
+                    ? AjustarIdentificadoresReservadosSqlServer(comando.CommandText)
+                    : comando.CommandText;
                 await EjecutarAsync(
                     contexto.Database.GetDbConnection(),
                     transaccion.GetDbTransaction(),
-                    comando.CommandText,
+                    sql,
                     cancellationToken);
             }
 
@@ -176,6 +179,19 @@ internal sealed class InicializadorModuloEsquemaInfobipV0
         }
 
         return tablas;
+    }
+
+    /// <summary>
+    /// Las configuraciones de Infobip usan fragmentos SQL sin delimitar para "key" y
+    /// "action". PostgreSQL los acepta, pero SQL Server los reserva, así que en SQL Server
+    /// se delimitan con corchetes al reproducir el esquema v0.
+    /// </summary>
+    private static string AjustarIdentificadoresReservadosSqlServer(string sql)
+    {
+        return sql
+            .Replace("key IS", "[key] IS", StringComparison.Ordinal)
+            .Replace("action IS", "[action] IS", StringComparison.Ordinal)
+            .Replace("action IN", "[action] IN", StringComparison.Ordinal);
     }
 
     private static async Task EjecutarAsync(

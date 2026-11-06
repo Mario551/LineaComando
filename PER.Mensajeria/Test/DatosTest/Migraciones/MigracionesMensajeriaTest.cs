@@ -162,8 +162,20 @@ public class MigracionesMensajeriaTest
             Assert.Contains("per_mensajes", error.Message);
 
             List<string> tablas = await AyudasMigracionesTest.LeerTablasAsync(motor, cadena, esquema);
-            Assert.Single(tablas);
-            Assert.DoesNotContain("per_migraciones_mensajeria", tablas);
+
+            // EF crea la tabla de historial antes de comprobar la linea base. Lo que debe
+            // quedar garantizado es que no se aplico ninguna migracion del componente.
+            Assert.Equal(
+                1,
+                tablas.Count(tabla => !string.Equals(
+                    tabla,
+                    "per_migraciones_mensajeria",
+                    StringComparison.OrdinalIgnoreCase)));
+
+            if (tablas.Contains("per_migraciones_mensajeria", StringComparer.OrdinalIgnoreCase))
+            {
+                Assert.Equal(0, await ContarHistorialAsync(motor, cadena, esquema));
+            }
         });
     }
 
@@ -433,9 +445,17 @@ public class MigracionesMensajeriaTest
 
     private static void SaltarSiNoDisponible(MotorBaseDatosMigracion motor)
     {
-        Skip.If(
-            !AyudasMigracionesTest.EstaDisponible(motor),
-            $"El motor {motor} no esta disponible en esta maquina.");
+        if (motor == MotorBaseDatosMigracion.SqlServer)
+        {
+            Skip.If(
+                !AyudasMigracionesTest.EstaDisponible(motor),
+                "SQL Server no esta disponible en esta maquina.");
+            return;
+        }
+
+        Assert.True(
+            AyudasMigracionesTest.EstaDisponible(motor),
+            "PostgreSQL no responde en esta maquina.");
     }
 
     private static IReadOnlyList<string> MigracionesEsperadas(

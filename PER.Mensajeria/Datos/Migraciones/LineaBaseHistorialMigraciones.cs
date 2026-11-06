@@ -2,6 +2,7 @@ using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace PER.Mensajeria.Datos.Migraciones;
 
@@ -197,6 +198,7 @@ internal static class LineaBaseHistorialMigraciones
         {
             using DbCommand comando = conexion.CreateCommand();
             comando.CommandText = SqlTablas;
+            comando.Transaction = contexto.Database.CurrentTransaction?.GetDbTransaction();
             AgregarParametroEsquema(comando, esquema);
             using DbDataReader lector = comando.ExecuteReader();
             return LeerTablas(lector);
@@ -226,6 +228,7 @@ internal static class LineaBaseHistorialMigraciones
         {
             await using DbCommand comando = conexion.CreateCommand();
             comando.CommandText = SqlTablas;
+            comando.Transaction = contexto.Database.CurrentTransaction?.GetDbTransaction();
             AgregarParametroEsquema(comando, esquema);
             await using DbDataReader lector = await comando.ExecuteReaderAsync(cancellationToken);
             return await LeerTablasAsync(lector, cancellationToken);
@@ -284,6 +287,7 @@ internal static class LineaBaseHistorialMigraciones
         {
             using DbCommand comando = conexion.CreateCommand();
             comando.CommandText = sql;
+            comando.Transaction = contexto.Database.CurrentTransaction?.GetDbTransaction();
             comando.ExecuteNonQuery();
         }
         finally
@@ -311,6 +315,7 @@ internal static class LineaBaseHistorialMigraciones
         {
             await using DbCommand comando = conexion.CreateCommand();
             comando.CommandText = sql;
+            comando.Transaction = contexto.Database.CurrentTransaction?.GetDbTransaction();
             await comando.ExecuteNonQueryAsync(cancellationToken);
         }
         finally

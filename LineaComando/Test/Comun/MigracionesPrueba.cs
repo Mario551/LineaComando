@@ -132,7 +132,9 @@ internal sealed class EsquemaPrueba : IAsyncDisposable
         }
 
         // SQL Server: primero FK, despues tablas, despues funciones y procedimientos.
-        await EjecutarSqlAsync($@"
+        // Se serializa y se reintenta porque dos borrados concurrentes pueden
+        // interbloquearse en las vistas del catalogo.
+        string sql = $@"
 DECLARE @sql NVARCHAR(MAX) = N'';
 
 SELECT @sql += N'ALTER TABLE ' + QUOTENAME(SCHEMA_NAME(t.schema_id)) + N'.' + QUOTENAME(t.name)
@@ -163,8 +165,35 @@ WHERE s.name = N'{Esquema}' AND o.type IN ('FN', 'IF', 'TF', 'P');
 IF @sql <> N'' EXEC sp_executesql @sql;
 
 IF SCHEMA_ID(N'{Esquema}') IS NOT NULL EXEC(N'DROP SCHEMA [{Esquema}]');
-");
+";
+
+        await LimpiezaSqlServer.WaitAsync();
+        try
+        {
+            await using SqlConnection conexion = new(ConnectionString);
+            await conexion.OpenAsync();
+
+            for (int intento = 1; ; intento++)
+            {
+                try
+                {
+                    await using SqlCommand comando = new(sql, conexion);
+                    await comando.ExecuteNonQueryAsync();
+                    return;
+                }
+                catch (SqlException ex) when (ex.Number == 1205 && intento < 8)
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(100 * intento));
+                }
+            }
+        }
+        finally
+        {
+            LimpiezaSqlServer.Release();
+        }
     }
+
+    private static readonly SemaphoreSlim LimpiezaSqlServer = new(1, 1);
 
     private async Task EjecutarSqlAsync(string sql)
     {

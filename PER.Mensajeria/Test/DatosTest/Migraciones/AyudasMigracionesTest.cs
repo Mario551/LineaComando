@@ -100,9 +100,32 @@ internal static class AyudasMigracionesTest
             """;
         await using SqlConnection conexionSqlServer = new(cadena);
         await conexionSqlServer.OpenAsync();
-        await using SqlCommand comandoSqlServer = new(sql, conexionSqlServer);
-        comandoSqlServer.Parameters.AddWithValue("esquema", esquema);
-        await comandoSqlServer.ExecuteNonQueryAsync();
+        await EjecutarConReintentoAsync(conexionSqlServer, sql, esquema);
+    }
+
+    /// <summary>
+    /// El borrado de objetos de varios esquemas puede coincidir con el de otra prueba y
+    /// SQL Server elige una como victima de interbloqueo. Es transitorio: se reintenta.
+    /// </summary>
+    private static async Task EjecutarConReintentoAsync(
+        SqlConnection conexion,
+        string sql,
+        string esquema)
+    {
+        for (int intento = 1; ; intento++)
+        {
+            try
+            {
+                await using SqlCommand comando = new(sql, conexion);
+                comando.Parameters.AddWithValue("esquema", esquema);
+                await comando.ExecuteNonQueryAsync();
+                return;
+            }
+            catch (SqlException ex) when (ex.Number == 1205 && intento < 5)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(100 * intento));
+            }
+        }
     }
 
     public static async Task MigrarSoloInicialAsync(

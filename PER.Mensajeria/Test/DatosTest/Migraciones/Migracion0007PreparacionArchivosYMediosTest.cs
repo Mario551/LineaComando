@@ -399,8 +399,16 @@ public class Migracion0007PreparacionArchivosYMediosTest
 
     private static void SaltarSiNoDisponible(MotorBaseDatosMigracion motor)
     {
-        Skip.If(
-            !AyudasMigracionesTest.EstaDisponible(motor),
-            $"El motor {motor} no esta disponible en esta maquina.");
+        if (motor == MotorBaseDatosMigracion.SqlServer)
+        {
+            Skip.If(
+                !AyudasMigracionesTest.EstaDisponible(motor),
+                "SQL Server no esta disponible en esta maquina.");
+            return;
+        }
+
+        Assert.True(
+            AyudasMigracionesTest.EstaDisponible(motor),
+            "PostgreSQL no responde en esta maquina.");
     }
 }

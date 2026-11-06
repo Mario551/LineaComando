@@ -383,29 +383,41 @@ internal static class ComparadorEsquema
     {
         await using DbConnection conexion = AbrirConexion(motor, cadena);
         await conexion.OpenAsync();
-        await using DbCommand comando = conexion.CreateCommand();
-        comando.CommandText = sql;
-        DbParameter parametro = comando.CreateParameter();
-        parametro.ParameterName = "@esquema";
-        parametro.Value = esquema;
-        comando.Parameters.Add(parametro);
 
-        List<string?[]> filas = [];
-        await using DbDataReader lector = await comando.ExecuteReaderAsync();
-        while (await lector.ReadAsync())
+        for (int intento = 1; ; intento++)
         {
-            string?[] valores = new string?[lector.FieldCount];
-            for (int indice = 0; indice < lector.FieldCount; indice++)
+            try
             {
-                valores[indice] = lector.IsDBNull(indice)
-                    ? null
-                    : Convert.ToString(lector.GetValue(indice), CultureInfo.InvariantCulture);
+                await using DbCommand comando = conexion.CreateCommand();
+                comando.CommandText = sql;
+                DbParameter parametro = comando.CreateParameter();
+                parametro.ParameterName = "@esquema";
+                parametro.Value = esquema;
+                comando.Parameters.Add(parametro);
+
+                List<string?[]> filas = [];
+                await using DbDataReader lector = await comando.ExecuteReaderAsync();
+                while (await lector.ReadAsync())
+                {
+                    string?[] valores = new string?[lector.FieldCount];
+                    for (int indice = 0; indice < lector.FieldCount; indice++)
+                    {
+                        valores[indice] = lector.IsDBNull(indice)
+                            ? null
+                            : Convert.ToString(lector.GetValue(indice), CultureInfo.InvariantCulture);
+                    }
+
+                    filas.Add(valores);
+                }
+
+                return filas;
             }
-
-            filas.Add(valores);
+            catch (SqlException ex) when (ex.Number == 1205 && intento < 8)
+            {
+                // Otra prueba puede estar creando o borrando su esquema al mismo tiempo.
+                await Task.Delay(TimeSpan.FromMilliseconds(100 * intento));
+            }
         }
-
-        return filas;
     }
 
     private static DbConnection AbrirConexion(MotorBaseDatosMigracion motor, string cadena)
