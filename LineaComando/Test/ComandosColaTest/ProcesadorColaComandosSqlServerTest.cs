@@ -127,6 +127,8 @@ namespace ComandosColaTest
                 MaxTareasLargaDuracion,
                 _logger);
 
+            // Esta prueba verifica específicamente la finalización ante cancelación:
+            // conserva el margen fijo como parte de su intención.
             using CancellationTokenSource cts = new CancellationTokenSource();
             cts.CancelAfter(TimeSpan.FromMilliseconds(200));
 
@@ -167,9 +169,29 @@ namespace ComandosColaTest
                 _logger);
 
             using CancellationTokenSource cts = new CancellationTokenSource();
-            cts.CancelAfter(TimeSpan.FromMilliseconds(500));
+            Task tareaProcesador = procesador.StartAsync(cts.Token);
 
-            await procesador.StartAsync(cts.Token);
+            try
+            {
+                await SondeoBaseDatos.EsperarHastaAsync(
+                    async () =>
+                    {
+                        using Microsoft.Data.SqlClient.SqlConnection conexionSondeo = CrearConexion();
+                        await conexionSondeo.OpenAsync();
+
+                        string? estado = await conexionSondeo.ExecuteScalarAsync<string>(
+                            $"SELECT estado FROM {Nombres.ColaComandos} WHERE id = @Id",
+                            new { Id = comandoId });
+
+                        return estado == "completado";
+                    },
+                    $"que el comando {comandoId} figure como 'completado'");
+            }
+            finally
+            {
+                cts.Cancel();
+                await tareaProcesador;
+            }
 
             Assert.Equal(1, comandoPrueba.Ejecuciones);
 
@@ -216,9 +238,29 @@ namespace ComandosColaTest
                 _logger);
 
             using CancellationTokenSource cts = new CancellationTokenSource();
-            cts.CancelAfter(TimeSpan.FromMilliseconds(500));
+            Task tareaProcesador = procesador.StartAsync(cts.Token);
 
-            await procesador.StartAsync(cts.Token);
+            try
+            {
+                await SondeoBaseDatos.EsperarHastaAsync(
+                    async () =>
+                    {
+                        using Microsoft.Data.SqlClient.SqlConnection conexionSondeo = CrearConexion();
+                        await conexionSondeo.OpenAsync();
+
+                        string? estado = await conexionSondeo.ExecuteScalarAsync<string>(
+                            $"SELECT estado FROM {Nombres.ColaComandos} WHERE id = @Id",
+                            new { Id = comandoId });
+
+                        return estado == "fallido";
+                    },
+                    $"que el comando {comandoId} figure como 'fallido'");
+            }
+            finally
+            {
+                cts.Cancel();
+                await tareaProcesador;
+            }
 
             using Microsoft.Data.SqlClient.SqlConnection connection = CrearConexion();
             await connection.OpenAsync();
@@ -269,9 +311,29 @@ namespace ComandosColaTest
                 _logger);
 
             using CancellationTokenSource cts = new CancellationTokenSource();
-            cts.CancelAfter(TimeSpan.FromSeconds(2));
+            Task tareaProcesador = procesador.StartAsync(cts.Token);
 
-            await procesador.StartAsync(cts.Token);
+            try
+            {
+                await SondeoBaseDatos.EsperarHastaAsync(
+                    async () =>
+                    {
+                        using Microsoft.Data.SqlClient.SqlConnection conexionSondeo = CrearConexion();
+                        await conexionSondeo.OpenAsync();
+
+                        int completadosSondeo = await conexionSondeo.ExecuteScalarAsync<int>(
+                            $"SELECT COUNT(*) FROM {Nombres.ColaComandos} WHERE estado = 'completado' AND ruta_comando = @Ruta",
+                            new { Ruta = ruta });
+
+                        return completadosSondeo == cantidadComandos;
+                    },
+                    $"que los {cantidadComandos} comandos de '{ruta}' figuren como 'completado'");
+            }
+            finally
+            {
+                cts.Cancel();
+                await tareaProcesador;
+            }
 
             Assert.Equal(cantidadComandos, comandoPrueba.Ejecuciones);
 
@@ -341,9 +403,29 @@ namespace ComandosColaTest
                 _logger);
 
             using CancellationTokenSource cts = new CancellationTokenSource();
-            cts.CancelAfter(TimeSpan.FromSeconds(3));
+            Task tareaProcesador = procesador.StartAsync(cts.Token);
 
-            await procesador.StartAsync(cts.Token);
+            try
+            {
+                await SondeoBaseDatos.EsperarHastaAsync(
+                    async () =>
+                    {
+                        using Microsoft.Data.SqlClient.SqlConnection conexionSondeo = CrearConexion();
+                        await conexionSondeo.OpenAsync();
+
+                        int completadosSondeo = await conexionSondeo.ExecuteScalarAsync<int>(
+                            $"SELECT COUNT(*) FROM {Nombres.ColaComandos} WHERE estado = 'completado' AND ruta_comando = @Ruta",
+                            new { Ruta = ruta });
+
+                        return completadosSondeo == cantidadComandos;
+                    },
+                    $"que los {cantidadComandos} comandos de '{ruta}' figuren como 'completado'");
+            }
+            finally
+            {
+                cts.Cancel();
+                await tareaProcesador;
+            }
 
             using Microsoft.Data.SqlClient.SqlConnection connection = CrearConexion();
             await connection.OpenAsync();
