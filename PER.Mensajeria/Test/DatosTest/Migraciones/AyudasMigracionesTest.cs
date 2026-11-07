@@ -2,6 +2,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Comun;
 using Npgsql;
 using PER.Mensajeria.Datos.Infobip.Migraciones;
 using PER.Mensajeria.Datos.Migraciones;
@@ -32,7 +33,7 @@ internal static class AyudasMigracionesTest
         Assert.False(
             string.IsNullOrWhiteSpace(cadena),
             $"La variable de entorno {variable} es obligatoria para validar las migraciones.");
-        return cadena!;
+        return MigracionesPrueba.ConEsperaAmplia(motor, cadena!);
     }
 
     public static string NuevoEsquema()
@@ -40,133 +41,107 @@ internal static class AyudasMigracionesTest
         return $"test_mig_{Guid.NewGuid():N}";
     }
 
+    /// <summary>
+    /// Ejecuta la prueba y elimina siempre su esquema. Si el cuerpo y la limpieza
+    /// fallan a la vez se conservan los dos errores, para no tapar el fallo original
+    /// con el del borrado.
+    /// </summary>
     public static async Task ConEsquemaAsync(
         MotorBaseDatosMigracion motor,
         string esquema,
         Func<Task> prueba)
     {
+        Exception? errorPrueba = null;
         try
         {
             await prueba();
         }
-        finally
+        catch (Exception error)
+        {
+            errorPrueba = error;
+        }
+
+        try
         {
             await EliminarEsquemaAsync(motor, esquema);
         }
-    }
-
-    public static async Task EliminarEsquemaAsync(
-        MotorBaseDatosMigracion motor,
-        string esquema)
-    {
-        if (Environment.GetEnvironmentVariable("PER_TEST_CONSERVAR_ESQUEMAS") == "1")
+        catch (Exception errorLimpieza)
         {
-            return;
+            if (errorPrueba is null)
+            {
+                throw;
+            }
+
+            throw new AggregateException(
+                $"La prueba del esquema '{esquema}' fallo y su limpieza tambien.",
+                errorPrueba,
+                errorLimpieza);
         }
 
-        string cadena = CadenaConexion(motor);
-
-        if (motor == MotorBaseDatosMigracion.PostgreSql)
+        if (errorPrueba is not null)
         {
-            await using NpgsqlConnection conexion = new(cadena);
-            await conexion.OpenAsync();
-            await using NpgsqlCommand comando = new($"DROP SCHEMA IF EXISTS {esquema} CASCADE;", conexion);
-            await comando.ExecuteNonQueryAsync();
-            return;
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(errorPrueba).Throw();
         }
-
-        const string sql = """
-            DECLARE @sql nvarchar(max) = N'';
-
-            SELECT @sql += N'ALTER TABLE ' + QUOTENAME(SCHEMA_NAME(t.schema_id)) + N'.'
-                + QUOTENAME(t.name) + N' DROP CONSTRAINT ' + QUOTENAME(fk.name) + N';'
-            FROM sys.foreign_keys fk
-            INNER JOIN sys.tables t ON fk.parent_object_id = t.object_id
-            WHERE SCHEMA_NAME(t.schema_id) = @esquema;
-            EXEC sp_executesql @sql;
-
-            SET @sql = N'';
-            SELECT @sql += N'DROP TABLE ' + QUOTENAME(SCHEMA_NAME(t.schema_id)) + N'.'
-                + QUOTENAME(t.name) + N';'
-            FROM sys.tables t
-            WHERE SCHEMA_NAME(t.schema_id) = @esquema;
-            EXEC sp_executesql @sql;
-
-            IF SCHEMA_ID(@esquema) IS NOT NULL
-            BEGIN
-                SET @sql = N'DROP SCHEMA ' + QUOTENAME(@esquema) + N';';
-                EXEC sp_executesql @sql;
-            END
-            """;
-        await using SqlConnection conexionSqlServer = new(cadena);
-        await conexionSqlServer.OpenAsync();
-        await EjecutarConReintentoAsync(conexionSqlServer, sql, esquema);
     }
 
     /// <summary>
-    /// El borrado de objetos de varios esquemas puede coincidir con el de otra prueba y
-    /// SQL Server elige una como victima de interbloqueo. Es transitorio: se reintenta.
+    /// Elimina el esquema con la implementacion comun de <see cref="MigracionesPrueba"/>:
+    /// un unico punto que serializa los borrados de SQL Server entre si y con las
+    /// migraciones.
     /// </summary>
-    private static async Task EjecutarConReintentoAsync(
-        SqlConnection conexion,
-        string sql,
-        string esquema)
-    {
-        for (int intento = 1; ; intento++)
-        {
-            try
-            {
-                await using SqlCommand comando = new(sql, conexion);
-                comando.Parameters.AddWithValue("esquema", esquema);
-                await comando.ExecuteNonQueryAsync();
-                return;
-            }
-            catch (SqlException ex) when (ex.Number == 1205 && intento < 5)
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(100 * intento));
-            }
-        }
-    }
-
-    public static async Task MigrarSoloInicialAsync(
+    public static Task EliminarEsquemaAsync(
         MotorBaseDatosMigracion motor,
         string esquema)
     {
-        string cadena = CadenaConexion(motor);
-
-        await using (DbContext contextoMensajeria = CrearContextoMensajeria(motor, cadena, esquema))
-        {
-            await contextoMensajeria.GetService<IMigrator>()
-                .MigrateAsync(ObtenerIdInicial(contextoMensajeria));
-        }
-
-        await using DbContext contextoInfobip = CrearContextoInfobip(motor, cadena, esquema);
-        await contextoInfobip.GetService<IMigrator>()
-            .MigrateAsync(ObtenerIdInicial(contextoInfobip));
+        return MigracionesPrueba.EliminarEsquemaAsync(motor, esquema);
     }
 
-    public static async Task CrearEsquemaAsync(
+    public static Task MigrarSoloInicialAsync(
+        MotorBaseDatosMigracion motor,
+        string esquema)
+    {
+        return MigracionesPrueba.ConMigracionSqlServerAsync(motor, async () =>
+        {
+            string cadena = CadenaConexion(motor);
+
+            await using (DbContext contextoMensajeria = CrearContextoMensajeria(motor, cadena, esquema))
+            {
+                await contextoMensajeria.GetService<IMigrator>()
+                    .MigrateAsync(ObtenerIdInicial(contextoMensajeria));
+            }
+
+            await using DbContext contextoInfobip = CrearContextoInfobip(motor, cadena, esquema);
+            await contextoInfobip.GetService<IMigrator>()
+                .MigrateAsync(ObtenerIdInicial(contextoInfobip));
+        });
+    }
+
+    public static Task CrearEsquemaAsync(
         MotorBaseDatosMigracion motor,
         string esquema)
     {
         string sql = motor == MotorBaseDatosMigracion.PostgreSql
             ? $"CREATE SCHEMA IF NOT EXISTS {esquema};"
             : $"IF SCHEMA_ID(N'{esquema}') IS NULL EXEC(N'CREATE SCHEMA [{esquema}]');";
-        await EjecutarAsync(motor, CadenaConexion(motor), sql);
+        return MigracionesPrueba.ConDdlSqlServerAsync(
+            motor,
+            () => EjecutarAsync(motor, CadenaConexion(motor), sql));
     }
 
-    public static async Task CrearEsquemaV0Async(
+    public static Task CrearEsquemaV0Async(
         MotorBaseDatosMigracion motor,
         string esquema,
         bool incluirInfobip,
         bool quitarCachedTokens)
     {
-        await FixtureEsquemaV0.CrearAsync(
+        return MigracionesPrueba.ConDdlSqlServerAsync(
             motor,
-            CadenaConexion(motor),
-            esquema,
-            incluirInfobip,
-            quitarCachedTokens);
+            () => FixtureEsquemaV0.CrearAsync(
+                motor,
+                CadenaConexion(motor),
+                esquema,
+                incluirInfobip,
+                quitarCachedTokens));
     }
 
     public static async Task EjecutarAsync(

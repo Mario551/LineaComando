@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using Microsoft.Data.SqlClient;
 using Npgsql;
 using PER.Comandos.LineaComandos.Migraciones;
@@ -139,50 +140,56 @@ public static class MigracionesPrueba
 
         try
         {
-            MigradorMensajeria migrador = new();
-            if (migracionDestino is null)
+            await ConMigracionSqlServerAsync(motor, async () =>
             {
-                await migrador.MigrarAsync(
-                    motor,
-                    connectionStringBase,
-                    esquema,
-                    incluirInfobip,
-                    ct);
-            }
-            else
-            {
-                await migrador.MigrarHastaAsync(
-                    motor,
-                    connectionStringBase,
-                    esquema,
-                    ComponenteMigracion.Mensajeria,
-                    migracionDestino,
-                    ct);
-
-                if (incluirInfobip)
+                MigradorMensajeria migrador = new();
+                if (migracionDestino is null)
                 {
-                    // Infobip solo tiene la migracion inicial; se aplica por el mismo camino
-                    // para no completar el nucleo mas alla del destino pedido.
+                    await migrador.MigrarAsync(
+                        motor,
+                        connectionStringBase,
+                        esquema,
+                        incluirInfobip,
+                        ct);
+                }
+                else
+                {
                     await migrador.MigrarHastaAsync(
                         motor,
                         connectionStringBase,
                         esquema,
-                        ComponenteMigracion.Infobip,
-                        "0000_Inicial",
+                        ComponenteMigracion.Mensajeria,
+                        migracionDestino,
                         ct);
+
+                    if (incluirInfobip)
+                    {
+                        // Infobip solo tiene la migracion inicial; se aplica por el mismo camino
+                        // para no completar el nucleo mas alla del destino pedido.
+                        await migrador.MigrarHastaAsync(
+                            motor,
+                            connectionStringBase,
+                            esquema,
+                            ComponenteMigracion.Infobip,
+                            "0000_Inicial",
+                            ct);
+                    }
                 }
-            }
+            });
 
             if (incluirLineaComando)
             {
-                ResultadoMigracionLineaComando resultadoLineaComando =
-                    await new MigradorLineaComando(
+                ResultadoMigracionLineaComando? resultadoLineaComando = null;
+                await ConDdlSqlServerAsync(motor, async () =>
+                {
+                    resultadoLineaComando = await new MigradorLineaComando(
                         AMotorLineaComando(motor),
                         connectionStringBase,
                         esquema)
                     .MigrarAsync(ct);
+                });
 
-                if (!resultadoLineaComando.Exitoso)
+                if (!resultadoLineaComando!.Exitoso)
                 {
                     throw new InvalidOperationException(
                         $"No se pudieron aplicar las migraciones de LineaComando en el esquema "
@@ -191,10 +198,21 @@ public static class MigracionesPrueba
                 }
             }
         }
-        catch
+        catch (Exception error)
         {
-            await EliminarEsquemaAsync(motor, esquema, forzar: true);
-            throw;
+            try
+            {
+                await EliminarEsquemaAsync(motor, esquema, forzar: true);
+            }
+            catch (Exception errorLimpieza)
+            {
+                throw new AggregateException(
+                    $"La creacion del esquema '{esquema}' fallo y su limpieza tambien.",
+                    error,
+                    errorLimpieza);
+            }
+
+            ExceptionDispatchInfo.Capture(error).Throw();
         }
 
         return resultado;
@@ -211,13 +229,15 @@ public static class MigracionesPrueba
         CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(esquema);
-        return new MigradorMensajeria().MigrarHastaAsync(
+        return ConMigracionSqlServerAsync(
             motor,
-            CadenaConexion(motor),
-            esquema,
-            ComponenteMigracion.Mensajeria,
-            migracionDestino,
-            ct);
+            () => new MigradorMensajeria().MigrarHastaAsync(
+                motor,
+                CadenaConexion(motor),
+                esquema,
+                ComponenteMigracion.Mensajeria,
+                migracionDestino,
+                ct));
     }
 
     /// <summary>Indica si el esquema existe en la base de datos.</summary>
@@ -338,16 +358,43 @@ public static class MigracionesPrueba
             END
             """;
 
-        // Varias clases de prueba eliminan sus esquemas en paralelo. Si dos borrados
-        // coinciden, SQL Server puede elegir uno como victima de interbloqueo en las
-        // vistas del catalogo; se serializa el borrado y se reintenta por si choca con
-        // la creacion o migracion de otro esquema.
+        // Varias clases de prueba eliminan sus esquemas en paralelo y, ademas, hay
+        // migraciones en curso en otros esquemas. En SQL Server el borrado recorre las
+        // vistas del catalogo (sys.foreign_keys, sys.tables) mientras las migraciones
+        // crean y alteran tablas, y esa mezcla acaba en una cadena de esperas del
+        // catalogo que agota el tiempo de espera del cliente. Se serializa el borrado
+        // en el proceso y, sobre todo, contra las migraciones mediante el mismo bloqueo
+        // de aplicacion que usa EF Core (__EFMigrationsLock), de modo que nunca hay un
+        // borrado y una migracion a la vez. La espera se hace con un tiempo de espera
+        // amplio para que un turno largo no se convierta en un fallo.
+        await ConDdlSqlServerAsync(motor, () => EjecutarConReintentoAsync(cadena, sql, esquema));
+    }
+
+    private static readonly SemaphoreSlim LimpiezaSqlServer = new(1, 1);
+
+    private const string RecursoBloqueoMigraciones = "__EFMigrationsLock";
+
+    /// <summary>
+    /// Serializa en el proceso una migracion de EF Core en SQL Server. EF Core ya toma
+    /// un bloqueo de aplicacion exclusivo por base de datos (__EFMigrationsLock), pero
+    /// cuando muchas pruebas migran a la vez la cola del servidor supera el tiempo de
+    /// espera del cliente (30 s por defecto) y la victima falla. Esperar aqui, sin
+    /// tiempo de espera, en vez de en el servidor evita esos fallos intermitentes.
+    /// </summary>
+    public static async Task ConMigracionSqlServerAsync(
+        MotorBaseDatosMigracion motor,
+        Func<Task> accion)
+    {
+        if (motor != MotorBaseDatosMigracion.SqlServer)
+        {
+            await accion();
+            return;
+        }
+
         await LimpiezaSqlServer.WaitAsync();
         try
         {
-            await using SqlConnection conexionSqlServer = new(cadena);
-            await conexionSqlServer.OpenAsync();
-            await EjecutarConReintentoAsync(conexionSqlServer, sql, esquema);
+            await accion();
         }
         finally
         {
@@ -355,10 +402,71 @@ public static class MigracionesPrueba
         }
     }
 
-    private static readonly SemaphoreSlim LimpiezaSqlServer = new(1, 1);
+    /// <summary>
+    /// Serializa en el proceso una operacion DDL de SQL Server que no pasa por el
+    /// migrador de EF Core (borrados, creacion del esquema v0, esquemas vacios). Toma
+    /// el mismo bloqueo de aplicacion que EF Core para no coincidir con una migracion.
+    /// </summary>
+    public static async Task ConDdlSqlServerAsync(
+        MotorBaseDatosMigracion motor,
+        Func<Task> accion)
+    {
+        if (motor != MotorBaseDatosMigracion.SqlServer || !EstaDisponible(motor))
+        {
+            await accion();
+            return;
+        }
+
+        await LimpiezaSqlServer.WaitAsync();
+        try
+        {
+            await using SqlConnection conexion = new(CadenaConexion(motor));
+            await conexion.OpenAsync();
+
+            await using (SqlCommand adquirir = new(
+                $"DECLARE @resultado int; "
+                + $"EXEC @resultado = sp_getapplock @Resource = N'{RecursoBloqueoMigraciones}', "
+                + "@LockOwner = 'Session', @LockMode = 'Exclusive', @LockTimeout = 240000; "
+                + "SELECT @resultado;",
+                conexion))
+            {
+                adquirir.CommandTimeout = 300;
+                object? resultado = await adquirir.ExecuteScalarAsync();
+                if (Convert.ToInt32(resultado, CultureInfo.InvariantCulture) < 0)
+                {
+                    throw new InvalidOperationException(
+                        "No se pudo adquirir el bloqueo de migraciones de SQL Server.");
+                }
+            }
+
+            try
+            {
+                await accion();
+            }
+            finally
+            {
+                try
+                {
+                    await using SqlCommand liberar = new(
+                        $"EXEC sp_releaseapplock @Resource = N'{RecursoBloqueoMigraciones}', "
+                        + "@LockOwner = 'Session';",
+                        conexion);
+                    await liberar.ExecuteNonQueryAsync();
+                }
+                catch (SqlException)
+                {
+                    // Al cerrar la conexion el bloqueo de sesion se libera igualmente.
+                }
+            }
+        }
+        finally
+        {
+            LimpiezaSqlServer.Release();
+        }
+    }
 
     private static async Task EjecutarConReintentoAsync(
-        SqlConnection conexion,
+        string cadena,
         string sql,
         string esquema)
     {
@@ -366,16 +474,30 @@ public static class MigracionesPrueba
         {
             try
             {
+                await using SqlConnection conexion = new(cadena);
+                await conexion.OpenAsync();
                 await using SqlCommand comando = new(sql, conexion);
                 comando.Parameters.AddWithValue("esquema", esquema);
                 await comando.ExecuteNonQueryAsync();
                 return;
             }
-            catch (SqlException ex) when (ex.Number == 1205 && intento < 8)
+            catch (SqlException ex) when (EsTransitorio(ex)
+                && intento < (ex.Number == -2 ? 3 : 8))
             {
-                await Task.Delay(TimeSpan.FromMilliseconds(100 * intento));
+                await Task.Delay(TimeSpan.FromMilliseconds(200 * intento));
             }
         }
+    }
+
+    /// <summary>
+    /// Errores transitorios del borrado: interbloqueo (1205), tiempo de espera de
+    /// bloqueo del servidor (1222) y tiempo de espera del cliente (-2). El borrado
+    /// es idempotente, por lo que repetirlo es seguro.
+    /// </summary>
+    private static bool EsTransitorio(SqlException ex)
+    {
+        return ex.Number is 1205 or 1222 or -2
+            || ex.Errors.Cast<SqlError>().Any(error => error.Number is 1205 or 1222 or -2);
     }
 
     /// <summary>Cadena de conexion base leida de la variable de entorno del motor.</summary>
@@ -390,7 +512,30 @@ public static class MigracionesPrueba
             string.IsNullOrWhiteSpace(cadena),
             $"La variable de entorno {variable} es obligatoria para las pruebas con base de datos.");
 
-        return cadena!;
+        return ConEsperaAmplia(motor, cadena!);
+    }
+
+    /// <summary>
+    /// Devuelve la cadena con un tiempo de espera de comando amplio para SQL Server.
+    /// Las pruebas comparten una unica base de datos y EF Core serializa las
+    /// migraciones con un bloqueo de aplicacion; con la espera de 30 s por defecto,
+    /// una cola larga de migraciones o de borrados hacia que una prueba fallara por
+    /// tiempo de espera. El valor no se imprime ni se escribe.
+    /// </summary>
+    public static string ConEsperaAmplia(
+        MotorBaseDatosMigracion motor,
+        string cadena)
+    {
+        if (motor != MotorBaseDatosMigracion.SqlServer)
+        {
+            return cadena;
+        }
+
+        SqlConnectionStringBuilder constructor = new(cadena)
+        {
+            CommandTimeout = 300
+        };
+        return constructor.ConnectionString;
     }
 
     /// <summary>Ejecuta una sentencia sobre la base de datos del motor.</summary>

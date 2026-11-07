@@ -50,6 +50,26 @@ public class MigracionesPruebaTest
 
     [SkippableTheory]
     [MemberData(nameof(Motores))]
+    public async Task ConEsquema_FalloDelCuerpo_DebeEliminarEsquemaYConservarElError(
+        MotorBaseDatosMigracion motor)
+    {
+        MigracionesPrueba.SaltarSiNoDisponible(motor);
+        string esquema = AyudasMigracionesTest.NuevoEsquema();
+        await AyudasMigracionesTest.CrearEsquemaAsync(motor, esquema);
+
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => AyudasMigracionesTest.ConEsquemaAsync(motor, esquema, async () =>
+            {
+                await Task.Yield();
+                throw new InvalidOperationException("Fallo intencional del cuerpo.");
+            }));
+
+        Assert.Contains("Fallo intencional del cuerpo", error.Message, StringComparison.Ordinal);
+        Assert.False(await MigracionesPrueba.ExisteEsquemaAsync(motor, esquema));
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(Motores))]
     public async Task MigracionesPrueba_ConservarEsquemas_NoDebeEliminar(
         MotorBaseDatosMigracion motor)
     {
