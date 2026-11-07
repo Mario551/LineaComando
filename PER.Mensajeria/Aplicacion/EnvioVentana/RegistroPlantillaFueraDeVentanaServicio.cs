@@ -17,16 +17,16 @@ public interface IRegistroPlantillaFueraDeVentanaServicio
     bool YaEnviada(long idConversacion, DateTime? fechaUltimoMensajeEntrante);
 
     /// <summary>
-    /// Marca la conversacion como atendida con una plantilla en el instante UTC
-    /// actual del reloj inyectado.
+    /// Marca la conversacion como atendida con una plantilla en la hora local actual
+    /// del reloj inyectado.
     /// </summary>
     void MarcarEnviada(long idConversacion);
 }
 
 /// <summary>
 /// Implementacion en memoria de <see cref="IRegistroPlantillaFueraDeVentanaServicio"/>.
-/// Todas las fechas se guardan y comparan en UTC, igual que
-/// <c>per_mensajes.fecha_mensaje</c> para los mensajes entrantes.
+/// Todas las fechas se guardan y comparan en hora local, igual que
+/// <c>per_mensajes.fecha_mensaje</c>.
 /// </summary>
 public sealed class RegistroPlantillaFueraDeVentanaServicio
     : IRegistroPlantillaFueraDeVentanaServicio
@@ -41,7 +41,7 @@ public sealed class RegistroPlantillaFueraDeVentanaServicio
 
     public bool YaEnviada(long idConversacion, DateTime? fechaUltimoMensajeEntrante)
     {
-        if (!envios.TryGetValue(idConversacion, out DateTime fechaEnvioUtc))
+        if (!envios.TryGetValue(idConversacion, out DateTime fechaEnvio))
         {
             return false;
         }
@@ -51,17 +51,13 @@ public sealed class RegistroPlantillaFueraDeVentanaServicio
             return true;
         }
 
-        // La columna fecha_mensaje se guarda en UTC aunque al leerla llegue con
-        // Kind Unspecified; se marca explicitamente para comparar solo sus ticks.
-        DateTime fechaEntranteUtc = DateTime.SpecifyKind(
-            fechaUltimoMensajeEntrante.Value,
-            DateTimeKind.Utc);
-
-        return fechaEnvioUtc > fechaEntranteUtc;
+        // La columna fecha_mensaje se guarda en hora local y al leerla llega con
+        // Kind Unspecified; se compara con la fecha del envio sin reinterpretarla.
+        return fechaEnvio > fechaUltimoMensajeEntrante.Value;
     }
 
     public void MarcarEnviada(long idConversacion)
     {
-        envios[idConversacion] = timeProvider.GetUtcNow().UtcDateTime;
+        envios[idConversacion] = timeProvider.GetLocalNow().DateTime;
     }
 }

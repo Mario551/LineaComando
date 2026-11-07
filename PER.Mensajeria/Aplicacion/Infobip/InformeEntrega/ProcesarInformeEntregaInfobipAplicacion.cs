@@ -33,15 +33,18 @@ public class ProcesarInformeEntregaInfobipAplicacion :
 
     private readonly IUnitOfWork unitOfWork;
     private readonly IRegistroNotificacionAdministrador registroNotificacion;
+    private readonly TimeProvider timeProvider;
     private readonly ILogger<ProcesarInformeEntregaInfobipAplicacion> logger;
 
     public ProcesarInformeEntregaInfobipAplicacion(
         IUnitOfWork unitOfWork,
         IRegistroNotificacionAdministrador registroNotificacion,
+        TimeProvider timeProvider,
         ILogger<ProcesarInformeEntregaInfobipAplicacion> logger)
     {
         this.unitOfWork = unitOfWork;
         this.registroNotificacion = registroNotificacion;
+        this.timeProvider = timeProvider;
         this.logger = logger;
     }
 
@@ -303,7 +306,7 @@ public class ProcesarInformeEntregaInfobipAplicacion :
             cancellationToken);
     }
 
-    private static DAOInformeEntregaInfobip Mapear(
+    private DAOInformeEntregaInfobip Mapear(
         DTOInfobipInformeEntrega informe,
         DTOInfobipEstadoEnvio estado,
         DateTime fechaRecepcion)
@@ -330,7 +333,7 @@ public class ProcesarInformeEntregaInfobipAplicacion :
         };
     }
 
-    private static DateTime? ObtenerFecha(string? valor)
+    private DateTime? ObtenerFecha(string? valor)
     {
         if (string.IsNullOrWhiteSpace(valor))
         {
@@ -340,17 +343,19 @@ public class ProcesarInformeEntregaInfobipAplicacion :
         if (!DateTimeOffset.TryParse(
                 valor,
                 CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                DateTimeStyles.AssumeUniversal,
                 out DateTimeOffset fecha))
         {
             throw new InvalidOperationException(
                 $"El informe de entrega Infobip contiene una fecha invalida: '{valor}'.");
         }
 
-        return DateTime.SpecifyKind(fecha.UtcDateTime, DateTimeKind.Unspecified);
+        // Infobip envia los instantes en UTC (o con su propio desfase). Se guarda
+        // la hora local del proceso para que coincida con el resto de fechas.
+        return TimeZoneInfo.ConvertTime(fecha, timeProvider.LocalTimeZone).DateTime;
     }
 
-    private static string FormatearFecha(string? valor)
+    private string FormatearFecha(string? valor)
     {
         return ObtenerFecha(valor)?.ToString("O", CultureInfo.InvariantCulture)
             ?? string.Empty;

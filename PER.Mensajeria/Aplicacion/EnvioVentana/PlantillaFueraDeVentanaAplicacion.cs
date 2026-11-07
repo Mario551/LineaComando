@@ -56,20 +56,17 @@ public sealed class PlantillaFueraDeVentanaAplicacion
     private readonly IUnitOfWork unitOfWork;
     private readonly ConfiguracionPlantillaFueraDeVentana configuracion;
     private readonly IRegistroPlantillaFueraDeVentanaServicio registro;
-    private readonly TimeProvider timeProvider;
     private readonly ILogger<PlantillaFueraDeVentanaAplicacion>? logger;
 
     public PlantillaFueraDeVentanaAplicacion(
         IUnitOfWork unitOfWork,
         ConfiguracionPlantillaFueraDeVentana configuracion,
         IRegistroPlantillaFueraDeVentanaServicio registro,
-        TimeProvider timeProvider,
         ILogger<PlantillaFueraDeVentanaAplicacion>? logger = null)
     {
         this.unitOfWork = unitOfWork;
         this.configuracion = configuracion;
         this.registro = registro;
-        this.timeProvider = timeProvider;
         this.logger = logger;
     }
 
@@ -128,22 +125,9 @@ public sealed class PlantillaFueraDeVentanaAplicacion
 
     private async Task<bool> ExisteIntentoPlantillaAsync(
         long idConversacion,
-        DateTime? fechaUltimoEntranteUtc,
+        DateTime? fechaUltimoEntrante,
         CancellationToken cancellationToken)
     {
-        // fecha_mensaje se guarda en UTC, pero FechaInicio del intento se guarda
-        // con DateTime.Now (hora local). Para comparar ambas fechas se convierte
-        // el ultimo entrante de UTC a la hora local del TimeProvider.
-        DateTime? fechaUltimoEntranteLocal = fechaUltimoEntranteUtc is null
-            ? null
-            : DateTime.SpecifyKind(
-                TimeZoneInfo.ConvertTimeFromUtc(
-                    DateTime.SpecifyKind(
-                        fechaUltimoEntranteUtc.Value,
-                        DateTimeKind.Utc),
-                    timeProvider.LocalTimeZone),
-                DateTimeKind.Unspecified);
-
         try
         {
             return await (
@@ -156,8 +140,8 @@ public sealed class PlantillaFueraDeVentanaAplicacion
                     on mensaje.IDLineaConversacion equals linea.ID
                 where linea.IDConversacion == idConversacion
                     && intento.Endpoint == EstrategiaAdaptacionPlantillaInfobip.Endpoint
-                    && (fechaUltimoEntranteLocal == null
-                        || intento.FechaInicio > fechaUltimoEntranteLocal.Value)
+                    && (fechaUltimoEntrante == null
+                        || intento.FechaInicio > fechaUltimoEntrante.Value)
                 select intento.ID)
                 .AnyAsync(cancellationToken);
         }

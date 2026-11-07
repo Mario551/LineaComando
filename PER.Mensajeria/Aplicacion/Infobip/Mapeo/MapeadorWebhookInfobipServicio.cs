@@ -6,6 +6,13 @@ namespace PER.Mensajeria.Aplicacion.Infobip.Mapeo;
 
 public class MapeadorWebhookInfobipServicio : IMapeadorWebhookInfobipServicio
 {
+    private readonly TimeProvider timeProvider;
+
+    public MapeadorWebhookInfobipServicio(TimeProvider timeProvider)
+    {
+        this.timeProvider = timeProvider;
+    }
+
     private static readonly HashSet<string> TiposSoportados = new(StringComparer.Ordinal)
     {
         "TEXT",
@@ -86,7 +93,7 @@ public class MapeadorWebhookInfobipServicio : IMapeadorWebhookInfobipServicio
         return recepcion;
     }
 
-    private static void MapearContenido(
+    private void MapearContenido(
         InboundMessageInfobip destino,
         DTOInfobipMessage origen,
         string tipo,
@@ -461,7 +468,7 @@ public class MapeadorWebhookInfobipServicio : IMapeadorWebhookInfobipServicio
         };
     }
 
-    private static CallPermissionReplyMessageInfobip MapearPermisoLlamada(
+    private CallPermissionReplyMessageInfobip MapearPermisoLlamada(
         InboundMessageInfobip mensajeEntrante,
         DTOInfobipMessage mensaje,
         DateTime fechaCreacion)
@@ -606,22 +613,24 @@ public class MapeadorWebhookInfobipServicio : IMapeadorWebhookInfobipServicio
         return valor;
     }
 
-    private static DateTime ObtenerFecha(string valor, string campo)
+    private DateTime ObtenerFecha(string valor, string campo)
     {
         if (!DateTimeOffset.TryParse(
                 valor,
                 CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                DateTimeStyles.AssumeUniversal,
                 out DateTimeOffset fecha))
         {
             throw new InvalidOperationException(
                 $"El campo Infobip '{campo}' no contiene una fecha valida.");
         }
 
-        return DateTime.SpecifyKind(fecha.UtcDateTime, DateTimeKind.Unspecified);
+        // Infobip envia los instantes en UTC (o con su propio desfase). Se guarda
+        // la hora local del proceso para que coincida con el resto de fechas.
+        return TimeZoneInfo.ConvertTime(fecha, timeProvider.LocalTimeZone).DateTime;
     }
 
-    private static DateTime? ObtenerFechaOpcional(string? valor, string campo)
+    private DateTime? ObtenerFechaOpcional(string? valor, string campo)
     {
         return string.IsNullOrWhiteSpace(valor)
             ? null

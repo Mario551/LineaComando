@@ -298,6 +298,38 @@ public class VentanaConversacionEnvioTest
         Assert.Equal(segundo.IDMensaje, notificacion.IDMensaje);
     }
 
+    [Theory]
+    [InlineData(23, true)]
+    [InlineData(25, false)]
+    public async Task Ventana_ConZonaLocalDistintaDeUtc_UsaLaHoraLocal(
+        int horasDesdeUltimoEntrante,
+        bool ventanaAbierta)
+    {
+        TimeZoneInfo zonaMenosCuatro = TimeZoneInfo.CreateCustomTimeZone(
+            "UTC-04-prueba",
+            TimeSpan.FromHours(-4),
+            "UTC-04 de prueba",
+            "UTC-04 de prueba");
+        DateTimeOffset ahoraUtc = new(2026, 11, 6, 18, 0, 0, TimeSpan.Zero);
+        DateTime ahoraLocal = TimeZoneInfo.ConvertTime(ahoraUtc, zonaMenosCuatro).DateTime;
+        TimeProviderPrueba reloj = new(ahoraUtc, zonaMenosCuatro);
+        await using EscenarioVentanaEnvio escenario =
+            await EscenarioVentanaEnvio.CrearAsync(reloj: reloj);
+        await escenario.SembrarEntranteAsync(
+            ahoraLocal.AddHours(-horasDesdeUltimoEntrante));
+        EnvioSembrado envio = await escenario.SembrarEnvioAsync(
+            TipoMensajeConstante.Texto,
+            "respuesta con la ventana calculada en hora local",
+            conEntranteReciente: false);
+        MensajeriaWorker worker = escenario.CrearWorker();
+        DTOEnvioMensajePendiente pendiente = await escenario.ObtenerPendienteAsync(
+            envio.IDEnvioMensaje);
+
+        await worker.ProcesarSalidaAsync(pendiente, CancellationToken.None);
+
+        Assert.Equal(ventanaAbierta ? 1 : 0, escenario.Comunicacion.CantidadEnvios);
+    }
+
     [Fact]
     public async Task Enviar_FueraDeVentanaSinPlantilla_SigueBloqueando()
     {
@@ -374,7 +406,9 @@ public class VentanaConversacionEnvioTest
                 marcaInicialUtc.UtcDateTime,
                 zonaUtcMasCinco));
         await escenario.SembrarEntranteAsync(
-            marcaInicialUtc.AddHours(1).UtcDateTime);
+            TimeZoneInfo.ConvertTime(
+                marcaInicialUtc.AddHours(1),
+                zonaUtcMasCinco).DateTime);
         escenario.Reloj.Ahora = marcaInicialUtc.AddHours(26);
 
         EnvioSembrado segundaSalida = await escenario.SembrarEnvioAsync(
@@ -527,7 +561,7 @@ public class VentanaConversacionEnvioTest
             await contexto.SaveChangesAsync();
         }
 
-        public async Task SembrarEntranteAsync(DateTime fechaUtc)
+        public async Task SembrarEntranteAsync(DateTime fechaLocal)
         {
             await using AsyncServiceScope alcance = servicios.CreateAsyncScope();
             MensajeriaContextoDB contexto = alcance.ServiceProvider
@@ -543,7 +577,7 @@ public class VentanaConversacionEnvioTest
                 TelefonoDestino = Cuenta,
                 Contenido = "respuesta del cliente",
                 FechaMensaje = DateTime.SpecifyKind(
-                    fechaUtc,
+                    fechaLocal,
                     DateTimeKind.Unspecified),
                 FechaCreacion = fechaCreacion,
                 FechaActualizacion = fechaCreacion

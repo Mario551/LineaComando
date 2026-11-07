@@ -40,6 +40,12 @@ public class IntegracionVentanaWhatsAppTest
 
     private static readonly TimeSpan EsperaMaxima = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan IntervaloSondeo = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeZoneInfo ZonaLocalPrueba =
+        TimeZoneInfo.CreateCustomTimeZone(
+            "UTC-05-ventana",
+            TimeSpan.FromHours(-5),
+            "UTC-05 de la ventana",
+            "UTC-05 de la ventana");
 
     public static IEnumerable<object[]> Motores
     {
@@ -608,7 +614,7 @@ public class IntegracionVentanaWhatsAppTest
                 "ventana_whatsapp",
                 incluirInfobip: true);
             HttpInfobipPrueba http = new();
-            TimeProviderPrueba reloj = new(ahora);
+            TimeProviderPrueba reloj = new(ahora, ZonaLocalPrueba);
             EstadoPasarelaNotificacionAdministradorPrueba pasarela = new();
             EstadoIaVentanaPrueba ia = new();
             foreach (string respuesta in respuestasIa)
@@ -959,7 +965,7 @@ public class IntegracionVentanaWhatsAppTest
                 TelefonoDestino = cuenta,
                 Contenido = "mensaje entrante del cliente",
                 FechaMensaje = DateTime.SpecifyKind(
-                    marcaEntrante.UtcDateTime,
+                    TimeZoneInfo.ConvertTime(marcaEntrante, ZonaLocalPrueba).DateTime,
                     DateTimeKind.Unspecified),
                 FechaCreacion = fecha,
                 FechaActualizacion = fecha

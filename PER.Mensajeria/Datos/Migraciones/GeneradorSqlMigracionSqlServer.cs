@@ -24,13 +24,21 @@ public sealed class GeneradorSqlMigracionSqlServer : SqlServerMigrationsSqlGener
         MigrationsSqlGenerationOptions options = MigrationsSqlGenerationOptions.Default)
     {
         string? esquema = ObtenerEsquema();
+        string? esquemaDelimitado = string.IsNullOrWhiteSpace(esquema)
+            ? null
+            : Dependencies.SqlGenerationHelper.DelimitIdentifier(esquema);
+
+        IReadOnlyList<MigrationOperation> conEsquema = ResolverSqlConEsquema(
+            operations,
+            esquemaDelimitado);
+
         if (string.IsNullOrWhiteSpace(esquema))
         {
-            return base.Generate(operations, model, options);
+            return base.Generate(conEsquema, model, options);
         }
 
         using CalificadorEsquemaMigracion calificador = CalificadorEsquemaMigracion.Aplicar(
-            operations,
+            conEsquema,
             esquema,
             out IReadOnlyList<MigrationOperation> calificadas);
 
@@ -44,5 +52,32 @@ public sealed class GeneradorSqlMigracionSqlServer : SqlServerMigrationsSqlGener
     private string? ObtenerEsquema()
     {
         return (Dependencies.CurrentContext.Context as IContextoConEsquema)?.Esquema;
+    }
+
+    private IReadOnlyList<MigrationOperation> ResolverSqlConEsquema(
+        IReadOnlyList<MigrationOperation> operaciones,
+        string? esquemaDelimitado)
+    {
+        List<MigrationOperation> resultado = new(operaciones.Count);
+
+        foreach (MigrationOperation operacion in operaciones)
+        {
+            if (operacion is SqlOperation sql
+                && sql.Sql.Contains(SqlMigracion.MarcadorEsquema, StringComparison.Ordinal))
+            {
+                resultado.Add(new SqlOperation
+                {
+                    Sql = SqlMigracion.ResolverMarcadorEsquema(
+                        sql.Sql,
+                        esquemaDelimitado),
+                    SuppressTransaction = sql.SuppressTransaction
+                });
+                continue;
+            }
+
+            resultado.Add(operacion);
+        }
+
+        return resultado;
     }
 }

@@ -32,10 +32,9 @@ public sealed class VentanaConversacion : IVentanaConversacion
     }
 
     /// <summary>
-    /// La columna <c>fecha_mensaje</c> de un mensaje entrante se guarda en UTC: el
-    /// mapeador de Infobip convierte <c>receivedAt</c> a UTC y lo persiste como
-    /// <c>timestamp without time zone</c>. Por eso la comparacion usa
-    /// <see cref="TimeProvider.GetUtcNow"/> y no la hora local del servidor.
+    /// La columna <c>fecha_mensaje</c> se guarda en hora local, igual que el resto de
+    /// fechas de la aplicacion. Por eso la comparacion usa la hora local del
+    /// <see cref="TimeProvider"/> inyectado.
     /// </summary>
     public async Task<EstadoVentanaConversacion> ObtenerEstadoAsync(
         long idConversacion,
@@ -56,7 +55,7 @@ public sealed class VentanaConversacion : IVentanaConversacion
             return new EstadoVentanaConversacion(false, null, null);
         }
 
-        DateTime ahora = timeProvider.GetUtcNow().DateTime;
+        DateTime ahora = timeProvider.GetLocalNow().DateTime;
         TimeSpan transcurrido = ahora - fechaUltimoEntrante.Value;
         double horasTranscurridas = Math.Max(0, transcurrido.TotalHours);
 

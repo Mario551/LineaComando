@@ -31,11 +31,28 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.PostgreSql
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ID"));
 
+                    b.Property<string>("ErrorPreparacion")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("error_preparacion");
+
                     b.Property<DateTime>("FechaCreacion")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("fecha_creacion")
                         .HasDefaultValueSql("LOCALTIMESTAMP");
+
+                    b.Property<DateTime?>("FechaPreparacion")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("fecha_preparacion");
+
+                    b.Property<string>("IDEstadoPreparacionArchivo")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("no_requerido")
+                        .HasColumnName("id_estado_preparacion_archivo");
 
                     b.Property<long>("IDMensaje")
                         .HasColumnType("bigint")
@@ -51,6 +68,12 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.PostgreSql
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)")
                         .HasColumnName("identificador_externo_archivo");
+
+                    b.Property<int>("IntentosPreparacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("intentos_preparacion");
 
                     b.Property<string>("NombreArchivo")
                         .HasColumnType("text")
@@ -71,7 +94,14 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.PostgreSql
                         .HasColumnType("text")
                         .HasColumnName("ubicacion_archivo");
 
+                    b.Property<string>("UbicacionOrigen")
+                        .HasColumnType("text")
+                        .HasColumnName("ubicacion_origen");
+
                     b.HasKey("ID");
+
+                    b.HasIndex("IDEstadoPreparacionArchivo")
+                        .HasDatabaseName("per_ix_archivos_mensaje_estado_preparacion");
 
                     b.HasIndex("IDMensaje");
 
@@ -912,6 +942,27 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.PostgreSql
                         });
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOEstadoPreparacionArchivo", b =>
+                {
+                    b.Property<string>("ID")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("descripcion");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_estados_preparacion_archivo");
+
+                    b.ToTable("per_estados_preparacion_archivo", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOEstadoProcesamientoInternoMensaje", b =>
                 {
                     b.Property<string>("ID")
@@ -1191,6 +1242,47 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.PostgreSql
                         });
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOMensajeInteractivo", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ID"));
+
+                    b.Property<string>("Encabezado")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("encabezado");
+
+                    b.Property<long>("IDMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_mensaje");
+
+                    b.Property<string>("Pie")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("pie");
+
+                    b.Property<string>("TextoBoton")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("texto_boton");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_mensajes_interactivos");
+
+                    b.HasIndex("IDMensaje")
+                        .IsUnique()
+                        .HasDatabaseName("per_uk_mensajes_interactivos_mensaje");
+
+                    b.ToTable("per_mensajes_interactivos", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOMetadataEntradaContextoIA", b =>
                 {
                     b.Property<long>("ID")
@@ -1213,6 +1305,10 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.PostgreSql
                     b.Property<DateTime>("FechaEntrada")
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("fecha_entrada");
+
+                    b.Property<long?>("IDArchivoMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_archivo_mensaje");
 
                     b.Property<long?>("IDCompactacionContextoIncorporada")
                         .HasColumnType("bigint")
@@ -1256,6 +1352,9 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.PostgreSql
                         .HasColumnName("tool_call_id");
 
                     b.HasKey("ID");
+
+                    b.HasIndex("IDArchivoMensaje")
+                        .HasDatabaseName("per_ix_metadata_entradas_ia_archivo_mensaje");
 
                     b.HasIndex("IDCompactacionContextoIncorporada")
                         .HasDatabaseName("ix_metadata_entradas_ia_compactacion");
@@ -1347,6 +1446,61 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.PostgreSql
                         .HasDatabaseName("ix_notificaciones_administrador_estado_fecha");
 
                     b.ToTable("per_notificaciones_administrador", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOOpcionMensaje", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ID"));
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(72)
+                        .HasColumnType("character varying(72)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<long>("IDMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_mensaje");
+
+                    b.Property<string>("Identificador")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("identificador");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer")
+                        .HasColumnName("orden");
+
+                    b.Property<string>("Seccion")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("seccion");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("titulo");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_opciones_mensaje");
+
+                    b.HasIndex("IDMensaje", "Identificador")
+                        .IsUnique()
+                        .HasDatabaseName("per_uk_opciones_mensaje_mensaje_identificador");
+
+                    b.HasIndex("IDMensaje", "Orden")
+                        .HasDatabaseName("per_ix_opciones_mensaje_mensaje_orden");
+
+                    b.ToTable("per_opciones_mensaje", null, t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -1579,6 +1733,10 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.PostgreSql
                         .HasColumnType("bigint")
                         .HasColumnName("id_mensaje");
 
+                    b.Property<long?>("IDOpcionMensaje")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_opcion_mensaje");
+
                     b.Property<string>("IdentificadorOpcion")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -1596,6 +1754,9 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.PostgreSql
                     b.HasIndex("IDMensaje")
                         .IsUnique()
                         .HasDatabaseName("per_uk_respuestas_interactivas_mensaje_mensaje");
+
+                    b.HasIndex("IDOpcionMensaje")
+                        .HasDatabaseName("per_ix_respuestas_interactivas_mensaje_id_opcion_mensaje");
 
                     b.ToTable("per_respuestas_interactivas_mensaje", null, t =>
                         {
@@ -3767,6 +3928,13 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.PostgreSql
 
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOArchivoMensaje", b =>
                 {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOEstadoPreparacionArchivo", null)
+                        .WithMany()
+                        .HasForeignKey("IDEstadoPreparacionArchivo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_archivos_mensaje_estado_preparacion");
+
                     b.HasOne("PER.Mensajeria.Entidad.DAO.DAOMensaje", null)
                         .WithMany()
                         .HasForeignKey("IDMensaje")
@@ -4055,8 +4223,24 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.PostgreSql
                         .HasConstraintName("fk_mensajes_tipo_mensaje");
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOMensajeInteractivo", b =>
+                {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDMensaje")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_mensajes_interactivos_mensaje");
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOMetadataEntradaContextoIA", b =>
                 {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOArchivoMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDArchivoMensaje")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("per_fk_metadata_entradas_contexto_ia_archivo_mensaje");
+
                     b.HasOne("PER.Mensajeria.Entidad.DAO.DAOCompactacionContextoConversacion", null)
                         .WithMany()
                         .HasForeignKey("IDCompactacionContextoIncorporada")
@@ -4132,6 +4316,16 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.PostgreSql
                         .HasConstraintName("fk_notificaciones_administrador_tipo");
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOOpcionMensaje", b =>
+                {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDMensaje")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_opciones_mensaje_mensaje");
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOParticipanteConversacion", b =>
                 {
                     b.HasOne("PER.Mensajeria.Entidad.DAO.DAOTipoParticipanteConversacion", null)
@@ -4204,6 +4398,12 @@ namespace PER.Mensajeria.Datos.Infobip.Migraciones.PostgreSql
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("per_fk_respuestas_interactivas_mensaje_mensaje");
+
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOOpcionMensaje", null)
+                        .WithMany()
+                        .HasForeignKey("IDOpcionMensaje")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("per_fk_respuestas_interactivas_mensaje_opcion_mensaje");
                 });
 
             modelBuilder.Entity("PER.Mensajeria.Entidad.Infobip.DAO.AudioMessageInfobip", b =>

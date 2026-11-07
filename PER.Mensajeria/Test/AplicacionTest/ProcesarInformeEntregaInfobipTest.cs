@@ -298,12 +298,22 @@ public class ProcesarInformeEntregaInfobipTest
             BaseDatosPrueba baseDatos,
             params DTOInfobipInformeEntrega[] informes)
     {
+        return await ProcesarAsync(baseDatos, new TimeProviderInmediatoPrueba(), informes);
+    }
+
+    private static async Task<IReadOnlyList<DTOResultadoRecepcionInformeEntregaInfobip>>
+        ProcesarAsync(
+            BaseDatosPrueba baseDatos,
+            TimeProvider timeProvider,
+            params DTOInfobipInformeEntrega[] informes)
+    {
         await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
         UnitOfWork unitOfWork = new(contexto);
         RegistroLoggerPrueba registro = new();
         ProcesarInformeEntregaInfobipAplicacion aplicacion = new(
             unitOfWork,
             new RegistroNotificacionAdministrador(unitOfWork),
+            timeProvider,
             new LoggerPrueba<ProcesarInformeEntregaInfobipAplicacion>(registro));
 
         IReadOnlyList<DTOResultadoRecepcionInformeEntregaInfobip> resultados =
@@ -375,6 +385,42 @@ public class ProcesarInformeEntregaInfobipTest
             Permanent = true
         };
         return informe;
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task InformeEntrega_FechasUtc_ConZonaLocalMenosCinco_DebeGuardarHoraLocal(
+        MotorBaseDatosPrueba motor)
+    {
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(
+            motor,
+            incluirInfobip: true);
+        await CrearEscenarioAsync(
+            baseDatos,
+            EstadoEnvioMensajeConstante.Enviado,
+            MessageId);
+        TimeZoneInfo zonaMenosCinco = TimeZoneInfo.CreateCustomTimeZone(
+            "UTC-05-prueba",
+            TimeSpan.FromHours(-5),
+            "UTC-05 de prueba",
+            "UTC-05 de prueba");
+
+        await ProcesarAsync(
+            baseDatos,
+            new TimeProviderInmediatoPrueba(zonaHorariaLocal: zonaMenosCinco),
+            CrearInformeEntregado(MessageId));
+
+        await using MensajeriaContextoPrueba consulta = new(baseDatos);
+        DAOInformeEntregaInfobip informe = await consulta.Contexto
+            .Set<DAOInformeEntregaInfobip>()
+            .AsNoTracking()
+            .SingleAsync();
+        Assert.Equal(
+            new DateTime(2026, 11, 4, 15, 30, 24, 869, DateTimeKind.Unspecified),
+            informe.EnviadoEn);
+        Assert.Equal(
+            new DateTime(2026, 11, 4, 15, 30, 26, 0, DateTimeKind.Unspecified),
+            informe.FinalizadoEn);
     }
 
     private sealed record EscenarioInforme(

@@ -141,7 +141,7 @@ public sealed class ValidadorSalidasContexto : IValidadorSalidasContexto
     private bool YaNoVigente(DateTimeOffset? vigenteHasta)
     {
         return vigenteHasta.HasValue
-            && vigenteHasta.Value <= timeProvider.GetUtcNow();
+            && vigenteHasta.Value <= timeProvider.GetLocalNow();
     }
 
     private MensajeSalienteContexto Transformar(

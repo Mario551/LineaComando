@@ -172,7 +172,7 @@ public sealed class PreparadorUrlMultimediaEnvio : IPreparadorUrlMultimediaEnvio
         }
 
         if (url.CaducaEn is DateTimeOffset caducaEn
-            && caducaEn <= timeProvider.GetUtcNow() + MargenCaducidad)
+            && caducaEn <= timeProvider.GetLocalNow() + MargenCaducidad)
         {
             return "La URL del archivo caduca demasiado pronto para enviarla.";
         }

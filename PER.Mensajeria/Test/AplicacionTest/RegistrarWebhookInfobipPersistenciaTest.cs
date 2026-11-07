@@ -244,7 +244,7 @@ public class RegistrarWebhookInfobipPersistenciaTest
         UnitOfWork unitOfWork = new(contexto);
         RegistrarWebhookInfobipAplicacion aplicacion = new(
             unitOfWork,
-            new MapeadorWebhookInfobipServicio());
+            new MapeadorWebhookInfobipServicio(new TimeProviderInmediatoPrueba()));
         return await aplicacion.EjecutarAsync(resultadoWebhook, CancellationToken.None);
     }
 
@@ -300,5 +300,49 @@ public class RegistrarWebhookInfobipPersistenciaTest
         Assert.Equal(recepcion.RecordCreatedAt, procesamiento.FechaCreacion);
         Assert.Null(procesamiento.FechaDespachado);
         Assert.Null(procesamiento.FechaProcesado);
+    }
+
+    [Fact]
+    public void Mapear_ReceivedAtUtc_ConZonaLocalMenosCinco_DebeGuardarHoraLocal()
+    {
+        DTOInfobipResult resultado = new()
+        {
+            From = "573163432479",
+            To = "573213155912",
+            IntegrationType = "WHATSAPP",
+            ReceivedAt = "2026-11-06T15:00:00.000+0000",
+            MessageId = "mensaje-zona-horaria",
+            Message = new DTOInfobipMessage
+            {
+                Type = "TEXT",
+                Text = "prueba de zona horaria"
+            },
+            Contact = new DTOInfobipContactProfile
+            {
+                Name = "Mario",
+                PhoneNumber = "573163432479"
+            },
+            Price = new DTOInfobipMessagePrice
+            {
+                PricePerMessage = 0m,
+                Currency = "USD"
+            }
+        };
+        TimeZoneInfo zonaMenosCinco = TimeZoneInfo.CreateCustomTimeZone(
+            "UTC-05-prueba",
+            TimeSpan.FromHours(-5),
+            "UTC-05 de prueba",
+            "UTC-05 de prueba");
+        MapeadorWebhookInfobipServicio mapeador = new(
+            new TimeProviderInmediatoPrueba(zonaHorariaLocal: zonaMenosCinco));
+
+        WebhookReceiptInfobip recepcion = mapeador.Mapear(
+            resultado,
+            new DateTime(2026, 11, 6, 10, 0, 0, DateTimeKind.Unspecified));
+
+        Assert.Equal(
+            new DateTime(2026, 11, 6, 10, 0, 0, DateTimeKind.Unspecified),
+            recepcion.ReceivedAt);
+        Assert.Equal(DateTimeKind.Unspecified, recepcion.ReceivedAt.Kind);
     }
 }
