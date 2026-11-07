@@ -84,7 +84,7 @@ namespace PER.Comandos.LineaComandos.Cola.Almacen
             int tamanioLote = 50,
             CancellationToken token = default)
         {
-            string sql = $"SELECT * FROM {_nombres.ObtenerComandosPendientes}(@TamanioLote, @TimeoutMilisegundos);";
+            string sql = $"SELECT * FROM {_nombres.ObtenerComandosPendientes}(@TamanioLote);";
 
             using var connection = new NpgsqlConnection(_connectionString);
             await connection.OpenAsync(token);
@@ -92,8 +92,7 @@ namespace PER.Comandos.LineaComandos.Cola.Almacen
             var comandos = await connection.QueryAsync<DAO.ComandoEnCola>(sql,
                 new
                 {
-                    TamanioLote = tamanioLote,
-                    TimeoutMilisegundos = 300000
+                    TamanioLote = tamanioLote
                 });
 
             return comandos.Select(MapToComandoEnCola);
@@ -209,6 +208,69 @@ namespace PER.Comandos.LineaComandos.Cola.Almacen
             await connection.ExecuteAsync(sql, new { Ids = ids });
         }
 
+        public async Task RenovarLatidoProcesamientoAsync(long[] ids, CancellationToken token = default)
+        {
+            if (ids.Length == 0)
+                return;
+
+            string sql = $"CALL {_nombres.RenovarLatidoProcesamiento}(@Ids);";
+
+            using var connection = new NpgsqlConnection(_connectionString);
+            await connection.OpenAsync(token);
+
+            await connection.ExecuteAsync(sql, new { Ids = ids });
+        }
+
+        public async Task<IEnumerable<ComandoEnCola>> MarcarComandosAbandonadosComoFallidosAsync(
+            TimeSpan? plazo = null,
+            CancellationToken token = default)
+        {
+            TimeSpan plazoEfectivo = plazo ?? PlazosColaComandos.LatidoProcesamiento;
+            string sql = $"SELECT * FROM {_nombres.MarcarComandosAbandonadosComoFallidos}(@PlazoMilisegundos);";
+
+            using var connection = new NpgsqlConnection(_connectionString);
+            await connection.OpenAsync(token);
+
+            var comandos = await connection.QueryAsync<DAO.ComandoEnCola>(
+                sql,
+                new { PlazoMilisegundos = (int)plazoEfectivo.TotalMilliseconds });
+
+            return comandos.Select(MapToComandoEnCola);
+        }
+
+        public async Task<DateTime?> ObtenerProximoVencimientoProcesamientoAsync(
+            TimeSpan? plazo = null,
+            CancellationToken token = default)
+        {
+            TimeSpan plazoEfectivo = plazo ?? PlazosColaComandos.LatidoProcesamiento;
+            string sql = $"SELECT {_nombres.ObtenerProximoVencimientoProcesamiento}(@PlazoMilisegundos);";
+
+            using var connection = new NpgsqlConnection(_connectionString);
+            await connection.OpenAsync(token);
+
+            return await connection.ExecuteScalarAsync<DateTime?>(
+                sql,
+                new { PlazoMilisegundos = (int)plazoEfectivo.TotalMilliseconds });
+        }
+
+        public async Task<long?> ObtenerMilisegundosHastaProximoVencimientoProcesamientoAsync(
+            TimeSpan? plazo = null,
+            CancellationToken token = default)
+        {
+            TimeSpan plazoEfectivo = plazo ?? PlazosColaComandos.LatidoProcesamiento;
+            string sql = $@"
+                SELECT CAST(EXTRACT(EPOCH FROM (
+                    {_nombres.ObtenerProximoVencimientoProcesamiento}(@PlazoMilisegundos) - NOW()
+                )) * 1000 AS BIGINT);";
+
+            using var connection = new NpgsqlConnection(_connectionString);
+            await connection.OpenAsync(token);
+
+            return await connection.ExecuteScalarAsync<long?>(
+                sql,
+                new { PlazoMilisegundos = (int)plazoEfectivo.TotalMilliseconds });
+        }
+
         /// <summary>
         /// Mapea un DAO de base de datos a un objeto de dominio ComandoEnCola.
         /// </summary>
@@ -222,6 +284,7 @@ namespace PER.Comandos.LineaComandos.Cola.Almacen
                 DatosDeComando = dao.DatosComando,
                 FechaCreacion = dao.FechaCreacion,
                 FechaEjecucion = dao.FechaEjecucion,
+                LatidoProcesamientoComando = dao.LatidoProcesamientoComando,
                 Estado = dao.Estado,
                 MensajeError = dao.MensajeError,
                 Intentos = dao.Intentos

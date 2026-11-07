@@ -84,8 +84,9 @@ namespace PER.Comandos.LineaComandos.Cola.Almacen
                     c.estado,
                     c.mensaje_error,
                     c.duracion_ms,
-                    c.intentos
-                FROM {_nombres.ObtenerComandosPendientes}(@TamanioLote, @TimeoutMilisegundos) c
+                    c.intentos,
+                    c.latido_procesamiento_comando
+                FROM {_nombres.ObtenerComandosPendientes}(@TamanioLote) c
                 ORDER BY c.id;";
 
             using var connection = new SqlConnection(_connectionString);
@@ -94,8 +95,7 @@ namespace PER.Comandos.LineaComandos.Cola.Almacen
             var comandos = await connection.QueryAsync<DAO.ComandoEnCola>(sql,
                 new
                 {
-                    TamanioLote = tamanioLote,
-                    TimeoutMilisegundos = 300000
+                    TamanioLote = tamanioLote
                 });
 
             return comandos.Select(MapToComandoEnCola);
@@ -205,6 +205,70 @@ namespace PER.Comandos.LineaComandos.Cola.Almacen
             await connection.ExecuteAsync(sql, new { Ids = string.Join(",", ids) });
         }
 
+        public async Task RenovarLatidoProcesamientoAsync(long[] ids, CancellationToken token = default)
+        {
+            if (ids.Length == 0)
+                return;
+
+            string sql = $"EXEC {_nombres.RenovarLatidoProcesamiento} @Ids;";
+
+            using var connection = new SqlConnection(_connectionString);
+            await connection.OpenAsync(token);
+
+            await connection.ExecuteAsync(sql, new { Ids = string.Join(",", ids) });
+        }
+
+        public async Task<IEnumerable<ComandoEnCola>> MarcarComandosAbandonadosComoFallidosAsync(
+            TimeSpan? plazo = null,
+            CancellationToken token = default)
+        {
+            TimeSpan plazoEfectivo = plazo ?? PlazosColaComandos.LatidoProcesamiento;
+            string sql = $"EXEC {_nombres.MarcarComandosAbandonadosComoFallidos} @PlazoMilisegundos;";
+
+            using var connection = new SqlConnection(_connectionString);
+            await connection.OpenAsync(token);
+
+            var comandos = await connection.QueryAsync<DAO.ComandoEnCola>(
+                sql,
+                new { PlazoMilisegundos = (int)plazoEfectivo.TotalMilliseconds });
+
+            return comandos.Select(MapToComandoEnCola);
+        }
+
+        public async Task<DateTime?> ObtenerProximoVencimientoProcesamientoAsync(
+            TimeSpan? plazo = null,
+            CancellationToken token = default)
+        {
+            TimeSpan plazoEfectivo = plazo ?? PlazosColaComandos.LatidoProcesamiento;
+            string sql = $"SELECT {_nombres.ObtenerProximoVencimientoProcesamiento}(@PlazoMilisegundos);";
+
+            using var connection = new SqlConnection(_connectionString);
+            await connection.OpenAsync(token);
+
+            return await connection.ExecuteScalarAsync<DateTime?>(
+                sql,
+                new { PlazoMilisegundos = (int)plazoEfectivo.TotalMilliseconds });
+        }
+
+        public async Task<long?> ObtenerMilisegundosHastaProximoVencimientoProcesamientoAsync(
+            TimeSpan? plazo = null,
+            CancellationToken token = default)
+        {
+            TimeSpan plazoEfectivo = plazo ?? PlazosColaComandos.LatidoProcesamiento;
+            string sql = $@"
+                SELECT DATEDIFF_BIG(
+                    MILLISECOND,
+                    GETDATE(),
+                    {_nombres.ObtenerProximoVencimientoProcesamiento}(@PlazoMilisegundos));";
+
+            using var connection = new SqlConnection(_connectionString);
+            await connection.OpenAsync(token);
+
+            return await connection.ExecuteScalarAsync<long?>(
+                sql,
+                new { PlazoMilisegundos = (int)plazoEfectivo.TotalMilliseconds });
+        }
+
         private static ComandoEnCola MapToComandoEnCola(DAO.ComandoEnCola dao)
         {
             return new ComandoEnCola
@@ -215,6 +279,7 @@ namespace PER.Comandos.LineaComandos.Cola.Almacen
                 DatosDeComando = dao.DatosComando,
                 FechaCreacion = dao.FechaCreacion,
                 FechaEjecucion = dao.FechaEjecucion,
+                LatidoProcesamientoComando = dao.LatidoProcesamientoComando,
                 Estado = dao.Estado,
                 MensajeError = dao.MensajeError,
                 Intentos = dao.Intentos

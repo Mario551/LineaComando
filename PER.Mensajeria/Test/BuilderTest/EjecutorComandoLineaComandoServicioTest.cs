@@ -457,6 +457,32 @@ public class EjecutorComandoLineaComandoServicioTest
         {
             return Task.CompletedTask;
         }
+
+        public Task RenovarLatidoProcesamientoAsync(long[] ids, CancellationToken token = default)
+        {
+            return Task.CompletedTask;
+        }
+
+        public Task<IEnumerable<ComandoEnCola>> MarcarComandosAbandonadosComoFallidosAsync(
+            TimeSpan? plazo = null,
+            CancellationToken token = default)
+        {
+            return Task.FromResult<IEnumerable<ComandoEnCola>>([]);
+        }
+
+        public Task<DateTime?> ObtenerProximoVencimientoProcesamientoAsync(
+            TimeSpan? plazo = null,
+            CancellationToken token = default)
+        {
+            return Task.FromResult<DateTime?>(null);
+        }
+
+        public Task<long?> ObtenerMilisegundosHastaProximoVencimientoProcesamientoAsync(
+            TimeSpan? plazo = null,
+            CancellationToken token = default)
+        {
+            return Task.FromResult<long?>(null);
+        }
     }
 
     private sealed class ResultadosComandosFake : IResultadosComandos

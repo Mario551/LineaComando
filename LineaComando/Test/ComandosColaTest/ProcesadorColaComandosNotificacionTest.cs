@@ -91,20 +91,30 @@ namespace ComandosColaTest
         }
 
         [Fact]
-        public async Task CancelarComandoIniciado_DebeNotificarInterrupcionSinPersistirTerminal()
+        public async Task CancelarComandoIniciado_DebePersistirInterrupcionYNotificar()
         {
             ComandoEnCola comando = CrearComando(7004);
+            TaskCompletionSource<bool> iniciado =
+                new(TaskCreationOptions.RunContinuationsAsynchronously);
             using EscenarioProcesador escenario = CrearEscenario(
                 new[] { comando },
                 async token =>
                 {
+                    iniciado.TrySetResult(true);
                     await Task.Delay(Timeout.InfiniteTimeSpan, token);
                     return ResultadoComando.Exito();
                 });
-            using CancellationTokenSource cancelacion = new CancellationTokenSource(
-                TimeSpan.FromMilliseconds(50));
+            using CancellationTokenSource cancelacion = new CancellationTokenSource();
 
-            await escenario.Procesador.StartAsync(cancelacion.Token);
+            Task tareaProcesador = escenario.Procesador.StartAsync(cancelacion.Token);
+
+            await iniciado.Task.WaitAsync(
+                TimeSpan.FromSeconds(10),
+                TestContext.Current.CancellationToken);
+            cancelacion.Cancel();
+            await tareaProcesador.WaitAsync(
+                TimeSpan.FromSeconds(10),
+                TestContext.Current.CancellationToken);
 
             Assert.Equal(
                 new[]
@@ -115,16 +125,66 @@ namespace ComandosColaTest
                 escenario.Notificaciones.Select(notificacion => notificacion.Tipo));
             escenario.Almacen.Verify(
                 almacen => almacen.MarcarComoProcesadoAsync(
-                    It.IsAny<long>(),
-                    It.IsAny<ResultadoComando>(),
+                    comando.Id,
+                    It.Is<ResultadoComando>(resultado =>
+                        !resultado.Exitoso
+                        && resultado.MensajeError != null
+                        && resultado.MensajeError.Contains("Interrumpido por apagado del servicio")),
                     It.IsAny<PayloadResultadoComando?>(),
                     It.IsAny<CancellationToken>()),
-                Times.Never);
+                Times.Once);
             escenario.Cola.Verify(
                 cola => cola.CompletarResultado(
-                    It.IsAny<long>(),
-                    It.IsAny<ResultadoComando>()),
-                Times.Never);
+                    comando.Id,
+                    It.Is<ResultadoComando>(resultado => !resultado.Exitoso)),
+                Times.Once);
+        }
+
+        [Fact]
+        public async Task ComandoTomadoPorOtraInstancia_NoDebeEjecutarseYDebeResolverEspera()
+        {
+            ComandoEnCola comando = CrearComando(7011);
+            using EscenarioProcesador escenario = CrearEscenario(
+                new[] { comando },
+                _ => Task.FromResult(ResultadoComando.Exito()),
+                tomarComando: false);
+
+            await escenario.Procesador.StartAsync(TestContext.Current.CancellationToken);
+
+            Assert.DoesNotContain("ejecutar", escenario.Orden);
+            escenario.Cola.Verify(
+                cola => cola.CompletarResultado(
+                    comando.Id,
+                    It.Is<ResultadoComando>(resultado => !resultado.Exitoso)),
+                Times.Once);
+        }
+
+        [Fact]
+        public async Task FallarPersistenciaTransitoriamente_DebeReintentarYGuardar()
+        {
+            ComandoEnCola comando = CrearComando(7012);
+            using EscenarioProcesador escenario = CrearEscenario(
+                new[] { comando },
+                _ => Task.FromResult(ResultadoComando.Exito()),
+                fallarPersistenciaVeces: 1);
+
+            await escenario.Procesador.StartAsync(TestContext.Current.CancellationToken);
+
+            escenario.Almacen.Verify(
+                almacen => almacen.MarcarComoProcesadoAsync(
+                    comando.Id,
+                    It.Is<ResultadoComando>(resultado => resultado.Exitoso),
+                    It.IsAny<PayloadResultadoComando?>(),
+                    It.IsAny<CancellationToken>()),
+                Times.Exactly(2));
+            escenario.Cola.Verify(
+                cola => cola.CompletarResultado(
+                    comando.Id,
+                    It.Is<ResultadoComando>(resultado => resultado.Exitoso)),
+                Times.Once);
+            Assert.DoesNotContain(
+                escenario.Notificaciones,
+                notificacion => notificacion.Tipo == NotificacionEjecucionComandoTipo.ErrorPersistencia);
         }
 
         [Fact]
@@ -276,12 +336,15 @@ namespace ComandosColaTest
             Func<CancellationToken, Task<ResultadoComando>> ejecutar,
             bool fallarPersistencia = false,
             bool fallarPublicador = false,
-            int maxParalelismo = 1)
+            int maxParalelismo = 1,
+            bool tomarComando = true,
+            int fallarPersistenciaVeces = 0)
         {
             ConcurrentQueue<string> orden = new ConcurrentQueue<string>();
             ConcurrentQueue<NotificacionEjecucionComando> notificaciones =
                 new ConcurrentQueue<NotificacionEjecucionComando>();
             Dictionary<long, ComandoEnCola> comandosPorId = comandos.ToDictionary(comando => comando.Id);
+            int intentosPersistencia = 0;
             Mock<IAlmacenColaComandos> almacen = new Mock<IAlmacenColaComandos>();
             almacen
                 .Setup(a => a.MarcarComandosProcesandoAsync(
@@ -289,6 +352,9 @@ namespace ComandosColaTest
                     It.IsAny<CancellationToken>()))
                 .ReturnsAsync((long[] ids, CancellationToken _) =>
                 {
+                    if (!tomarComando)
+                        return Array.Empty<ComandoEnCola>();
+
                     foreach (long id in ids)
                         orden.Enqueue($"procesando:{id}");
 
@@ -304,7 +370,8 @@ namespace ComandosColaTest
                 {
                     orden.Enqueue($"persistido:{id}");
 
-                    if (fallarPersistencia)
+                    if (fallarPersistencia
+                        || Interlocked.Increment(ref intentosPersistencia) <= fallarPersistenciaVeces)
                         throw new InvalidOperationException("fallo de persistencia");
 
                     return Task.CompletedTask;
@@ -358,7 +425,8 @@ namespace ComandosColaTest
                 maxParalelismo,
                 TimeSpan.FromSeconds(30),
                 10,
-                NullLogger<ProcesadorColaComandos>.Instance);
+                NullLogger<ProcesadorColaComandos>.Instance,
+                CrearOpcionesPrueba());
 
             return new EscenarioProcesador(
                 procesador,
@@ -367,6 +435,19 @@ namespace ComandosColaTest
                 notificaciones,
                 orden,
                 serviceProvider);
+        }
+
+        private static OpcionesProcesadorColaComandos CrearOpcionesPrueba()
+        {
+            return new OpcionesProcesadorColaComandos
+            {
+                PlazoAbandono = TimeSpan.FromSeconds(2),
+                IntervaloLatido = TimeSpan.FromMilliseconds(100),
+                LimiteIntentoGuardado = TimeSpan.FromSeconds(1),
+                MaxIntentosGuardado = 3,
+                EsperaReintentoGuardado = TimeSpan.FromMilliseconds(20),
+                MargenComprobacionDiferida = TimeSpan.FromMilliseconds(20)
+            };
         }
 
         private static ComandoEnCola CrearComando(long id, string? argumentos = null)

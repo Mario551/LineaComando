@@ -21,10 +21,14 @@
                       LogicalName="PER.Comandos.LineaComandos.Migraciones.Scripts.PostgreSql.0001_cola.sql" />
     <EmbeddedResource Include="Scripts\PostgreSql\0002_event_driven.sql"
                       LogicalName="PER.Comandos.LineaComandos.Migraciones.Scripts.PostgreSql.0002_event_driven.sql" />
+    <EmbeddedResource Include="Scripts\PostgreSql\0003_latido_procesamiento_comando.sql"
+                      LogicalName="PER.Comandos.LineaComandos.Migraciones.Scripts.PostgreSql.0003_latido_procesamiento_comando.sql" />
     <EmbeddedResource Include="Scripts\SqlServer\0001_cola.sql"
                       LogicalName="PER.Comandos.LineaComandos.Migraciones.Scripts.SqlServer.0001_cola.sql" />
     <EmbeddedResource Include="Scripts\SqlServer\0002_event_driven.sql"
                       LogicalName="PER.Comandos.LineaComandos.Migraciones.Scripts.SqlServer.0002_event_driven.sql" />
+    <EmbeddedResource Include="Scripts\SqlServer\0003_latido_procesamiento_comando.sql"
+                      LogicalName="PER.Comandos.LineaComandos.Migraciones.Scripts.SqlServer.0003_latido_procesamiento_comando.sql" />
   </ItemGroup>
 
 </Project>

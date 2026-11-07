@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using ComandosColaTest.Helpers;
 using PER.Comandos.LineaComandos.Cola.Almacen;
 using PER.Comandos.LineaComandos.Cola.Colas;
+using PER.Comandos.LineaComandos.Cola.Notificaciones;
 using PER.Comandos.LineaComandos.FactoriaComandos;
 using PER.Comandos.LineaComandos.Cola.Procesadores;
 using PER.Comandos.LineaComandos.Cola.Registro;
@@ -427,6 +428,430 @@ namespace ComandosColaTest
                 new { Ruta = ruta });
 
             Assert.Equal(cantidadComandos, completados);
+        }
+
+        [Fact]
+        public async Task StartAsync_ApagadoTrasEjecutar_DebeGuardarCompletadoYNoReejecutar()
+        {
+            var ruta = PrefijoTest + "apagado tras ejecutar";
+            var comando = new ComandoPruebaConSenal();
+            await _registro.RegistrarComandoAsync(
+                new MetadatosComando { RutaComando = ruta },
+                new Nodo<string, ResultadoComando>(comando), TestContext.Current.CancellationToken);
+
+            var factoria = await ConstruirFactoriaAsync(ruta);
+            var almacen = new AlmacenColaComandosPostgres(ConnectionString, Esquema);
+            long comandoId = await almacen.EncolarAsync(new ComandoEnCola
+            {
+                RutaComando = ruta,
+                FechaCreacion = DateTime.Now,
+                Estado = "pendiente",
+                Intentos = 0
+            }, TestContext.Current.CancellationToken);
+
+            var scopeFactory = CrearServiceScopeFactory(factoria);
+            var procesador = new ProcesadorColaComandos(
+                scopeFactory,
+                CrearColaComandosMemoria(scopeFactory),
+                _publicadorNotificaciones,
+                1,
+                UmbralLargaDuracion,
+                MaxTareasLargaDuracion,
+                _logger,
+                CrearOpcionesPrueba());
+
+            using var cts = new CancellationTokenSource();
+            Task tareaProcesador = procesador.StartAsync(cts.Token);
+
+            try
+            {
+                await comando.EsperarEjecutadoAsync().WaitAsync(
+                    TimeSpan.FromSeconds(10),
+                    TestContext.Current.CancellationToken);
+
+                cts.Cancel();
+                comando.Continuar();
+
+                await tareaProcesador.WaitAsync(
+                    TimeSpan.FromSeconds(15),
+                    TestContext.Current.CancellationToken);
+            }
+            finally
+            {
+                cts.Cancel();
+            }
+
+            await SondeoBaseDatos.EsperarHastaAsync(
+                async () => await ObtenerEstadoAsync(comandoId) == "completado",
+                $"que el comando {comandoId} figure como 'completado' tras el apagado");
+
+            Assert.Equal(1, comando.Ejecuciones);
+
+            using var segundoCts = new CancellationTokenSource();
+            var colaSegunda = new ColaComandosMemoriaObservable(CrearColaComandosMemoria(scopeFactory));
+            var segundoProcesador = new ProcesadorColaComandos(
+                scopeFactory,
+                colaSegunda,
+                _publicadorNotificaciones,
+                1,
+                UmbralLargaDuracion,
+                MaxTareasLargaDuracion,
+                _logger,
+                CrearOpcionesPrueba());
+
+            Task tareaSegundoProcesador = segundoProcesador.StartAsync(segundoCts.Token);
+            await colaSegunda.EsperarPendientesCargadosAsync().WaitAsync(
+                TimeSpan.FromSeconds(10),
+                TestContext.Current.CancellationToken);
+            segundoCts.Cancel();
+            await tareaSegundoProcesador.WaitAsync(
+                TimeSpan.FromSeconds(15),
+                TestContext.Current.CancellationToken);
+
+            Assert.Equal(1, comando.Ejecuciones);
+        }
+
+        [Fact]
+        public async Task StartAsync_ApagadoAMitad_DebeMarcarFallidoInterrumpido()
+        {
+            var ruta = PrefijoTest + "apagado a mitad";
+            var comando = new ComandoPrueba("", tiempoEjecucionMs: 30_000);
+            await _registro.RegistrarComandoAsync(
+                new MetadatosComando { RutaComando = ruta },
+                new Nodo<string, ResultadoComando>(comando), TestContext.Current.CancellationToken);
+
+            var factoria = await ConstruirFactoriaAsync(ruta);
+            var almacen = new AlmacenColaComandosPostgres(ConnectionString, Esquema);
+            long comandoId = await almacen.EncolarAsync(new ComandoEnCola
+            {
+                RutaComando = ruta,
+                FechaCreacion = DateTime.Now,
+                Estado = "pendiente",
+                Intentos = 0
+            }, TestContext.Current.CancellationToken);
+
+            var scopeFactory = CrearServiceScopeFactory(factoria);
+            var procesador = new ProcesadorColaComandos(
+                scopeFactory,
+                CrearColaComandosMemoria(scopeFactory),
+                _publicadorNotificaciones,
+                1,
+                UmbralLargaDuracion,
+                MaxTareasLargaDuracion,
+                _logger,
+                CrearOpcionesPrueba());
+
+            using var cts = new CancellationTokenSource();
+            Task tareaProcesador = procesador.StartAsync(cts.Token);
+
+            await SondeoBaseDatos.EsperarHastaAsync(
+                async () => await ObtenerEstadoAsync(comandoId) == "procesando",
+                $"que el comando {comandoId} figure como 'procesando'");
+
+            cts.Cancel();
+            await tareaProcesador.WaitAsync(
+                TimeSpan.FromSeconds(15),
+                TestContext.Current.CancellationToken);
+
+            await SondeoBaseDatos.EsperarHastaAsync(
+                async () => await ObtenerEstadoAsync(comandoId) == "fallido",
+                $"que el comando interrumpido {comandoId} figure como 'fallido'");
+
+            var fila = await ObtenerComandoAsync(comandoId);
+            Assert.Contains("Interrumpido por apagado del servicio", (string)fila.mensaje_error);
+            Assert.Equal(1, (int)fila.intentos);
+            Assert.Equal(1, comando.Ejecuciones);
+            Assert.Contains(
+                _publicadorNotificaciones.Notificaciones,
+                notificacion => notificacion.ComandoId == comandoId
+                    && notificacion.Tipo == NotificacionEjecucionComandoTipo.Interrumpida);
+        }
+
+        [Fact]
+        public async Task StartAsync_ComandoLargo_DebeRenovarLatidoYNoSerAbandonadoPorOtroProcesador()
+        {
+            var ruta = PrefijoTest + "comando largo latido";
+            var comando = new ComandoPrueba("", tiempoEjecucionMs: 2_500);
+            await _registro.RegistrarComandoAsync(
+                new MetadatosComando { RutaComando = ruta },
+                new Nodo<string, ResultadoComando>(comando), TestContext.Current.CancellationToken);
+
+            var factoria = await ConstruirFactoriaAsync(ruta);
+            var almacen = new AlmacenColaComandosPostgres(ConnectionString, Esquema);
+            long comandoId = await almacen.EncolarAsync(new ComandoEnCola
+            {
+                RutaComando = ruta,
+                FechaCreacion = DateTime.Now,
+                Estado = "pendiente",
+                Intentos = 0
+            }, TestContext.Current.CancellationToken);
+
+            var opciones = CrearOpcionesPrueba(
+                plazo: TimeSpan.FromSeconds(1.5),
+                intervaloLatido: TimeSpan.FromMilliseconds(100));
+            var scopeFactory = CrearServiceScopeFactory(factoria);
+            var procesador = new ProcesadorColaComandos(
+                scopeFactory,
+                CrearColaComandosMemoria(scopeFactory),
+                _publicadorNotificaciones,
+                1,
+                UmbralLargaDuracion,
+                MaxTareasLargaDuracion,
+                _logger,
+                opciones);
+
+            using var cts = new CancellationTokenSource();
+            Task tareaProcesador = procesador.StartAsync(cts.Token);
+
+            try
+            {
+                await SondeoBaseDatos.EsperarHastaAsync(
+                    async () => await ObtenerEstadoAsync(comandoId) == "procesando",
+                    $"que el comando largo {comandoId} figure como 'procesando'");
+
+                DateTime latidoAntiguo = await EnvejecerLatidoAsync(comandoId, minutos: 10);
+
+                await SondeoBaseDatos.EsperarHastaAsync(
+                    async () =>
+                    {
+                        DateTime? latidoActual = await ObtenerLatidoAsync(comandoId);
+                        return latidoActual is not null && latidoActual > latidoAntiguo;
+                    },
+                    $"que el latido del comando {comandoId} se renueve");
+
+                using var segundoCts = new CancellationTokenSource();
+                var segundoProcesador = new ProcesadorColaComandos(
+                    scopeFactory,
+                    CrearColaComandosMemoria(scopeFactory),
+                    _publicadorNotificaciones,
+                    1,
+                    UmbralLargaDuracion,
+                    MaxTareasLargaDuracion,
+                    _logger,
+                    opciones);
+
+                Task tareaSegundoProcesador = segundoProcesador.StartAsync(segundoCts.Token);
+
+                await SondeoBaseDatos.EsperarHastaAsync(
+                    async () => await ObtenerEstadoAsync(comandoId) == "completado",
+                    $"que el comando largo {comandoId} figure como 'completado'");
+
+                segundoCts.Cancel();
+                await tareaSegundoProcesador.WaitAsync(
+                    TimeSpan.FromSeconds(15),
+                    TestContext.Current.CancellationToken);
+
+                Assert.Equal(1, comando.Ejecuciones);
+            }
+            finally
+            {
+                cts.Cancel();
+                await tareaProcesador.WaitAsync(
+                    TimeSpan.FromSeconds(15),
+                    TestContext.Current.CancellationToken);
+            }
+        }
+
+        [Fact]
+        public async Task StartAsync_ComandoAbandonadoAlArrancar_DebeMarcarFallidoYNoEjecutar()
+        {
+            var ruta = PrefijoTest + "abandonado al arrancar";
+            var comando = new ComandoPrueba();
+            await _registro.RegistrarComandoAsync(
+                new MetadatosComando { RutaComando = ruta },
+                new Nodo<string, ResultadoComando>(comando), TestContext.Current.CancellationToken);
+
+            var factoria = await ConstruirFactoriaAsync(ruta);
+            var almacen = new AlmacenColaComandosPostgres(ConnectionString, Esquema);
+            long comandoId = await almacen.EncolarAsync(new ComandoEnCola
+            {
+                RutaComando = ruta,
+                FechaCreacion = DateTime.Now,
+                Estado = "pendiente",
+                Intentos = 0
+            }, TestContext.Current.CancellationToken);
+            await EstablecerProcesandoAsync(comandoId, minutosLatido: 10);
+
+            var scopeFactory = CrearServiceScopeFactory(factoria);
+            var procesador = new ProcesadorColaComandos(
+                scopeFactory,
+                CrearColaComandosMemoria(scopeFactory),
+                _publicadorNotificaciones,
+                1,
+                UmbralLargaDuracion,
+                MaxTareasLargaDuracion,
+                _logger,
+                CrearOpcionesPrueba(plazo: TimeSpan.FromSeconds(2)));
+
+            using var cts = new CancellationTokenSource();
+            Task tareaProcesador = procesador.StartAsync(cts.Token);
+
+            try
+            {
+                await SondeoBaseDatos.EsperarHastaAsync(
+                    async () => await ObtenerEstadoAsync(comandoId) == "fallido",
+                    $"que el comando abandonado {comandoId} figure como 'fallido'");
+            }
+            finally
+            {
+                cts.Cancel();
+                await tareaProcesador.WaitAsync(
+                    TimeSpan.FromSeconds(15),
+                    TestContext.Current.CancellationToken);
+            }
+
+            var fila = await ObtenerComandoAsync(comandoId);
+            Assert.Contains("Abandonado", (string)fila.mensaje_error);
+            Assert.Equal(1, (int)fila.intentos);
+            Assert.Equal(0, comando.Ejecuciones);
+            Assert.Contains(
+                _publicadorNotificaciones.Notificaciones,
+                notificacion => notificacion.ComandoId == comandoId
+                    && notificacion.Tipo == NotificacionEjecucionComandoTipo.Fallida);
+        }
+
+        [Fact]
+        public async Task StartAsync_ComandoProcesandoConLatidoReciente_DebeMarcarseFallidoEnComprobacionDiferida()
+        {
+            var ruta = PrefijoTest + "abandonado diferido";
+            var comando = new ComandoPrueba();
+            await _registro.RegistrarComandoAsync(
+                new MetadatosComando { RutaComando = ruta },
+                new Nodo<string, ResultadoComando>(comando), TestContext.Current.CancellationToken);
+
+            var factoria = await ConstruirFactoriaAsync(ruta);
+            var almacen = new AlmacenColaComandosPostgres(ConnectionString, Esquema);
+            long comandoId = await almacen.EncolarAsync(new ComandoEnCola
+            {
+                RutaComando = ruta,
+                FechaCreacion = DateTime.Now,
+                Estado = "pendiente",
+                Intentos = 0
+            }, TestContext.Current.CancellationToken);
+            await EstablecerProcesandoAsync(comandoId, minutosLatido: 0);
+
+            var scopeFactory = CrearServiceScopeFactory(factoria);
+            var cola = new ColaComandosMemoriaObservable(CrearColaComandosMemoria(scopeFactory));
+            var procesador = new ProcesadorColaComandos(
+                scopeFactory,
+                cola,
+                _publicadorNotificaciones,
+                1,
+                UmbralLargaDuracion,
+                MaxTareasLargaDuracion,
+                _logger,
+                CrearOpcionesPrueba(
+                    plazo: TimeSpan.FromSeconds(1.5),
+                    intervaloLatido: TimeSpan.FromSeconds(1)));
+
+            using var cts = new CancellationTokenSource();
+            Task tareaProcesador = procesador.StartAsync(cts.Token);
+
+            try
+            {
+                await cola.EsperarPendientesCargadosAsync().WaitAsync(
+                    TimeSpan.FromSeconds(10),
+                    TestContext.Current.CancellationToken);
+
+                // El reloj de SQL Server puede no avanzar en el entorno de pruebas:
+                // se envejece el latido después del arranque para provocar el vencimiento.
+                await EnvejecerLatidoAsync(comandoId, minutos: 10);
+
+                await SondeoBaseDatos.EsperarHastaAsync(
+                    async () => await ObtenerEstadoAsync(comandoId) == "fallido",
+                    $"que el comando {comandoId} se marque abandonado en la comprobación diferida");
+            }
+            finally
+            {
+                cts.Cancel();
+                await tareaProcesador.WaitAsync(
+                    TimeSpan.FromSeconds(15),
+                    TestContext.Current.CancellationToken);
+            }
+
+            var fila = await ObtenerComandoAsync(comandoId);
+            Assert.Contains("Abandonado", (string)fila.mensaje_error);
+            Assert.Equal(1, (int)fila.intentos);
+            Assert.Equal(0, comando.Ejecuciones);
+            Assert.Contains(
+                _publicadorNotificaciones.Notificaciones,
+                notificacion => notificacion.ComandoId == comandoId
+                    && notificacion.Tipo == NotificacionEjecucionComandoTipo.Fallida);
+        }
+
+        private static OpcionesProcesadorColaComandos CrearOpcionesPrueba(
+            TimeSpan? plazo = null,
+            TimeSpan? intervaloLatido = null)
+        {
+            return new OpcionesProcesadorColaComandos
+            {
+                PlazoAbandono = plazo ?? TimeSpan.FromSeconds(2),
+                IntervaloLatido = intervaloLatido ?? TimeSpan.FromMilliseconds(100),
+                LimiteIntentoGuardado = TimeSpan.FromSeconds(2),
+                MaxIntentosGuardado = 3,
+                EsperaReintentoGuardado = TimeSpan.FromMilliseconds(20),
+                MargenComprobacionDiferida = TimeSpan.FromMilliseconds(100)
+            };
+        }
+
+        private async Task<DateTime> EnvejecerLatidoAsync(long comandoId, int minutos)
+        {
+            using var connection = CrearConexion();
+            await connection.OpenAsync();
+
+            return await connection.ExecuteScalarAsync<DateTime>(
+                $@"
+                UPDATE {Nombres.ColaComandos}
+                SET latido_procesamiento_comando = NOW() - make_interval(mins => @Minutos)
+                WHERE id = @Id
+                RETURNING latido_procesamiento_comando;",
+                new { Id = comandoId, Minutos = minutos });
+        }
+
+        private async Task EstablecerProcesandoAsync(long comandoId, int minutosLatido)
+        {
+            using var connection = CrearConexion();
+            await connection.OpenAsync();
+
+            await connection.ExecuteAsync(
+                $@"
+                UPDATE {Nombres.ColaComandos}
+                SET estado = 'procesando',
+                    fecha_leido = NOW() - make_interval(mins => @Minutos),
+                    latido_procesamiento_comando = NOW() - make_interval(mins => @Minutos),
+                    intentos = 0
+                WHERE id = @Id;",
+                new { Id = comandoId, Minutos = minutosLatido });
+        }
+
+        private async Task<string?> ObtenerEstadoAsync(long comandoId)
+        {
+            using var connection = CrearConexion();
+            await connection.OpenAsync();
+
+            return await connection.ExecuteScalarAsync<string>(
+                $"SELECT estado FROM {Nombres.ColaComandos} WHERE id = @Id",
+                new { Id = comandoId });
+        }
+
+        private async Task<DateTime?> ObtenerLatidoAsync(long comandoId)
+        {
+            using var connection = CrearConexion();
+            await connection.OpenAsync();
+
+            return await connection.ExecuteScalarAsync<DateTime?>(
+                $"SELECT latido_procesamiento_comando FROM {Nombres.ColaComandos} WHERE id = @Id",
+                new { Id = comandoId });
+        }
+
+        private async Task<dynamic> ObtenerComandoAsync(long comandoId)
+        {
+            using var connection = CrearConexion();
+            await connection.OpenAsync();
+
+            return await connection.QuerySingleAsync<dynamic>(
+                $"SELECT * FROM {Nombres.ColaComandos} WHERE id = @Id",
+                new { Id = comandoId });
         }
     }
 }

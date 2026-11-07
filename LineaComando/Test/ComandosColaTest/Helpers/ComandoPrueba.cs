@@ -76,6 +76,42 @@ namespace ComandosColaTest.Helpers
     }
 
     /// <summary>
+    /// Comando de prueba que señala cuándo ha terminado su trabajo y espera una
+    /// liberación externa antes de devolver el resultado.
+    /// </summary>
+    public class ComandoPruebaConSenal : ComandoBase<string, ResultadoComando>
+    {
+        private readonly TaskCompletionSource _ejecutado =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _continuar =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _ejecuciones;
+
+        /// <summary>Número de veces que se ha ejecutado esta instancia concreta.</summary>
+        public int Ejecuciones => Volatile.Read(ref _ejecuciones);
+
+        /// <summary>Se completa cuando el comando ha realizado su trabajo.</summary>
+        public Task EsperarEjecutadoAsync() => _ejecutado.Task;
+
+        /// <summary>Permite que el comando devuelva su resultado.</summary>
+        public void Continuar() => _continuar.TrySetResult();
+
+        public override void Preparar(ICollection<Parametro> parametros)
+        {
+        }
+
+        public override async Task<ResultadoComando> EjecutarAsync(
+            string entrada,
+            CancellationToken token = default)
+        {
+            Interlocked.Increment(ref _ejecuciones);
+            _ejecutado.TrySetResult();
+            await _continuar.Task;
+            return ResultadoComando.Exito("comando con señal ejecutado");
+        }
+    }
+
+    /// <summary>
     /// Comando de suma para pruebas con parámetros.
     /// </summary>
     public class ComandoSuma : ComandoBase<string, ResultadoComando>

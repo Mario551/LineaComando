@@ -32,7 +32,7 @@ public class MigradorLineaComandoTest
         var resultado = await entorno.CrearMigrador().MigrarAsync();
 
         Assert.True(resultado.Exitoso, resultado.Error?.ToString());
-        Assert.Equal(2, resultado.ScriptsEjecutados.Count);
+        Assert.Equal(3, resultado.ScriptsEjecutados.Count);
 
         foreach (var tabla in TablasCola.Concat(TablasEventDriven))
         {
@@ -45,6 +45,7 @@ public class MigradorLineaComandoTest
 
         Assert.Contains(historial, nombre => nombre.EndsWith("0001_cola.sql", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(historial, nombre => nombre.EndsWith("0002_event_driven.sql", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(historial, nombre => nombre.EndsWith("0003_latido_procesamiento_comando.sql", StringComparison.OrdinalIgnoreCase));
     }
 
     [Theory]
@@ -61,12 +62,13 @@ public class MigradorLineaComandoTest
         var resultado = await entorno.CrearMigrador().MigrarAsync();
 
         Assert.True(resultado.Exitoso, resultado.Error?.ToString());
-        Assert.Equal(2, resultado.ScriptsEjecutados.Count);
+        Assert.Equal(3, resultado.ScriptsEjecutados.Count);
 
         var historial = await entorno.LeerHistorialAsync();
-        Assert.Equal(2, historial.Count);
+        Assert.Equal(3, historial.Count);
         Assert.Contains(historial, nombre => nombre.EndsWith("0001_cola.sql", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(historial, nombre => nombre.EndsWith("0002_event_driven.sql", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(historial, nombre => nombre.EndsWith("0003_latido_procesamiento_comando.sql", StringComparison.OrdinalIgnoreCase));
 
         var comandos = await entorno.ConsultarAsync($@"
 SELECT ruta_comando, estado, argumentos
@@ -87,6 +89,42 @@ WHERE id = {idComando};");
     [Theory]
     [InlineData(MotorBaseDatosLineaComando.PostgreSql)]
     [InlineData(MotorBaseDatosLineaComando.SqlServer)]
+    public async Task MigrarLineaComando_BaseCon0001Y0002_DebeAgregarLatido(
+        MotorBaseDatosLineaComando motor)
+    {
+        // La base v0 representa el esquema ya creado por 0001 y 0002, con datos.
+        await using var entorno = await EntornoPrueba.CrearAsync(motor);
+
+        await CreadorBaseV0.CrearAsync(entorno);
+        var idComando = await InsertarComandoAsync(entorno);
+
+        var resultado = await entorno.CrearMigrador().MigrarAsync();
+
+        Assert.True(resultado.Exitoso, resultado.Error?.ToString());
+        Assert.Contains(
+            resultado.ScriptsEjecutados,
+            nombre => nombre.EndsWith("0003_latido_procesamiento_comando.sql", StringComparison.OrdinalIgnoreCase));
+
+        var sqlColumna = motor == MotorBaseDatosLineaComando.PostgreSql
+            ? $"SELECT count(*) FROM information_schema.columns WHERE table_schema = '{entorno.Esquema}' " +
+              "AND table_name = 'per_cola_comandos' AND column_name = 'latido_procesamiento_comando';"
+            : $"SELECT count(*) FROM sys.columns c " +
+              "JOIN sys.tables t ON t.object_id = c.object_id " +
+              "JOIN sys.schemas s ON s.schema_id = t.schema_id " +
+              $"WHERE s.name = N'{entorno.Esquema}' AND t.name = N'per_cola_comandos' " +
+              "AND c.name = N'latido_procesamiento_comando';";
+
+        Assert.Equal(1, Convert.ToInt32(await entorno.EscalarAsync(sqlColumna)));
+
+        var estado = await entorno.EscalarAsync(
+            $"SELECT estado FROM {TablaCalificada(entorno, "per_cola_comandos")} WHERE id = {idComando};");
+
+        Assert.Equal("pendiente", estado);
+    }
+
+    [Theory]
+    [InlineData(MotorBaseDatosLineaComando.PostgreSql)]
+    [InlineData(MotorBaseDatosLineaComando.SqlServer)]
     public async Task MigrarLineaComando_SegundaEjecucion_NoDebeEjecutarScripts(
         MotorBaseDatosLineaComando motor)
     {
@@ -95,7 +133,7 @@ WHERE id = {idComando};");
 
         var primera = await migrador.MigrarAsync();
         Assert.True(primera.Exitoso, primera.Error?.ToString());
-        Assert.Equal(2, primera.ScriptsEjecutados.Count);
+        Assert.Equal(3, primera.ScriptsEjecutados.Count);
 
         var segunda = await migrador.MigrarAsync();
 
@@ -152,7 +190,7 @@ WHERE n.nspname = '{entorno.Esquema}'
         foreach (var tabla in TablasCola.Concat(TablasEventDriven))
             Assert.True(await entorno.ExisteTablaAsync(tabla), $"Falta la tabla {tabla}");
 
-        Assert.Equal(2, (await entorno.LeerHistorialAsync()).Count);
+        Assert.Equal(3, (await entorno.LeerHistorialAsync()).Count);
         Assert.False(await ExisteHistorialEnEsquemaPredeterminadoAsync(entorno));
 
         var objetosPosteriores = await ContarObjetosEnEsquemaPredeterminadoAsync(entorno);
@@ -170,9 +208,10 @@ WHERE n.nspname = '{entorno.Esquema}'
 
         var pendientes = await migrador.ObtenerPendientesAsync();
 
-        Assert.Equal(2, pendientes.Count);
+        Assert.Equal(3, pendientes.Count);
         Assert.Contains(pendientes, nombre => nombre.EndsWith("0001_cola.sql", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(pendientes, nombre => nombre.EndsWith("0002_event_driven.sql", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(pendientes, nombre => nombre.EndsWith("0003_latido_procesamiento_comando.sql", StringComparison.OrdinalIgnoreCase));
         Assert.False(await entorno.ExisteEsquemaAsync());
         Assert.False(await entorno.ExisteTablaAsync(MigradorLineaComando.TablaHistorial));
     }
@@ -195,6 +234,12 @@ WHERE n.nspname = '{entorno.Esquema}'
         var objetosMigrado = await ComparadorEsquemas.LeerAsync(esquemaMigrado);
 
         Assert.True(objetosV0.Count > 20, $"El esquema v0 solo tiene {objetosV0.Count} objetos.");
+
+        // 0003 es una migración aditiva intencional: añade el latido y recrea las
+        // rutinas de la cola. Esas diferencias no son una deriva de 0001/0002 y se
+        // cubren en las pruebas específicas de la migración 0003.
+        objetosV0 = objetosV0.Where(objeto => !EsObjetoDeLatidoProcesamiento(objeto)).ToList();
+        objetosMigrado = objetosMigrado.Where(objeto => !EsObjetoDeLatidoProcesamiento(objeto)).ToList();
 
         var soloEnV0 = objetosV0.Except(objetosMigrado).ToList();
         var soloEnMigrado = objetosMigrado.Except(objetosV0).ToList();
@@ -235,6 +280,26 @@ VALUES (
         return entorno.Motor == MotorBaseDatosLineaComando.PostgreSql
             ? $"\"{entorno.Esquema}\".{tabla}"
             : $"[{entorno.Esquema}].{tabla}";
+    }
+
+    private static bool EsObjetoDeLatidoProcesamiento(string objeto)
+    {
+        if (objeto.Contains("latido_procesamiento_comando", StringComparison.Ordinal))
+            return true;
+
+        string[] rutinas =
+        [
+            "obtener_comandos_pendientes",
+            "marcar_comandos_procesando",
+            "renovar_latido_procesamiento",
+            "marcar_comandos_abandonados_fallidos",
+            "obtener_proximo_vencimiento_procesamiento"
+        ];
+
+        return objeto.StartsWith("modulo:", StringComparison.Ordinal)
+            && rutinas.Any(nombre =>
+                objeto.Contains($"modulo:{nombre}|", StringComparison.Ordinal)
+                || objeto.Contains($"|{nombre}|", StringComparison.Ordinal));
     }
 
     private static async Task<bool> ExisteHistorialEnEsquemaPredeterminadoAsync(EntornoPrueba entorno)

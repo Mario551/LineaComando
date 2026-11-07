@@ -24,8 +24,10 @@ namespace PER.Comandos.LineaComandos.Cola.Procesadores
         private readonly int _maxParalelismo;
         private readonly TimeSpan _umbralComandoLargaDuracion;
         private readonly int _maxTareasLargaDuracion;
+        private readonly OpcionesProcesadorColaComandos _opciones;
         private readonly ConcurrentDictionary<Task, byte> _tareasEnEjecucion;
         private readonly ConcurrentDictionary<Task, long> _tareasLargaDuracion;
+        private readonly ConcurrentDictionary<long, byte> _comandosEnProcesamiento;
 
         public ProcesadorColaComandos(
             IServiceScopeFactory serviceScopeFactory,
@@ -34,7 +36,8 @@ namespace PER.Comandos.LineaComandos.Cola.Procesadores
             int maxParalelismo,
             TimeSpan umbralComandoLargaDuracion,
             int maxTareasLargaDuracion,
-            ILogger<ProcesadorColaComandos> logger)
+            ILogger<ProcesadorColaComandos> logger,
+            OpcionesProcesadorColaComandos? opciones = null)
         {
             if (maxParalelismo <= 0)
                 throw new ArgumentException("El máximo paralelismo debe ser mayor a cero", nameof(maxParalelismo));
@@ -45,6 +48,9 @@ namespace PER.Comandos.LineaComandos.Cola.Procesadores
             if (maxTareasLargaDuracion <= 0)
                 throw new ArgumentException("El máximo de tareas de larga duración debe ser mayor a cero", nameof(maxTareasLargaDuracion));
 
+            _opciones = opciones ?? new OpcionesProcesadorColaComandos();
+            ValidarOpciones(_opciones);
+
             _serviceScopeFactory = serviceScopeFactory ?? throw new ArgumentNullException(nameof(serviceScopeFactory));
             _colaComandosMemoria = colaComandosMemoria ?? throw new ArgumentNullException(nameof(colaComandosMemoria));
             _publicadorNotificaciones = publicadorNotificaciones ?? throw new ArgumentNullException(nameof(publicadorNotificaciones));
@@ -54,6 +60,28 @@ namespace PER.Comandos.LineaComandos.Cola.Procesadores
             _maxTareasLargaDuracion = maxTareasLargaDuracion;
             _tareasEnEjecucion = new ConcurrentDictionary<Task, byte>();
             _tareasLargaDuracion = new ConcurrentDictionary<Task, long>();
+            _comandosEnProcesamiento = new ConcurrentDictionary<long, byte>();
+        }
+
+        private static void ValidarOpciones(OpcionesProcesadorColaComandos opciones)
+        {
+            if (opciones.PlazoAbandono <= TimeSpan.Zero)
+                throw new ArgumentException("El plazo de abandono debe ser mayor a cero", nameof(opciones));
+
+            if (opciones.IntervaloLatido <= TimeSpan.Zero)
+                throw new ArgumentException("El intervalo de latido debe ser mayor a cero", nameof(opciones));
+
+            if (opciones.LimiteIntentoGuardado <= TimeSpan.Zero)
+                throw new ArgumentException("El límite por intento de guardado debe ser mayor a cero", nameof(opciones));
+
+            if (opciones.MaxIntentosGuardado <= 0)
+                throw new ArgumentException("El número de intentos de guardado debe ser mayor a cero", nameof(opciones));
+
+            if (opciones.EsperaReintentoGuardado < TimeSpan.Zero)
+                throw new ArgumentException("La espera de reintento de guardado no puede ser negativa", nameof(opciones));
+
+            if (opciones.MargenComprobacionDiferida < TimeSpan.Zero)
+                throw new ArgumentException("El margen de comprobación diferida no puede ser negativo", nameof(opciones));
         }
 
         public async Task StartAsync(CancellationToken token)
@@ -64,56 +92,242 @@ namespace PER.Comandos.LineaComandos.Cola.Procesadores
                 _umbralComandoLargaDuracion,
                 _maxTareasLargaDuracion);
 
-            await CargarPendientesConReintentoAsync(token);
-
-            using SemaphoreSlim semaforoParalelismo = new(_maxParalelismo, _maxParalelismo);
-            using SemaphoreSlim semaforoLargaDuracion = new(_maxTareasLargaDuracion, _maxTareasLargaDuracion);
+            using CancellationTokenSource cancelarTareasAuxiliares = new();
+            Task tareaLatido = RenovarLatidosAsync(cancelarTareasAuxiliares.Token);
+            Task tareaComprobacionDiferida = Task.CompletedTask;
 
             try
             {
-                await foreach (ComandoEnCola comando in _colaComandosMemoria.LeerAsync(token))
+                await MarcarComandosAbandonadosAsync(token);
+                tareaComprobacionDiferida = await ProgramarComprobacionDiferidaAsync(
+                    token,
+                    cancelarTareasAuxiliares.Token);
+
+                await CargarPendientesConReintentoAsync(token);
+
+                using SemaphoreSlim semaforoParalelismo = new(_maxParalelismo, _maxParalelismo);
+                using SemaphoreSlim semaforoLargaDuracion = new(_maxTareasLargaDuracion, _maxTareasLargaDuracion);
+
+                try
                 {
-                    LimpiarTareasCompletadas();
+                    await foreach (ComandoEnCola comando in _colaComandosMemoria.LeerAsync(token))
+                    {
+                        LimpiarTareasCompletadas();
 
-                    await semaforoParalelismo.WaitAsync(token);
+                        await semaforoParalelismo.WaitAsync(token);
 
-                    Task tarea = ProcesarComandoConLiberacionAsync(
-                        comando,
-                        semaforoParalelismo,
-                        semaforoLargaDuracion,
-                        token);
+                        Task tarea = ProcesarComandoConLiberacionAsync(
+                            comando,
+                            semaforoParalelismo,
+                            semaforoLargaDuracion,
+                            token);
 
-                    _tareasEnEjecucion.TryAdd(tarea, 0);
+                        _tareasEnEjecucion.TryAdd(tarea, 0);
+                    }
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    _logger.LogWarning("ProcesadorColaComandos cancelado");
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error en el consumo de comandos en memoria");
+                }
+
+                Task[] tareasPendientes = _tareasEnEjecucion.Keys
+                    .Concat(_tareasLargaDuracion.Keys)
+                    .Distinct()
+                    .ToArray();
+
+                if (tareasPendientes.Length > 0)
+                {
+                    _logger.LogInformation("Esperando que terminen {Count} tareas pendientes", tareasPendientes.Length);
+                    try
+                    {
+                        await Task.WhenAll(tareasPendientes);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Una o más tareas de comandos finalizaron con error no controlado");
+                    }
+                }
+
+                _logger.LogInformation("ProcesadorColaComandos finalizado");
+            }
+            finally
+            {
+                cancelarTareasAuxiliares.Cancel();
+                await EsperarTareaAuxiliarAsync(tareaLatido, "latido");
+                await EsperarTareaAuxiliarAsync(tareaComprobacionDiferida, "comprobación diferida");
+            }
+        }
+
+        private async Task RenovarLatidosAsync(CancellationToken token)
+        {
+            try
+            {
+                using PeriodicTimer temporizador = new(_opciones.IntervaloLatido);
+
+                while (await temporizador.WaitForNextTickAsync(token))
+                {
+                    long[] ids = _comandosEnProcesamiento.Keys.ToArray();
+                    if (ids.Length == 0)
+                        continue;
+
+                    try
+                    {
+                        using IServiceScope scope = _serviceScopeFactory.CreateScope();
+                        IAlmacenColaComandos almacen =
+                            scope.ServiceProvider.GetRequiredService<IAlmacenColaComandos>();
+
+                        await almacen.RenovarLatidoProcesamientoAsync(ids, token);
+                    }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                        break;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(
+                            ex,
+                            "Error renovando el latido de {Cantidad} comandos en procesamiento",
+                            ids.Length);
+                    }
                 }
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
-                _logger.LogWarning("ProcesadorColaComandos cancelado");
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error en el consumo de comandos en memoria");
+                _logger.LogError(ex, "Error en el bucle de renovación del latido de procesamiento");
             }
+        }
 
-            Task[] tareasPendientes = _tareasEnEjecucion.Keys
-                .Concat(_tareasLargaDuracion.Keys)
-                .Distinct()
-                .ToArray();
-
-            if (tareasPendientes.Length > 0)
+        private async Task MarcarComandosAbandonadosAsync(CancellationToken token)
+        {
+            try
             {
-                _logger.LogInformation("Esperando que terminen {Count} tareas pendientes", tareasPendientes.Length);
-                try
+                using IServiceScope scope = _serviceScopeFactory.CreateScope();
+                IAlmacenColaComandos almacen =
+                    scope.ServiceProvider.GetRequiredService<IAlmacenColaComandos>();
+
+                IEnumerable<ComandoEnCola> abandonados =
+                    await almacen.MarcarComandosAbandonadosComoFallidosAsync(_opciones.PlazoAbandono, token)
+                    ?? Enumerable.Empty<ComandoEnCola>();
+
+                foreach (ComandoEnCola comando in abandonados)
                 {
-                    await Task.WhenAll(tareasPendientes);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Una o más tareas de comandos finalizaron con error no controlado");
+                    string mensaje = string.IsNullOrWhiteSpace(comando.MensajeError)
+                        ? "Abandonado: sin latido de procesamiento."
+                        : comando.MensajeError;
+
+                    _logger.LogWarning(
+                        "Comando {ComandoId} abandonado y marcado como fallido: {Mensaje}",
+                        comando.Id,
+                        mensaje);
+
+                    NotificarEjecucionSinInterrumpir(
+                        Guid.NewGuid(),
+                        comando,
+                        NotificacionEjecucionComandoTipo.Fallida,
+                        OrigenEjecucionComandoTipo.Directo,
+                        null,
+                        null,
+                        null,
+                        mensaje);
+
+                    _colaComandosMemoria.CompletarResultado(
+                        comando.Id,
+                        ResultadoComando.Fallo(mensaje, TimeSpan.Zero));
                 }
             }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error marcando comandos abandonados como fallidos");
+            }
+        }
 
-            _logger.LogInformation("ProcesadorColaComandos finalizado");
+        private async Task<Task> ProgramarComprobacionDiferidaAsync(
+            CancellationToken token,
+            CancellationToken tokenTareasAuxiliares)
+        {
+            if (token.IsCancellationRequested)
+                return Task.CompletedTask;
+
+            try
+            {
+                using IServiceScope scope = _serviceScopeFactory.CreateScope();
+                IAlmacenColaComandos almacen =
+                    scope.ServiceProvider.GetRequiredService<IAlmacenColaComandos>();
+
+                DateTime? vencimiento = await almacen.ObtenerProximoVencimientoProcesamientoAsync(
+                    _opciones.PlazoAbandono,
+                    token);
+
+                if (vencimiento is null)
+                    return Task.CompletedTask;
+
+                long? milisegundos = await almacen.ObtenerMilisegundosHastaProximoVencimientoProcesamientoAsync(
+                    _opciones.PlazoAbandono,
+                    token);
+
+                if (milisegundos is null)
+                    return Task.CompletedTask;
+
+                long esperaMilisegundos = Math.Max(0, milisegundos.Value)
+                    + (long)_opciones.MargenComprobacionDiferida.TotalMilliseconds;
+
+                _logger.LogInformation(
+                    "Comprobación diferida de comandos abandonados programada en {EsperaMilisegundos} ms (vencimiento {Vencimiento})",
+                    esperaMilisegundos,
+                    vencimiento);
+
+                return ComprobarComandosAbandonadosDiferidoAsync(
+                    esperaMilisegundos,
+                    tokenTareasAuxiliares);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                return Task.CompletedTask;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error obteniendo el próximo vencimiento de procesamiento");
+                return Task.CompletedTask;
+            }
+        }
+
+        private async Task ComprobarComandosAbandonadosDiferidoAsync(
+            long esperaMilisegundos,
+            CancellationToken token)
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(esperaMilisegundos), token);
+                await MarcarComandosAbandonadosAsync(token);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+            }
+        }
+
+        private async Task EsperarTareaAuxiliarAsync(Task tarea, string nombre)
+        {
+            try
+            {
+                await tarea;
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "La tarea auxiliar {Nombre} terminó con error", nombre);
+            }
         }
 
         private async Task CargarPendientesConReintentoAsync(CancellationToken token)
@@ -249,7 +463,9 @@ namespace PER.Comandos.LineaComandos.Cola.Procesadores
             string? codigoOrigen = null;
             long? agregadoId = null;
             bool ejecucionIniciada = false;
-            ResultadoComando resultado;
+            bool comandoTomado = false;
+            bool interrumpido = false;
+            ResultadoComando resultado = ResultadoComando.Fallo("El comando no llegó a ejecutarse.", TimeSpan.Zero);
             PayloadResultadoComando? payloadResultado = null;
             IServiceScope? scope = null;
             IAlmacenColaComandos? almacenColaComandos = null;
@@ -271,11 +487,31 @@ namespace PER.Comandos.LineaComandos.Cola.Procesadores
                         comandoEnCola.Id,
                         comandoEnCola.RutaComando);
 
-                    IEnumerable<ComandoEnCola> comandosProcesando = await almacenColaComandos.MarcarComandosProcesandoAsync(
+                    IEnumerable<ComandoEnCola>? comandosProcesando = await almacenColaComandos.MarcarComandosProcesandoAsync(
                         new[] { comandoEnCola.Id },
                         token);
 
-                    comandoEnCola = comandosProcesando.FirstOrDefault() ?? comandoEnCola;
+                    ComandoEnCola? comandoObtenido = comandosProcesando?.FirstOrDefault();
+
+                    if (comandoObtenido is null)
+                    {
+                        _logger.LogWarning(
+                            "El comando {ComandoId} ya no estaba pendiente; otra instancia lo tomó y este proceso no lo ejecutará",
+                            comandoEnCola.Id);
+
+                        _colaComandosMemoria.CompletarResultado(
+                            comandoEnCola.Id,
+                            ResultadoComando.Fallo(
+                                "El comando fue tomado por otra instancia de procesamiento.",
+                                TimeSpan.Zero));
+
+                        return;
+                    }
+
+                    comandoEnCola = comandoObtenido;
+                    comandoTomado = true;
+                    _comandosEnProcesamiento.TryAdd(comandoEnCola.Id, 0);
+
                     ResultadoArgumentosLineaComando argumentos = ArgumentosLineaComando.Parsear(comandoEnCola.Argumentos);
 
                     if (argumentos.Data is not null
@@ -314,7 +550,7 @@ namespace PER.Comandos.LineaComandos.Cola.Procesadores
                         resultado,
                         registroProcesadoresSerializacionResultados,
                         almacenamientoPayload,
-                        token);
+                        CancellationToken.None);
 
                     _logger.LogInformation("Comando {ComandoId} procesado. Exitoso: {Exitoso}, Duración: {Duracion}ms",
                         comandoEnCola.Id, resultado.Exitoso, resultado.Duracion.TotalMilliseconds);
@@ -322,6 +558,10 @@ namespace PER.Comandos.LineaComandos.Cola.Procesadores
                 catch (OperationCanceledException) when (token.IsCancellationRequested)
                 {
                     stopwatch.Stop();
+                    interrumpido = true;
+                    resultado = ResultadoComando.Fallo(
+                        "Interrumpido por apagado del servicio",
+                        stopwatch.Elapsed);
 
                     if (ejecucionIniciada)
                     {
@@ -333,11 +573,10 @@ namespace PER.Comandos.LineaComandos.Cola.Procesadores
                             codigoOrigen,
                             agregadoId,
                             stopwatch.Elapsed,
-                            "La ejecución fue interrumpida por cancelación.");
+                            "La ejecución fue interrumpida por apagado del servicio.");
                     }
 
-                    _logger.LogWarning("Ejecución del comando {ComandoId} interrumpida por cancelación", comandoEnCola.Id);
-                    return;
+                    _logger.LogWarning("Ejecución del comando {ComandoId} interrumpida por apagado del servicio", comandoEnCola.Id);
                 }
                 catch (Exception ex)
                 {
@@ -349,12 +588,43 @@ namespace PER.Comandos.LineaComandos.Cola.Procesadores
                     _logger.LogError(ex, "Error procesando comando {ComandoId}", comandoEnCola.Id);
                 }
 
-                try
+                if (!comandoTomado)
                 {
-                    if (almacenColaComandos is null)
-                        throw new InvalidOperationException("No se pudo resolver el almacén de cola de comandos.");
+                    _colaComandosMemoria.CompletarResultado(comandoEnCola.Id, resultado);
+                    return;
+                }
 
-                    await almacenColaComandos.MarcarComoProcesadoAsync(comandoEnCola.Id, resultado, payloadResultado, token);
+                if (interrumpido)
+                {
+                    Exception? errorGuardado = await GuardarResultadoConReintentosAsync(
+                        comandoEnCola.Id,
+                        resultado,
+                        null);
+
+                    if (errorGuardado is not null)
+                    {
+                        NotificarErrorPersistencia(
+                            ejecucionId,
+                            comandoEnCola,
+                            origen,
+                            codigoOrigen,
+                            agregadoId,
+                            resultado.Duracion,
+                            errorGuardado,
+                            ejecucionIniciada);
+                    }
+
+                    _colaComandosMemoria.CompletarResultado(comandoEnCola.Id, resultado);
+                    return;
+                }
+
+                Exception? errorPersistencia = await GuardarResultadoConReintentosAsync(
+                    comandoEnCola.Id,
+                    resultado,
+                    payloadResultado);
+
+                if (errorPersistencia is null)
+                {
                     NotificarEjecucionSinInterrumpir(
                         ejecucionId,
                         comandoEnCola,
@@ -367,51 +637,112 @@ namespace PER.Comandos.LineaComandos.Cola.Procesadores
                         resultado.Duracion,
                         resultado.Exitoso ? null : resultado.MensajeError);
                     _colaComandosMemoria.CompletarResultado(comandoEnCola.Id, resultado);
+                    return;
                 }
-                catch (OperationCanceledException) when (token.IsCancellationRequested)
-                {
-                    if (ejecucionIniciada)
-                    {
-                        NotificarEjecucionSinInterrumpir(
-                            ejecucionId,
-                            comandoEnCola,
-                            NotificacionEjecucionComandoTipo.Interrumpida,
-                            origen,
-                            codigoOrigen,
-                            agregadoId,
-                            stopwatch.Elapsed,
-                            "La persistencia del resultado fue interrumpida por cancelación.");
-                    }
 
-                    _logger.LogWarning("Persistencia del comando {ComandoId} interrumpida por cancelación", comandoEnCola.Id);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Error al marcar comando {ComandoId} como procesado", comandoEnCola.Id);
+                NotificarErrorPersistencia(
+                    ejecucionId,
+                    comandoEnCola,
+                    origen,
+                    codigoOrigen,
+                    agregadoId,
+                    resultado.Duracion,
+                    errorPersistencia,
+                    ejecucionIniciada);
 
-                    if (ejecucionIniciada)
-                    {
-                        NotificarEjecucionSinInterrumpir(
-                            ejecucionId,
-                            comandoEnCola,
-                            NotificacionEjecucionComandoTipo.ErrorPersistencia,
-                            origen,
-                            codigoOrigen,
-                            agregadoId,
-                            resultado.Duracion,
-                            ex.Message);
-                    }
-
-                    _colaComandosMemoria.CompletarResultado(
-                        comandoEnCola.Id,
-                        ResultadoComando.Fallo($"Error al persistir resultado: {ex.Message}", resultado.Duracion));
-                }
+                _colaComandosMemoria.CompletarResultado(
+                    comandoEnCola.Id,
+                    ResultadoComando.Fallo(
+                        $"Error al persistir resultado: {errorPersistencia.Message}",
+                        resultado.Duracion));
             }
             finally
             {
+                if (comandoTomado)
+                    _comandosEnProcesamiento.TryRemove(comandoEnCola.Id, out _);
+
                 scope?.Dispose();
                 LimpiarTareasCompletadas();
             }
+        }
+
+        private async Task<Exception?> GuardarResultadoConReintentosAsync(
+            long comandoId,
+            ResultadoComando resultado,
+            PayloadResultadoComando? payloadResultado)
+        {
+            Exception? ultimoError = null;
+
+            for (int intento = 1; intento <= _opciones.MaxIntentosGuardado; intento++)
+            {
+                try
+                {
+                    using CancellationTokenSource limiteIntento =
+                        new(_opciones.LimiteIntentoGuardado);
+                    using IServiceScope scope = _serviceScopeFactory.CreateScope();
+                    IAlmacenColaComandos almacen =
+                        scope.ServiceProvider.GetRequiredService<IAlmacenColaComandos>();
+
+                    await almacen.MarcarComoProcesadoAsync(
+                        comandoId,
+                        resultado,
+                        payloadResultado,
+                        limiteIntento.Token);
+
+                    return null;
+                }
+                catch (Exception ex)
+                {
+                    ultimoError = ex;
+                    _logger.LogWarning(
+                        ex,
+                        "Fallo al guardar el resultado del comando {ComandoId} (intento {Intento}/{MaxIntentos})",
+                        comandoId,
+                        intento,
+                        _opciones.MaxIntentosGuardado);
+                }
+
+                if (intento < _opciones.MaxIntentosGuardado)
+                {
+                    double factor = Math.Pow(2, intento - 1);
+                    TimeSpan espera = TimeSpan.FromMilliseconds(
+                        _opciones.EsperaReintentoGuardado.TotalMilliseconds * factor);
+
+                    await Task.Delay(espera);
+                }
+            }
+
+            _logger.LogError(
+                ultimoError,
+                "No se pudo guardar el resultado del comando {ComandoId} después de {MaxIntentos} intentos",
+                comandoId,
+                _opciones.MaxIntentosGuardado);
+
+            return ultimoError;
+        }
+
+        private void NotificarErrorPersistencia(
+            Guid ejecucionId,
+            ComandoEnCola comando,
+            OrigenEjecucionComandoTipo origen,
+            string? codigoOrigen,
+            long? agregadoId,
+            TimeSpan duracion,
+            Exception error,
+            bool ejecucionIniciada)
+        {
+            if (!ejecucionIniciada)
+                return;
+
+            NotificarEjecucionSinInterrumpir(
+                ejecucionId,
+                comando,
+                NotificacionEjecucionComandoTipo.ErrorPersistencia,
+                origen,
+                codigoOrigen,
+                agregadoId,
+                duracion,
+                error.Message);
         }
 
         private static (

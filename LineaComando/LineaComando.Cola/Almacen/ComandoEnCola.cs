@@ -36,6 +36,11 @@ namespace PER.Comandos.LineaComandos.Cola.Almacen
         public DateTime? FechaEjecucion { get; set; }
 
         /// <summary>
+        /// Última marca de «sigo procesándolo» (NULL = fila anterior al latido).
+        /// </summary>
+        public DateTime? LatidoProcesamientoComando { get; set; }
+
+        /// <summary>
         /// Estado del procesamiento.
         /// </summary>
         public string Estado { get; set; } = "pendiente";

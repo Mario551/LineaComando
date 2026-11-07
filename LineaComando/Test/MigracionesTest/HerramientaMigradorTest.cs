@@ -113,8 +113,9 @@ public class HerramientaMigradorTest
 
         Assert.Contains("0001", texto);
         Assert.Contains("0002", texto);
+        Assert.Contains("0003", texto);
         Assert.True(await entorno.ExisteTablaAsync(MigradorLineaComando.TablaHistorial));
-        Assert.Equal(2, (await entorno.LeerHistorialAsync()).Count);
+        Assert.Equal(3, (await entorno.LeerHistorialAsync()).Count);
     }
 
     [Theory]
@@ -139,6 +140,7 @@ public class HerramientaMigradorTest
 
         Assert.Contains("0001", texto);
         Assert.Contains("0002", texto);
+        Assert.Contains("0003", texto);
         Assert.False(await entorno.ExisteEsquemaAsync());
         Assert.False(await entorno.ExisteTablaAsync(MigradorLineaComando.TablaHistorial));
     }
@@ -175,6 +177,7 @@ public class HerramientaMigradorTest
 
         Assert.DoesNotContain("0001", texto);
         Assert.DoesNotContain("0002", texto);
+        Assert.DoesNotContain("0003", texto);
     }
 
     [Fact]
