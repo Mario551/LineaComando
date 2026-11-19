@@ -4,27 +4,13 @@ using PER.Mensajeria.Core.Multimedia;
 
 namespace PER.Mensajeria.Builder.Multimedia;
 
-/// <summary>
-/// Procesador de resultados de los comandos que devuelven multimedia. El comando
-/// registra el procesador y devuelve una de las dos formas del contrato:
-/// <code>
-/// return ResultadoComando.Exito(new ResultadoMultimediaComando { … });
-/// // al registrar el comando
-/// .Resultado(new ProcesadorResultadoMultimediaComando())
-/// </code>
-/// La salida se guarda en un sobre JSON con la clase (<c>texto</c>, <c>resultado</c>
-/// o <c>respuesta</c>) y el esquema. La versión del procesador es fija; la evolución
-/// del contrato se expresa en <c>esquema</c>.
-/// </summary>
+/// <summary>Los comandos que devuelven multimedia lo registran con .Resultado(new ProcesadorResultadoMultimediaComando()).</summary>
 public sealed class ProcesadorResultadoMultimediaComando : IProcesadorResultadoComando
 {
-    /// <summary>Tipo con el que se registra el procesador en LineaComando.</summary>
     public const string TipoResultado = "per.mensajeria.multimedia";
 
-    /// <summary>Versión fija del procesador.</summary>
     public const int VersionResultado = 1;
 
-    /// <summary>Versión del sobre que entiende esta implementación.</summary>
     public const int EsquemaActual = 1;
 
     private const string ClaseTexto = "texto";
@@ -43,12 +29,6 @@ public sealed class ProcesadorResultadoMultimediaComando : IProcesadorResultadoC
 
     public string Formato => "json";
 
-    /// <summary>
-    /// Serializa un texto, un <see cref="ResultadoMultimediaComando"/> o una
-    /// <see cref="RespuestaMultimediaComando"/> dentro del sobre multimedia.
-    /// </summary>
-    /// <exception cref="ArgumentNullException">La salida es nula.</exception>
-    /// <exception cref="ArgumentException">La salida no es de un tipo admitido.</exception>
     public Task<string?> SerializarAsync(object? salida, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
@@ -94,12 +74,6 @@ public sealed class ProcesadorResultadoMultimediaComando : IProcesadorResultadoC
         return Task.FromResult<string?>(contenido);
     }
 
-    /// <summary>
-    /// Deserializa el sobre y devuelve el tipo original: <see cref="string"/>,
-    /// <see cref="ResultadoMultimediaComando"/> o <see cref="RespuestaMultimediaComando"/>.
-    /// </summary>
-    /// <exception cref="ArgumentException">El contenido está vacío.</exception>
-    /// <exception cref="InvalidOperationException">El sobre no es válido o su clase/esquema no se admite.</exception>
     public Task<object?> DeserializarAsync(string? contenido, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();

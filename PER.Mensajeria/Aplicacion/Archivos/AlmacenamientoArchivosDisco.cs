@@ -1,9 +1,6 @@
 namespace PER.Mensajeria.Aplicacion.Archivos;
 
-/// <summary>
-/// Implementacion opcional del almacenamiento en disco local. Guarda cada archivo en
-/// una subcarpeta por fecha y usa nombres seguros que no escapan de la ruta base.
-/// </summary>
+/// <summary>Subcarpeta por fecha; los nombres no escapan de la ruta base.</summary>
 public sealed class AlmacenamientoArchivosDisco : IAlmacenamientoArchivosMensajeria
 {
     public const string NombreAlmacenamiento = "disco";

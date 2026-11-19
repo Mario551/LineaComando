@@ -1,18 +1,12 @@
 namespace PER.Mensajeria.Core.Multimedia;
 
-/// <summary>
-/// Forma 2 de resultado multimedia: el host arma los mensajes y PER los envía tal
-/// cual. La IA solo ve <see cref="ResumenParaIA"/>.
-/// </summary>
+/// <summary>Forma 2: el host arma los mensajes y PER los envía tal cual; la IA solo ve ResumenParaIA.</summary>
 public sealed class RespuestaMultimediaComando
 {
-    /// <summary>Resumen que se muestra a la IA en lugar de los mensajes.</summary>
     public string ResumenParaIA { get; set; } = string.Empty;
 
-    /// <summary>Mensajes ya armados por el comando.</summary>
     public List<MensajeMultimediaComando> Mensajes { get; set; } = [];
 
-    /// <summary>Valida los datos mínimos de la respuesta.</summary>
     public void Validar()
     {
         if (Mensajes is null)

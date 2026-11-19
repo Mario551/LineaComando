@@ -49,9 +49,7 @@ public class AdaptadorMensajeSalidaInfobip : IAdaptadorMensajeSalidaInfobip
             return ResultadoAdaptacionInfobip.Fallo(errorComun);
         }
 
-        // Cuando el envío lleva plantilla, se usa siempre la estrategia de
-        // plantillas aunque el tipo original sea texto, botones, etc. El mensaje
-        // original sigue registrado y solo cambia la solicitud al canal.
+        // Con plantilla siempre se usa la estrategia de plantillas; el mensaje original no cambia.
         string tipoMensaje = mensaje.Plantilla is not null
             ? EstrategiaAdaptacionPlantillaInfobip.TipoMensaje
             : mensaje.Mensaje.TipoMensaje;

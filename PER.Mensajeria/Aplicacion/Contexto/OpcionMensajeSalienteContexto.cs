@@ -1,9 +1,6 @@
 namespace PER.Mensajeria.Aplicacion.Contexto;
 
-/// <summary>
-/// Una opcion de un mensaje interactivo saliente. En los botones
-/// <see cref="Seccion"/> es nula; en las listas lleva el titulo de su seccion.
-/// </summary>
+/// <summary>Seccion es nula en los botones.</summary>
 public class OpcionMensajeSalienteContexto
 {
     public int Orden { get; set; }

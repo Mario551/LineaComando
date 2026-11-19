@@ -4,10 +4,7 @@ using PER.Mensajeria.Entidad.Infobip.DAO;
 
 namespace PER.Mensajeria.Aplicacion.Infobip.Mapeo.Estrategias;
 
-/// <summary>
-/// Convierte las respuestas de boton y de lista de Infobip, ademas de las
-/// respuestas rapidas de plantilla (<c>BUTTON</c>).
-/// </summary>
+/// <summary>También las respuestas rápidas de plantilla (BUTTON).</summary>
 public class ConversionRespuestaInteractivaInfobip : IEstrategiaConversionMensajeInfobip
 {
     public IReadOnlyCollection<string> TiposInfobip { get; } =

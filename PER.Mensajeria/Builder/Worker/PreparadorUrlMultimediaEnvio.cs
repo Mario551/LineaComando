@@ -7,32 +7,22 @@ using PER.Mensajeria.Entidad.DTO;
 
 namespace PER.Mensajeria.Builder.Worker;
 
-/// <summary>
-/// Prepara las URL de los archivos multimedia justo antes de enviarlos. Valida la
-/// URL, su caducidad y el tamano permitido por WhatsApp y, opcionalmente, hace una
-/// peticion HEAD para comprobar que el recurso existe.
-/// </summary>
 public sealed class PreparadorUrlMultimediaEnvio : IPreparadorUrlMultimediaEnvio
 {
-    /// <summary>Nombre del cliente HTTP usado para comprobar las URL.</summary>
     public const string NombreClienteHttp = "per.mensajeria.multimedia.url";
 
-    /// <summary>Tiempo maximo de la comprobacion HEAD de una URL.</summary>
     public static readonly TimeSpan TiempoMaximoVerificacion = TimeSpan.FromSeconds(5);
 
-    /// <summary>Margen minimo que debe quedar de vigencia a una URL antes de usarla.</summary>
+    /// <summary>Vigencia mínima que debe quedarle a una URL para usarla.</summary>
     public static readonly TimeSpan MargenCaducidad = TimeSpan.FromMinutes(2);
 
-    /// <summary>Tamano maximo de una imagen para WhatsApp.</summary>
+    /// <summary>Límites de WhatsApp.</summary>
     public const long LimiteBytesImagen = 5L * 1024 * 1024;
 
-    /// <summary>Tamano maximo de un video para WhatsApp.</summary>
     public const long LimiteBytesVideo = 16L * 1024 * 1024;
 
-    /// <summary>Tamano maximo de un documento para WhatsApp.</summary>
     public const long LimiteBytesDocumento = 100L * 1024 * 1024;
 
-    /// <summary>Tamano maximo de un audio para WhatsApp.</summary>
     public const long LimiteBytesAudio = 16L * 1024 * 1024;
 
     private readonly IServiceScopeFactory serviceScopeFactory;
@@ -55,10 +45,7 @@ public sealed class PreparadorUrlMultimediaEnvio : IPreparadorUrlMultimediaEnvio
         this.timeProvider = timeProvider;
     }
 
-    /// <summary>
-    /// Indica si el mensaje puede requerir preparacion de URL. Incluye los tipos de
-    /// medio y cualquier mensaje que lleve archivos.
-    /// </summary>
+    /// <summary>Incluye cualquier mensaje que lleve archivos.</summary>
     public static bool EsMensajeConMultimedia(DTOEnvioMensajePendiente mensaje)
     {
         ArgumentNullException.ThrowIfNull(mensaje);

@@ -2,9 +2,6 @@ namespace PER.Mensajeria.Aplicacion.Contexto;
 
 using PER.Mensajeria.Core.Constante;
 
-/// <summary>
-/// Clase de contenido de un archivo a efectos de enviarlo a un modelo de IA.
-/// </summary>
 public enum ClaseContenidoArchivoIA
 {
     Imagen,
@@ -13,10 +10,6 @@ public enum ClaseContenidoArchivoIA
     Documento
 }
 
-/// <summary>
-/// Archivo que puede adjuntarse a una llamada a la IA junto con la clase de
-/// contenido que le corresponde.
-/// </summary>
 public sealed class AdjuntoEntradaIA
 {
     public required ArchivoMensajeContexto Archivo { get; init; }
@@ -24,21 +17,14 @@ public sealed class AdjuntoEntradaIA
     public required ClaseContenidoArchivoIA Clase { get; init; }
 }
 
-/// <summary>
-/// Decide que archivos del turno de llegada acompanan a cada entrada
-/// <c>mensaje_entrada</c>: solo los que tienen contenido descargado en memoria,
-/// cuyo tipo admite el modelo y que no superan el limite configurado.
-/// </summary>
+/// <summary>Solo archivos con contenido en memoria, de un tipo que admite el modelo y dentro del límite.</summary>
 public static class SeleccionAdjuntosEntradaIA
 {
     public const long TamanoMaximoBytesPorDefecto = 20L * 1024 * 1024;
 
     private const string TipoEntradaMensajeEntrada = "mensaje_entrada";
 
-    /// <summary>
-    /// Devuelve los archivos que acompanan a una entrada concreta. En turnos
-    /// posteriores al de llegada del archivo no se devuelve nada.
-    /// </summary>
+    /// <summary>En turnos posteriores al de llegada no devuelve nada.</summary>
     public static IReadOnlyList<AdjuntoEntradaIA> ObtenerDeEntrada(
         SolicitudIntencionContexto solicitud,
         MetadataEntradaContextoIA entrada,
@@ -80,10 +66,7 @@ public static class SeleccionAdjuntosEntradaIA
         return resultado;
     }
 
-    /// <summary>
-    /// Devuelve todos los archivos adjuntables del turno de llegada, sin
-    /// repetirlos, para los adaptadores que envian un unico bloque de contenido.
-    /// </summary>
+    /// <summary>Sin repetir, para los adaptadores que envían un único bloque de contenido.</summary>
     public static IReadOnlyList<AdjuntoEntradaIA> ObtenerDelTurno(
         SolicitudIntencionContexto solicitud,
         ICapacidadesModeloIA capacidades,
@@ -114,9 +97,6 @@ public static class SeleccionAdjuntosEntradaIA
         return resultado;
     }
 
-    /// <summary>
-    /// Determina la clase de contenido a partir del tipo MIME del archivo.
-    /// </summary>
     public static ClaseContenidoArchivoIA? ObtenerClaseContenido(string? tipoContenido)
     {
         if (string.IsNullOrWhiteSpace(tipoContenido))
@@ -213,9 +193,6 @@ public static class SeleccionAdjuntosEntradaIA
         };
     }
 
-    /// <summary>
-    /// Indica si el modelo admite como entrada la clase de contenido indicada.
-    /// </summary>
     public static bool Admite(
         ICapacidadesModeloIA capacidades,
         ClaseContenidoArchivoIA clase)

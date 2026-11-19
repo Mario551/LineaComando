@@ -69,9 +69,7 @@ public class OrquestadorContextoWorker : BackgroundService
 
         List<EventoMensajeriaPendiente> eventosPendientes = await cargarEventosMensajeriaPendientesAplicacion.EjecutarAsync(cancellationToken);
 
-        // Se entregan directamente al orquestador en bloque, antes de empezar a consumir la
-        // cola viva, para que un lote interrumpido se reconstruya completo y se atienda
-        // antes que los eventos que lleguen durante el arranque.
+        // Directo al orquestador y antes de la cola viva, para que un lote interrumpido se atienda primero y completo.
         await orquestadorContextoServicio.EncolarRehidratadosAsync(
             eventosPendientes.Select(ConvertirEvento).ToList(),
             cancellationToken);

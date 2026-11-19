@@ -5,10 +5,7 @@ using PER.Mensajeria.Datos.Infobip.Migraciones;
 
 namespace PER.Mensajeria.Datos.Migraciones;
 
-/// <summary>
-/// Aplica y consulta las migraciones de mensajeria por codigo. La usan las pruebas y la
-/// verificacion del arranque; comparte la configuracion con el bundle (<see cref="OpcionesContextoMigracion"/>).
-/// </summary>
+/// <summary>La usan las pruebas y la verificación del arranque, con la misma configuración que el bundle.</summary>
 public sealed class MigradorMensajeria
 {
     public async Task MigrarAsync(
@@ -42,10 +39,7 @@ public sealed class MigradorMensajeria
         await contextoInfobip.Database.MigrateAsync(cancellationToken);
     }
 
-    /// <summary>
-    /// Aplica las migraciones de un componente hasta <paramref name="migracionDestino"/> (incluida).
-    /// El nombre no lleva el prefijo de fecha, por ejemplo <c>0000_Inicial</c>.
-    /// </summary>
+    /// <summary>Incluida la de destino, cuyo nombre va sin prefijo de fecha (p. ej. 0000_Inicial).</summary>
     public async Task MigrarHastaAsync(
         MotorBaseDatosMigracion motor,
         string cadenaConexion,
@@ -83,11 +77,7 @@ public sealed class MigradorMensajeria
         await contexto.GetService<IMigrator>().MigrateAsync(idCompleto, cancellationToken);
     }
 
-    /// <summary>
-    /// Devuelve los nombres, sin prefijo de fecha y en orden, de las migraciones que
-    /// existen en el ensamblado para el componente indicado. No abre conexion ni
-    /// consulta el historial: sirve para que las pruebas no fijen la lista a mano.
-    /// </summary>
+    /// <summary>Sin prefijo de fecha y sin conectar, para que las pruebas no fijen la lista a mano.</summary>
     public IReadOnlyList<string> ObtenerMigraciones(
         MotorBaseDatosMigracion motor,
         ComponenteMigracion componente)

@@ -10,8 +10,7 @@ public class DAOArchivoMensaje
     public string UbicacionArchivo { get; set; } = string.Empty;
     public string ProveedorAlmacenamiento { get; set; } = string.Empty;
     public string? IdentificadorExternoArchivo { get; set; }
-    // Debe coincidir con EstadoPreparacionArchivoConstante.NoRequerido; Entidad no
-    // referencia Core. Evita enviar la cadena vacia al insertar archivos salientes.
+    // Igual que EstadoPreparacionArchivoConstante.NoRequerido (Entidad no referencia Core); evita insertar cadena vacía.
     public string IDEstadoPreparacionArchivo { get; set; } = "no_requerido";
     public string? UbicacionOrigen { get; set; }
     public int IntentosPreparacion { get; set; }

@@ -2,12 +2,7 @@ using PER.Mensajeria.Core.Constante;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Renderizado.Estrategias;
 
-/// <summary>
-/// Tipos que llevan un archivo adjunto (imagen, video, audio y documento). El
-/// texto describe cada adjunto para que la IA sepa que existio aunque el pie
-/// este vacio, e indica si el modelo configurado no admite ese tipo de medio.
-/// El pie del mensaje se conserva una sola vez al final.
-/// </summary>
+/// <summary>Describe cada adjunto aunque el pie esté vacío e indica si el modelo no admite ese medio.</summary>
 public sealed class EstrategiaRenderizadoMediosMensajeContexto :
     IEstrategiaRenderizadoMensajeContexto
 {

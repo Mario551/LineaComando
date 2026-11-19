@@ -2,11 +2,7 @@ using PER.Mensajeria.Datos.Migraciones;
 
 namespace PER.Mensajeria.Datos.Esquema;
 
-/// <summary>
-/// Verificacion del arranque: no crea tablas. Comprueba que el esquema ya tenga
-/// aplicadas todas las migraciones del nucleo y de cada modulo registrado; si falta
-/// alguna, aborta indicando como aplicar las migraciones.
-/// </summary>
+/// <summary>No crea tablas: aborta si faltan migraciones del núcleo o de algún módulo.</summary>
 public class InicializadorEsquemaMensajeriaCompuesto : IInicializadorEsquemaMensajeria
 {
     private const string NombreComponenteMensajeria = "mensajeria";

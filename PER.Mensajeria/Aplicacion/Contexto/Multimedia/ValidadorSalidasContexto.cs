@@ -4,18 +4,11 @@ using PER.Mensajeria.Core.Multimedia;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Multimedia;
 
-/// <summary>
-/// Valida que los identificadores multimedia que elige la IA existan en los
-/// resultados de comando de la linea actual, sigan vigentes y no superen el
-/// maximo por respuesta. Los mensajes validos se transforman en mensajes
-/// salientes con la referencia del elemento, nunca con una URL.
-/// </summary>
+/// <summary>Los mensajes válidos llevan la referencia del elemento, nunca la URL.</summary>
 public sealed class ValidadorSalidasContexto : IValidadorSalidasContexto
 {
-    /// <summary>Tipo de la entrada que guarda el resultado de un comando.</summary>
     public const string TipoEntradaResultadoComando = "resultado_comando";
 
-    /// <summary>Longitud maxima del pie de un mensaje multimedia.</summary>
     public const int LongitudMaximaPie = 1024;
 
     private const string TipoMensajeMultimedia =
@@ -98,11 +91,7 @@ public sealed class ValidadorSalidasContexto : IValidadorSalidasContexto
         return ResultadoValidacionSalidasContexto.Valido(transformados);
     }
 
-    /// <summary>
-    /// Arma el pie con el texto del host y despues el comentario de la IA, separados
-    /// por un salto de linea. Si supera <see cref="LongitudMaximaPie"/>, se recorta
-    /// solo el comentario de la IA.
-    /// </summary>
+    /// <summary>Pie del host y después comentario de la IA; si se pasa de LongitudMaximaPie solo se recorta el comentario.</summary>
     public static string? ArmarPie(string? pieHost, string? comentario)
     {
         bool hayHost = !string.IsNullOrWhiteSpace(pieHost);
@@ -176,10 +165,7 @@ public sealed class ValidadorSalidasContexto : IValidadorSalidasContexto
         };
     }
 
-    /// <summary>
-    /// Indexa los elementos de los resultados de forma 1 de la linea actual. Con
-    /// identificadores repetidos gana el resultado mas reciente.
-    /// </summary>
+    /// <summary>Con identificadores repetidos gana el resultado más reciente.</summary>
     private static Dictionary<string, ElementoEncontrado> IndexarElementos(
         IReadOnlyList<MetadataEntradaContextoIA> entradasContexto)
     {

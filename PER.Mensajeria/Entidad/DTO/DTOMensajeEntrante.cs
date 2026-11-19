@@ -22,9 +22,6 @@ public class DTOMensajeEntrante
     public DTOPermisoLlamadaMensaje? PermisoLlamada { get; set; }
     public DTOAutenticacionMensaje? Autenticacion { get; set; }
 
-    /// <summary>
-    /// Datos del proveedor en orden de aparicion. Solo los rellena la conversion de
-    /// mensajes no soportados.
-    /// </summary>
+    /// <summary>Solo los rellena la conversión de mensajes no soportados.</summary>
     public List<DTODatoProveedor> DatosProveedor { get; set; } = [];
 }

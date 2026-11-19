@@ -4,9 +4,6 @@ using PER.Mensajeria.Entidad.Infobip.DTO;
 
 namespace PER.Mensajeria.API.Infobip;
 
-/// <summary>
-/// Mensajes con un unico archivo multimedia.
-/// </summary>
 public sealed class EstrategiaAdaptacionMedioInfobip :
     IEstrategiaAdaptacionSalidaInfobip
 {

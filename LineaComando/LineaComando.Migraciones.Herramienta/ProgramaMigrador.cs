@@ -4,30 +4,18 @@ using PER.Comandos.LineaComandos.Migraciones;
 
 namespace PER.Comandos.LineaComandos.Migraciones.Herramienta;
 
-/// <summary>
-/// Lógica de <c>lineacomando-migrador</c>, independiente de la consola para poder probarla
-/// con cualquier <see cref="TextWriter"/>.
-/// </summary>
 public static class ProgramaMigrador
 {
-    /// <summary>Código de salida: la operación terminó correctamente.</summary>
     public const int CodigoCorrecto = 0;
 
-    /// <summary>Código de salida: la migración falló.</summary>
     public const int CodigoMigracionFallida = 1;
 
-    /// <summary>Código de salida: los argumentos no son válidos.</summary>
     public const int CodigoArgumentosInvalidos = 2;
 
-    /// <summary>Código de salida: con <c>--verificar</c>, hay migraciones pendientes.</summary>
     public const int CodigoHayPendientes = 3;
 
     private static readonly string[] ClavesSensibles = ["Password", "Pwd"];
 
-    /// <summary>
-    /// Ejecuta la herramienta con los argumentos indicados, escribiendo los mensajes
-    /// normales en <paramref name="salida"/> y los errores en <paramref name="error"/>.
-    /// </summary>
     public static async Task<int> EjecutarAsync(
         string[] args,
         TextWriter salida,
@@ -183,10 +171,6 @@ public static class ProgramaMigrador
         return mensaje;
     }
 
-    /// <summary>
-    /// Elimina de un mensaje la cadena de conexión y su contraseña, para que nunca
-    /// aparezcan en la salida de la herramienta.
-    /// </summary>
     internal static string Sanitizar(string? mensaje, string cadenaConexion)
     {
         if (string.IsNullOrEmpty(mensaje))
@@ -201,8 +185,7 @@ public static class ProgramaMigrador
         {
             var valor = ObtenerValorClave(cadenaConexion, clave);
 
-            // Los valores muy cortos producirían sustituciones que destrozarían el mensaje;
-            // aun así la cadena completa ya se ha sustituido más arriba.
+            // Valores muy cortos destrozarían el mensaje; la cadena completa ya se sustituyó arriba.
             if (valor is { Length: >= 4 })
                 resultado = resultado.Replace(valor, "***", StringComparison.Ordinal);
         }

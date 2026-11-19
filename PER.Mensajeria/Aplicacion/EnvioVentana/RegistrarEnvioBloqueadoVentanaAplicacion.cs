@@ -10,11 +10,7 @@ using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.DTO;
 
-/// <summary>
-/// Marca como <c>bloqueado_ventana</c> un envio que no puede entregarse porque la
-/// ventana de 24 h de WhatsApp esta cerrada y registra la notificacion al
-/// administrador. El envio bloqueado no se vuelve a encolar ni a reintentar.
-/// </summary>
+/// <summary>El envío bloqueado no se vuelve a encolar ni a reintentar.</summary>
 public interface IRegistrarEnvioBloqueadoVentanaAplicacion
 {
     Task<ResultadoRegistroEnvioBloqueadoVentana> EjecutarAsync(
@@ -23,25 +19,18 @@ public interface IRegistrarEnvioBloqueadoVentanaAplicacion
         CancellationToken cancellationToken);
 }
 
-/// <summary>Resultado de registrar un envio bloqueado por la ventana.</summary>
 public sealed class ResultadoRegistroEnvioBloqueadoVentana
 {
-    /// <summary>El envio ya no estaba pendiente y no se modifico.</summary>
+    /// <summary>Ya no estaba pendiente; no se modificó.</summary>
     public bool YaResuelto { get; init; }
 }
 
-/// <summary>
-/// Implementacion por defecto del bloqueo: mientras no exista una plantilla que
-/// permita escribir fuera de la ventana, el envio queda bloqueado y se notifica.
-/// </summary>
 public sealed class RegistrarEnvioBloqueadoVentanaAplicacion
     : IRegistrarEnvioBloqueadoVentanaAplicacion
 {
-    /// <summary>Motivo que se guarda en el envio bloqueado.</summary>
     public const string ErrorBloqueadoVentana =
         "No se envió el mensaje: la ventana de 24 h de WhatsApp está cerrada.";
 
-    /// <summary>Longitud maxima del extracto del contenido en la notificacion.</summary>
     public const int LongitudMaximaExtracto = 200;
 
     private readonly IUnitOfWork unitOfWork;

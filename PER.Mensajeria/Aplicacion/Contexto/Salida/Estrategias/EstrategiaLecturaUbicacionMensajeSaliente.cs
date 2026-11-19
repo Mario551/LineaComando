@@ -4,13 +4,7 @@ using PER.Mensajeria.Core.Constante;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Salida.Estrategias;
 
-/// <summary>
-/// Protocolo de las ubicaciones. Acepta el formato nuevo
-/// (<c>latitud</c>/<c>longitud</c>/<c>nombre</c>/<c>direccion</c>) y el actual
-/// (<c>contenido</c> con un JSON <c>latitude</c>/<c>longitude</c>/<c>name</c>/<c>address</c>).
-/// Siempre guarda en <see cref="MensajeSalienteContexto.Contenido"/> el JSON que
-/// espera el adaptador de Infobip.
-/// </summary>
+/// <summary>Acepta latitud/longitud/nombre/direccion o contenido con el JSON de Infobip; siempre guarda ese JSON.</summary>
 public sealed class EstrategiaLecturaUbicacionMensajeSaliente :
     IEstrategiaLecturaMensajeSaliente
 {

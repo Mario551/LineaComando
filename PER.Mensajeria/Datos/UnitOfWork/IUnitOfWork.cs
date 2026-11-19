@@ -68,22 +68,17 @@ public interface IUnitOfWork
     Task CommitTransactionAsync(CancellationToken cancellationToken);
     Task RollbackTransactionAsync(CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Crea un punto de guardado dentro de la transaccion activa. Los
-    /// repositorios sin transaccion pueden ignorarlo.
-    /// </summary>
+    /// <summary>Los repositorios sin transacción pueden ignorarlo.</summary>
     Task CrearPuntoGuardadoAsync(string nombre, CancellationToken cancellationToken)
     {
         return Task.CompletedTask;
     }
 
-    /// <summary>Revierte los cambios posteriores al punto de guardado indicado.</summary>
     Task RevertirAPuntoGuardadoAsync(string nombre, CancellationToken cancellationToken)
     {
         return Task.CompletedTask;
     }
 
-    /// <summary>Libera el punto de guardado indicado.</summary>
     Task LiberarPuntoGuardadoAsync(string nombre, CancellationToken cancellationToken)
     {
         return Task.CompletedTask;

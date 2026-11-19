@@ -4,9 +4,6 @@ using PER.Mensajeria.Entidad.Infobip.DAO;
 
 namespace PER.Mensajeria.Aplicacion.Infobip.Mapeo.Estrategias;
 
-/// <summary>
-/// Convierte la respuesta del usuario a una solicitud de permiso de llamada.
-/// </summary>
 public class ConversionPermisoLlamadaInfobip : IEstrategiaConversionMensajeInfobip
 {
     public IReadOnlyCollection<string> TiposInfobip { get; } =

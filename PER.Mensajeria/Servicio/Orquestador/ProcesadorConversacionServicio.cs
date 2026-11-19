@@ -91,11 +91,7 @@ internal sealed class ProcesadorConversacionServicio
         }
     }
 
-    /// <summary>
-    /// Anade varios eventos de una misma conversacion bajo el mismo bloqueo y notifica el
-    /// cambio una sola vez, despues de haberlos depositado todos. Asi el procesador no
-    /// puede extraer un lote a medias mientras se reconstruye el estado de arranque.
-    /// </summary>
+    /// <summary>Notifica una sola vez tras depositarlos todos, para que no se extraiga un lote a medias.</summary>
     public bool IntentarEncolarVarios(IReadOnlyList<EventoMensajeriaEntrada> eventosMensajeria)
     {
         ArgumentNullException.ThrowIfNull(eventosMensajeria);

@@ -5,10 +5,7 @@ using PER.Mensajeria.Entidad.Infobip.DAO;
 
 namespace PER.Mensajeria.Aplicacion.Infobip.Mapeo.Estrategias;
 
-/// <summary>
-/// Convierte una confirmacion de pago interactiva de Infobip. El importe se calcula
-/// con la convencion de Meta: <c>Value / Offset</c>.
-/// </summary>
+/// <summary>Importe con la convención de Meta: Value / Offset.</summary>
 public class ConversionConfirmacionPagoInfobip : IEstrategiaConversionMensajeInfobip
 {
     public IReadOnlyCollection<string> TiposInfobip { get; } =

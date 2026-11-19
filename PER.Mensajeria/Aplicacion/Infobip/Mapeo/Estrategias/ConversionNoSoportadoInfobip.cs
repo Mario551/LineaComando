@@ -4,11 +4,7 @@ using PER.Mensajeria.Entidad.Infobip.DAO;
 
 namespace PER.Mensajeria.Aplicacion.Infobip.Mapeo.Estrategias;
 
-/// <summary>
-/// Conversion por defecto: produce un mensaje generico <c>no_soportado</c> con un
-/// aviso legible y los datos del proveedor que necesita la notificacion al
-/// administrador.
-/// </summary>
+/// <summary>Estrategia por defecto: produce no_soportado con los datos que necesita la notificación al administrador.</summary>
 public class ConversionNoSoportadoInfobip : IEstrategiaConversionMensajeInfobip
 {
     public const string TipoMensaje = "no_soportado";
@@ -87,11 +83,7 @@ public class ConversionNoSoportadoInfobip : IEstrategiaConversionMensajeInfobip
         return datos;
     }
 
-    /// <summary>
-    /// Convierte en <c>no_soportado</c> un mensaje cuyo tipo generico el host
-    /// desactivo por configuracion. Conserva solo los datos del proveedor; los
-    /// datos propios del tipo (pedido, contactos, etc.) se descartan.
-    /// </summary>
+    /// <summary>Solo conserva los datos del proveedor; los propios del tipo se descartan.</summary>
     public static ResultadoConversionMensajeEntranteInfobip ConvertirTipoDesactivado(
         WebhookReceiptInfobip recepcion,
         string tipoGenerico)

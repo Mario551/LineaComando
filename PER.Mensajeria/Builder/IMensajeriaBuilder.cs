@@ -38,23 +38,7 @@ public interface IMensajeriaBuilder
     IMensajeriaBuilder ConfigurarNotificacionAdministrador(
         ConfiguracionNotificacionAdministrador configuracion);
 
-    /// <summary>
-    /// Configura la plantilla que se envia cuando la ventana de 24 h de WhatsApp
-    /// esta cerrada. Sin esta configuracion, el envio sigue quedando
-    /// <c>bloqueado_ventana</c>.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// La plantilla debe estar aprobada por Meta en la cuenta de Infobip. Los
-    /// marcadores del cuerpo no pueden contener saltos de linea: se limpian antes
-    /// de construir la solicitud.
-    /// </para>
-    /// <para>
-    /// Solo se envia una plantilla por conversacion cerrada, porque su objetivo
-    /// es reabrir la conversacion. Los demas mensajes de la misma respuesta
-    /// quedan <c>bloqueado_ventana</c> hasta que el cliente responda.
-    /// </para>
-    /// </remarks>
+    /// <summary>Plantilla que se envía con la ventana de 24 h cerrada; sin ella el envío queda bloqueado_ventana.</summary>
     IMensajeriaBuilder ConfigurarPlantillaFueraDeVentana(
         ConfiguracionPlantillaFueraDeVentana configuracion);
     IMensajeriaBuilder ConfigurarPreparacionArchivos(

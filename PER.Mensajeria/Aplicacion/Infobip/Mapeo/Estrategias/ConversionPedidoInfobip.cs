@@ -4,10 +4,7 @@ using PER.Mensajeria.Entidad.Infobip.DAO;
 
 namespace PER.Mensajeria.Aplicacion.Infobip.Mapeo.Estrategias;
 
-/// <summary>
-/// Convierte un mensaje <c>ORDER</c> de Infobip en un pedido generico con sus
-/// productos ordenados por el indice que envia el proveedor.
-/// </summary>
+/// <summary>Productos ordenados por el índice del proveedor.</summary>
 public class ConversionPedidoInfobip : IEstrategiaConversionMensajeInfobip
 {
     public IReadOnlyCollection<string> TiposInfobip { get; } = ["ORDER"];

@@ -3,9 +3,6 @@ using PER.Mensajeria.Entidad.DTO;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Renderizado.Estrategias;
 
-/// <summary>
-/// Aplana los campos de un formulario como <c>ruta = valor</c>.
-/// </summary>
 public sealed class EstrategiaRenderizadoFormularioMensajeContexto :
     IEstrategiaRenderizadoMensajeContexto
 {

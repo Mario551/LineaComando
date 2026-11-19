@@ -5,10 +5,6 @@ using Microsoft.EntityFrameworkCore.Update;
 
 namespace PER.Mensajeria.Datos.Migraciones;
 
-/// <summary>
-/// Generador SQL de SQL Server que inyecta el esquema del contexto en las operaciones
-/// de una migracion generada sin esquema.
-/// </summary>
 public sealed class GeneradorSqlMigracionSqlServer : SqlServerMigrationsSqlGenerator
 {
     public GeneradorSqlMigracionSqlServer(
@@ -42,9 +38,7 @@ public sealed class GeneradorSqlMigracionSqlServer : SqlServerMigrationsSqlGener
             esquema,
             out IReadOnlyList<MigrationOperation> calificadas);
 
-        // Las operaciones InsertData se resuelven contra el modelo por nombre de tabla y
-        // esquema. El modelo objetivo de la migracion se genero sin esquema, asi que se
-        // usa el modelo del contexto actual, que ya tiene el esquema del destino.
+        // InsertData se resuelve por tabla y esquema; el modelo de la migración no tiene esquema, así que se usa el del contexto.
         IModel? modelo = Dependencies.CurrentContext.Context.Model;
         return base.Generate(calificadas, modelo, options);
     }

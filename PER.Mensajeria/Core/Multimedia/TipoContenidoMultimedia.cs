@@ -3,11 +3,7 @@ using PER.Mensajeria.Core.Constante;
 
 namespace PER.Mensajeria.Core.Multimedia;
 
-/// <summary>
-/// Tipo cerrado de contenido multimedia que un comando puede devolver. No se
-/// representa con una cadena abierta para que el host y PER compartan exactamente
-/// los mismos tipos admitidos.
-/// </summary>
+/// <summary>Tipo cerrado para que host y PER compartan los mismos tipos admitidos.</summary>
 [JsonConverter(typeof(TipoContenidoMultimediaJsonConverter))]
 public sealed class TipoContenidoMultimedia : IEquatable<TipoContenidoMultimedia>
 {
@@ -25,13 +21,11 @@ public sealed class TipoContenidoMultimedia : IEquatable<TipoContenidoMultimedia
         Extension = extension;
     }
 
-    /// <summary>MIME que se persiste y se usa en los mensajes.</summary>
     public string Mime { get; }
 
-    /// <summary>Tipo de mensaje de <see cref="PER.Mensajeria.Core.Constante.TipoMensajeConstante"/>.</summary>
     public string TipoMensaje { get; }
 
-    /// <summary>Extension de archivo sin punto (por ejemplo, <c>mp4</c>).</summary>
+    /// <summary>Sin punto, por ejemplo mp4.</summary>
     public string Extension { get; }
 
     public static TipoContenidoMultimedia ImagenJpeg { get; } =
@@ -70,7 +64,6 @@ public sealed class TipoContenidoMultimedia : IEquatable<TipoContenidoMultimedia
     public static TipoContenidoMultimedia DocumentoTexto { get; } =
         new("text/plain", TipoMensajeConstante.Documento, "txt");
 
-    /// <summary>Todos los tipos admitidos, en el orden en que se declaran.</summary>
     public static IReadOnlyList<TipoContenidoMultimedia> Todos { get; } =
     [
         ImagenJpeg,
@@ -84,8 +77,6 @@ public sealed class TipoContenidoMultimedia : IEquatable<TipoContenidoMultimedia
         DocumentoTexto
     ];
 
-    /// <summary>Devuelve el tipo asociado al MIME indicado.</summary>
-    /// <exception cref="ArgumentException">El MIME no está entre los tipos admitidos.</exception>
     public static TipoContenidoMultimedia DesdeMime(string mime)
     {
         if (TryDesdeMime(mime, out TipoContenidoMultimedia? tipo))
@@ -98,7 +89,6 @@ public sealed class TipoContenidoMultimedia : IEquatable<TipoContenidoMultimedia
             nameof(mime));
     }
 
-    /// <summary>Intenta obtener el tipo asociado al MIME indicado.</summary>
     public static bool TryDesdeMime(string? mime, out TipoContenidoMultimedia? tipo)
     {
         if (string.IsNullOrWhiteSpace(mime))

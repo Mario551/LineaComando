@@ -3,10 +3,6 @@ using PER.Mensajeria.Datos.Migraciones;
 
 namespace PER.Mensajeria.Datos.Infobip.Esquema;
 
-/// <summary>
-/// Modulo Infobip del arranque: no crea tablas, solo informa de las migraciones
-/// de Infobip que faltan en el esquema.
-/// </summary>
 public sealed class InicializadorModuloEsquemaInfobip :
     IInicializadorModuloEsquemaMensajeria
 {

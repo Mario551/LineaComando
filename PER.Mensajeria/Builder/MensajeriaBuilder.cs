@@ -641,11 +641,6 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         return leido;
     }
 
-    /// <summary>
-    /// Registra la obtencion de archivos de un canal como un servicio mas de
-    /// <see cref="IObtencionArchivoCanal"/>. Varios canales comparten el mismo tipo de
-    /// servicio, por lo que solo se evita duplicar la misma implementacion.
-    /// </summary>
     private void AgregarObtencionArchivo<TImplementacion>()
         where TImplementacion : class, IObtencionArchivoCanal
     {
@@ -763,12 +758,7 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         }
     }
 
-    /// <summary>
-    /// Registra un unico <see cref="MensajeriaContextoDB"/>. Si ya habia uno (por ejemplo,
-    /// porque el host llamo dos veces a <c>UsarPostgreSQL</c>/<c>UsarSqlServer</c>), quita
-    /// todo lo que registro <c>AddDbContext</c> antes de volver a registrarlo, de modo que
-    /// solo quede la ultima configuracion.
-    /// </summary>
+    /// <summary>Si ya había uno, quita lo que registró AddDbContext para que solo quede la última configuración.</summary>
     private void RegistrarContexto(Action<DbContextOptionsBuilder> configurarOpciones)
     {
         RemoverServicios<MensajeriaContextoDB>();
@@ -788,8 +778,7 @@ public class MensajeriaBuilder : IMensajeriaBuilder
 
         servicios.AddDbContext<MensajeriaContextoDB>(configurarOpciones);
 
-        // AddDbContext anade un DbContextOptions no generico por cada registro y no lo
-        // reemplaza; se recuerda el de este contexto para quitarlo en la proxima llamada.
+        // AddDbContext añade un DbContextOptions no genérico por registro y no lo reemplaza.
         foreach (ServiceDescriptor descriptor in servicios)
         {
             if (descriptor.ServiceType == typeof(DbContextOptions)

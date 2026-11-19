@@ -2,11 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace PER.Mensajeria.Entidad.DTO.IntencionOpenCode;
 
-/// <summary>
-/// Parte de entrada de un mensaje de OpenCode. Para texto se envia
-/// <c>type=text</c> con <c>text</c>; para medios se envia <c>type=file</c> con
-/// <c>mime</c>, <c>url</c> (data URL) y <c>filename</c>.
-/// </summary>
+/// <summary>Texto: type=text; medios: type=file con mime, url (data URL) y filename.</summary>
 public class DTOOpenCodeParteEntrada
 {
     [JsonPropertyName("type")]

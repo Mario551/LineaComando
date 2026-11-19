@@ -4,9 +4,6 @@ using PER.Mensajeria.Entidad.Infobip.DTO;
 
 namespace PER.Mensajeria.API.Infobip;
 
-/// <summary>
-/// Mensajes interactivos con una lista de opciones agrupadas en secciones.
-/// </summary>
 public sealed class EstrategiaAdaptacionListaInfobip :
     IEstrategiaAdaptacionSalidaInfobip
 {

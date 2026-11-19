@@ -2,10 +2,6 @@ using PER.Mensajeria.Aplicacion.Contexto;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Salida;
 
-/// <summary>
-/// Resultado de leer la respuesta terminal completa: los mensajes validos en el
-/// orden recibido y los errores de los elementos invalidos.
-/// </summary>
 public sealed class ResultadoLecturaMensajesSalientes
 {
     public ResultadoLecturaMensajesSalientes(

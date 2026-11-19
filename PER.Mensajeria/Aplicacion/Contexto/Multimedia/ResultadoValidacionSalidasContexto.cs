@@ -1,9 +1,5 @@
 namespace PER.Mensajeria.Aplicacion.Contexto.Multimedia;
 
-/// <summary>
-/// Resultado de validar las salidas multimedia contra el contexto: los mensajes
-/// listos para registrar o los errores legibles por la IA que las invalidan.
-/// </summary>
 public sealed class ResultadoValidacionSalidasContexto
 {
     private static readonly string[] SinErrores = [];
@@ -16,10 +12,8 @@ public sealed class ResultadoValidacionSalidasContexto
         Errores = errores;
     }
 
-    /// <summary>Mensajes de la respuesta; los multimedia ya transformados si es valida.</summary>
     public IReadOnlyList<MensajeSalienteContexto> Mensajes { get; }
 
-    /// <summary>Errores que invalidan la respuesta, con la posicion del mensaje.</summary>
     public IReadOnlyList<string> Errores { get; }
 
     public bool Exitoso => Errores.Count == 0;

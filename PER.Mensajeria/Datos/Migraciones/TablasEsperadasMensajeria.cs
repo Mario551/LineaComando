@@ -1,10 +1,6 @@
 namespace PER.Mensajeria.Datos.Migraciones;
 
-/// <summary>
-/// Listas de tablas que crean los inicializadores actuales. Se copian aqui para que
-/// sigan disponibles cuando esos inicializadores desaparezcan y para que el repositorio
-/// de historial pueda detectar una base creada antes de las migraciones.
-/// </summary>
+/// <summary>Copia de las tablas que crean los inicializadores v0, para detectar una base anterior a las migraciones.</summary>
 public static class TablasEsperadasMensajeria
 {
     public static readonly IReadOnlyList<string> Nucleo =

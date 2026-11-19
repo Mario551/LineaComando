@@ -2,19 +2,11 @@ using PER.Mensajeria.Core.Constante;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Salida;
 
-/// <summary>
-/// Tipos de mensaje de salida que el host decide desactivar. Un tipo desactivado
-/// deja de estar entre los tipos disponibles del lector y la IA recibe el error
-/// de tipo no disponible si intenta usarlo.
-/// </summary>
+/// <summary>Un tipo desactivado deja de estar disponible para la IA.</summary>
 public sealed class ConfiguracionTiposMensajeSalida
 {
     private HashSet<string> desactivados = new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// Tipos de salida desactivados. Se compara de forma ordinal y esta vacio por
-    /// defecto, de modo que todos los tipos con estrategia estan activos.
-    /// </summary>
     public HashSet<string> Desactivados
     {
         get => desactivados;

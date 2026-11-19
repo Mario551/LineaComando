@@ -2,9 +2,6 @@ using System.Text.Json;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Salida;
 
-/// <summary>
-/// Lecturas tolerantes de las propiedades de un elemento de <c>mensajes[]</c>.
-/// </summary>
 internal static class JsonMensajeSaliente
 {
     public static string? LeerTexto(JsonElement elemento, string propiedad)

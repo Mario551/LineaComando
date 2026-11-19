@@ -4,9 +4,6 @@ using PER.Mensajeria.Entidad.Infobip.DTO;
 
 namespace PER.Mensajeria.API.Infobip;
 
-/// <summary>
-/// Mensajes que comparten uno o varios contactos.
-/// </summary>
 public sealed class EstrategiaAdaptacionContactoInfobip :
     IEstrategiaAdaptacionSalidaInfobip
 {

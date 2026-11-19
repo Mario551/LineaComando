@@ -1,10 +1,5 @@
 namespace PER.Mensajeria.Aplicacion.Contexto.IntencionOpenRouter;
 
-/// <summary>
-/// Configuracion comun de cualquier modelo servido por OpenRouter. Las
-/// configuraciones concretas fijan el modelo, el proveedor y las capacidades
-/// por defecto; el host puede sobrescribirlas al registrar el modelo.
-/// </summary>
 public abstract class ConfiguracionModeloOpenRouter
 {
     protected ConfiguracionModeloOpenRouter(
@@ -36,29 +31,13 @@ public abstract class ConfiguracionModeloOpenRouter
     public bool? ExcluirRazonamiento { get; set; }
     public int MaximoLlamadasCompactacion { get; set; } = 32;
 
-    /// <summary>
-    /// Tamano maximo del contenido de un archivo para adjuntarlo a la IA. Los
-    /// archivos mayores se omiten y se registran en el log.
-    /// </summary>
     public long TamanoMaximoBytesIA { get; set; } = SeleccionAdjuntosEntradaIA.TamanoMaximoBytesPorDefecto;
 
-    /// <summary>
-    /// Tipos de contenido que el modelo acepta como entrada. El texto siempre
-    /// esta soportado; el host puede ajustar estos valores al configurar el
-    /// modelo.
-    /// </summary>
     public CapacidadesModeloIA Capacidades { get; } = new();
 
-    /// <summary>
-    /// Indica si la solicitud con tools debe fijar parallel_tool_calls=false.
-    /// Se desactiva para los modelos cuyo proveedor no admite el parametro.
-    /// </summary>
+    /// <summary>Se desactiva si el proveedor no admite parallel_tool_calls.</summary>
     public bool EnviarLlamadasHerramientasParalelas { get; set; } = true;
 
-    /// <summary>
-    /// Indica si la solicitud con tools debe fijar response_format=json_object.
-    /// Algunos modelos dejan de emitir tool_calls nativas cuando se fuerza el
-    /// formato JSON, por lo que se desactiva solo en ese caso.
-    /// </summary>
+    /// <summary>Se desactiva en modelos que con json_object dejan de emitir tool_calls nativas.</summary>
     public bool EnviarFormatoRespuestaJsonConHerramientas { get; set; } = true;
 }

@@ -3,18 +3,12 @@ using PER.Mensajeria.Aplicacion.Contexto;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Salida.Estrategias;
 
-/// <summary>
-/// Protocolo de los mensajes que eligen un elemento multimedia devuelto por un
-/// comando. Aqui solo se valida la forma; la validacion contra el contexto de la
-/// conversacion la hace el motor.
-/// </summary>
+/// <summary>Solo valida la forma; la validación contra el contexto la hace el motor.</summary>
 public sealed class EstrategiaLecturaMultimediaMensajeSaliente :
     IEstrategiaLecturaMensajeSaliente
 {
-    /// <summary>Tipo de mensaje de salida que representa una eleccion multimedia.</summary>
     public const string TipoMensajeMultimedia = "multimedia";
 
-    /// <summary>Longitud maxima del comentario que acompana al medio.</summary>
     public const int LongitudMaximaComentario = 1024;
 
     public string TipoMensaje => TipoMensajeMultimedia;

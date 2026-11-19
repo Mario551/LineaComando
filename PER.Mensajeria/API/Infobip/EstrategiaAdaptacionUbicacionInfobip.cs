@@ -5,9 +5,6 @@ using PER.Mensajeria.Entidad.Infobip.DTO;
 
 namespace PER.Mensajeria.API.Infobip;
 
-/// <summary>
-/// Mensajes de ubicacion; el contenido llega como JSON con las coordenadas.
-/// </summary>
 public sealed class EstrategiaAdaptacionUbicacionInfobip :
     IEstrategiaAdaptacionSalidaInfobip
 {

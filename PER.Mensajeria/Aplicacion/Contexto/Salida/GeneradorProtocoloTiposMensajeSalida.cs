@@ -2,10 +2,6 @@ using System.Text;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Salida;
 
-/// <summary>
-/// Construye la seccion del prompt de sistema que enumera los tipos de mensaje
-/// de salida disponibles y el protocolo de cada uno.
-/// </summary>
 public static class GeneradorProtocoloTiposMensajeSalida
 {
     public const string Titulo = "TIPOS DE MENSAJE DISPONIBLES";
@@ -16,10 +12,6 @@ public static class GeneradorProtocoloTiposMensajeSalida
         "Si un mensaje no cumple su forma o sus límites, recibirás los errores "
         + "y deberás corregirlo.";
 
-    /// <summary>
-    /// Seccion completa. Toma los tipos y sus descripciones del lector, de modo
-    /// que una estrategia registrada por el host aparece sin cambios.
-    /// </summary>
     public static string Crear(ILectorMensajesSalientes lector)
     {
         ArgumentNullException.ThrowIfNull(lector);

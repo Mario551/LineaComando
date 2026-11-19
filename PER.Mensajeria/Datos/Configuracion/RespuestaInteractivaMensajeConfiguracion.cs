@@ -29,8 +29,7 @@ public class RespuestaInteractivaMensajeConfiguracion
             .OnDelete(DeleteBehavior.Cascade)
             .HasConstraintName("per_fk_respuestas_interactivas_mensaje_mensaje");
 
-        // Sin cascada: la respuesta y las opciones ya cuelgan de per_mensajes en
-        // cascada y SQL Server no admite rutas de cascada multiples.
+        // Sin cascada: ya cuelgan de per_mensajes y SQL Server no admite rutas de cascada múltiples.
         builder.HasOne<DAOOpcionMensaje>()
             .WithMany()
             .HasForeignKey(respuesta => respuesta.IDOpcionMensaje)

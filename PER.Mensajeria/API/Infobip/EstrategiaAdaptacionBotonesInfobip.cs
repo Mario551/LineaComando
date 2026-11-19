@@ -4,9 +4,6 @@ using PER.Mensajeria.Entidad.Infobip.DTO;
 
 namespace PER.Mensajeria.API.Infobip;
 
-/// <summary>
-/// Mensajes interactivos con hasta tres botones de respuesta rapida.
-/// </summary>
 public sealed class EstrategiaAdaptacionBotonesInfobip :
     IEstrategiaAdaptacionSalidaInfobip
 {

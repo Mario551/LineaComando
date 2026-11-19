@@ -4,11 +4,7 @@ using PER.Mensajeria.Datos.Configuracion;
 
 namespace PER.Mensajeria.Datos.Migraciones;
 
-/// <summary>
-/// Configuracion comun del nucleo de mensajeria. La comparten el contexto de la
-/// aplicacion y los contextos que solo existen para generar/aplicar migraciones,
-/// de modo que sus modelos no se desincronicen.
-/// </summary>
+/// <summary>Compartida por el contexto de la aplicación y los de migración para que sus modelos no se desincronicen.</summary>
 internal static class ConfiguracionModeloMensajeria
 {
     public static void AplicarNucleo(

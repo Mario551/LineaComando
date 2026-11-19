@@ -21,9 +21,7 @@ public static class TipoMensajeConstante
     public const string Botones = "botones";
     public const string Lista = "lista";
 
-    /// <summary>
-    /// Catalogo de tipos genericos que el host puede desactivar por configuracion.
-    /// </summary>
+    /// <summary>Tipos que el host puede desactivar por configuración.</summary>
     public static IReadOnlySet<string> Todos { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         Texto,

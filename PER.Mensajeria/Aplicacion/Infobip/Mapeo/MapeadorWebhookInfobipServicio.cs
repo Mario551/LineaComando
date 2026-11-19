@@ -625,8 +625,7 @@ public class MapeadorWebhookInfobipServicio : IMapeadorWebhookInfobipServicio
                 $"El campo Infobip '{campo}' no contiene una fecha valida.");
         }
 
-        // Infobip envia los instantes en UTC (o con su propio desfase). Se guarda
-        // la hora local del proceso para que coincida con el resto de fechas.
+        // Infobip envía UTC o su propio desfase; se guarda la hora local como el resto de fechas.
         return TimeZoneInfo.ConvertTime(fecha, timeProvider.LocalTimeZone).DateTime;
     }
 

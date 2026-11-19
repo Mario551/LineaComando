@@ -2,12 +2,7 @@ using Microsoft.EntityFrameworkCore.Migrations.Operations;
 
 namespace PER.Mensajeria.Datos.Migraciones;
 
-/// <summary>
-/// Asigna el esquema destino a las operaciones de una migracion generada sin esquema.
-/// Las operaciones se modifican en el sitio mientras dura la generacion y se restauran
-/// al liberar la instancia: asi una misma lista puede reutilizarse en el mismo proceso
-/// con otro esquema sin que los valores se mezclen.
-/// </summary>
+/// <summary>Modifica las operaciones en el sitio y las restaura al liberarse, para reutilizarlas con otro esquema.</summary>
 internal sealed class CalificadorEsquemaMigracion : IDisposable
 {
     private readonly List<Action> restauraciones = [];

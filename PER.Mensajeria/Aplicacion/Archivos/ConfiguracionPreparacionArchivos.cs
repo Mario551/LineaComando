@@ -1,9 +1,5 @@
 namespace PER.Mensajeria.Aplicacion.Archivos;
 
-/// <summary>
-/// Configuracion de la preparacion de los archivos entrantes: reintentos de descarga,
-/// espera entre intentos y tamano maximo admitido.
-/// </summary>
 public class ConfiguracionPreparacionArchivos
 {
     public const int MaximoIntentosPorDefecto = 3;

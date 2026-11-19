@@ -7,49 +7,31 @@ using PER.Mensajeria.Aplicacion.VentanaConversacion;
 using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DTO;
 
-/// <summary>
-/// Prepara el envio de una plantilla aprobada cuando la ventana de 24 h esta
-/// cerrada. Solo convierte el primer mensaje de la conversacion cerrada: la
-/// plantilla sirve para reabrir la conversacion y, cuando el cliente responda,
-/// la ventana se abre y la IA podra enviar el resto de mensajes.
-/// </summary>
+/// <summary>Solo convierte el primer mensaje: la plantilla reabre la conversación.</summary>
 public interface IPlantillaFueraDeVentanaAplicacion
 {
-    /// <summary>Indica si el host configuro una plantilla fuera de la ventana.</summary>
     bool EstaConfigurada { get; }
 
-    /// <summary>
-    /// Decide si el mensaje se puede enviar como plantilla. Si ya se envio una
-    /// plantilla en esta conversacion cerrada, no se prepara otra.
-    /// </summary>
+    /// <summary>No prepara otra si ya se envió una en esta conversación cerrada.</summary>
     Task<ResultadoPreparacionPlantillaFueraDeVentana> PrepararAsync(
         DTOEnvioMensajePendiente mensaje,
         EstadoVentanaConversacion ventana,
         CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Marca la conversacion como atendida con una plantilla despues de que el
-    /// canal confirmo el envio.
-    /// </summary>
+    /// <summary>Después de que el canal confirme el envío.</summary>
     void MarcarEnviada(long idConversacion);
 }
 
-/// <summary>Resultado de preparar un envio con plantilla fuera de la ventana.</summary>
 public sealed class ResultadoPreparacionPlantillaFueraDeVentana
 {
-    /// <summary>Indica si se debe enviar la plantilla en lugar del mensaje original.</summary>
     public bool PuedeEnviar { get; init; }
 
-    /// <summary>Mensaje adaptado con los datos de la plantilla, si procede.</summary>
     public DTOEnvioMensajePendiente? Mensaje { get; init; }
 
-    /// <summary>Motivo por el que no se preparo la plantilla, para trazas.</summary>
+    /// <summary>Para trazas.</summary>
     public string? Motivo { get; init; }
 }
 
-/// <summary>
-/// Implementacion por defecto de <see cref="IPlantillaFueraDeVentanaAplicacion"/>.
-/// </summary>
 public sealed class PlantillaFueraDeVentanaAplicacion
     : IPlantillaFueraDeVentanaAplicacion
 {
@@ -147,9 +129,7 @@ public sealed class PlantillaFueraDeVentanaAplicacion
         }
         catch (Exception excepcion) when (excepcion is not OperationCanceledException)
         {
-            // Un host puede usar la ventana sin el componente Infobip. En ese caso
-            // la tabla de intentos no existe y no hay nada que consultar; el
-            // registro en memoria sigue impidiendo mas de una plantilla.
+            // Sin el componente Infobip no hay tabla de intentos; el registro en memoria sigue limitando a una plantilla.
             logger?.LogWarning(
                 excepcion,
                 "No fue posible consultar los intentos de plantilla de la conversacion {IDConversacion}.",

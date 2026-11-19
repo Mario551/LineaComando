@@ -3,9 +3,6 @@ using PER.Mensajeria.Entidad.DTO;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Renderizado.Estrategias;
 
-/// <summary>
-/// Describe la respuesta al permiso de llamada.
-/// </summary>
 public sealed class EstrategiaRenderizadoPermisoLlamadaMensajeContexto :
     IEstrategiaRenderizadoMensajeContexto
 {

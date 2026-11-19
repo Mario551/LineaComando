@@ -6,11 +6,7 @@ using PER.Mensajeria.Entidad.DAO;
 
 namespace PER.Mensajeria.Datos.Infobip.Migraciones;
 
-/// <summary>
-/// Contexto que solo existe para generar y aplicar las migraciones de Infobip.
-/// Aplica las relaciones de Infobip hacia el nucleo para que las FK formen parte
-/// del modelo, pero excluye de las migraciones todas las tablas del nucleo.
-/// </summary>
+/// <summary>Mantiene las FK hacia el núcleo en el modelo pero excluye sus tablas de las migraciones.</summary>
 public abstract class ContextoMigracionInfobip : DbContext, IContextoConComponenteMigracion
 {
     protected ContextoMigracionInfobip(DbContextOptions options, string? esquema)
@@ -32,9 +28,6 @@ public abstract class ContextoMigracionInfobip : DbContext, IContextoConComponen
             modelBuilder.HasDefaultSchema(Esquema);
         }
 
-        // Se aplican las configuraciones del nucleo para que las tablas referenciadas
-        // tengan su nombre y columnas reales (per_mensajes, per_envios_mensaje); luego
-        // se excluyen todas las tablas del nucleo de las migraciones de Infobip.
         bool esSqlServer = ConfiguracionModeloMensajeria.EsSqlServer(this);
         ConfiguracionModeloMensajeria.AplicarNucleo(modelBuilder, esSqlServer, incluirCatalogos: false);
 

@@ -5,10 +5,7 @@ using PER.Mensajeria.Entidad.Infobip.DAO;
 
 namespace PER.Mensajeria.Aplicacion.Infobip.Mapeo.Estrategias;
 
-/// <summary>
-/// Aplana la respuesta de un formulario Flow de Infobip en una fila por cada
-/// valor hoja, conservando la ruta de claves e indices.
-/// </summary>
+/// <summary>Una fila por valor hoja, con la ruta de claves e índices.</summary>
 public class ConversionFormularioInfobip : IEstrategiaConversionMensajeInfobip
 {
     private const string TipoNodoObjeto = "OBJECT";
@@ -118,10 +115,7 @@ public class ConversionFormularioInfobip : IEstrategiaConversionMensajeInfobip
         return null;
     }
 
-    /// <summary>
-    /// Usa la navegacion <c>Children</c> cuando esta disponible y, si el agregado
-    /// llega plano, reconstruye los hijos por el identificador del padre.
-    /// </summary>
+    /// <summary>Usa Children si viene y, si el agregado llega plano, reconstruye los hijos por el padre.</summary>
     private static IEnumerable<FlowResponseNodeInfobip> ObtenerHijos(
         FlowResponseNodeInfobip nodo,
         IReadOnlyList<FlowResponseNodeInfobip> todos)

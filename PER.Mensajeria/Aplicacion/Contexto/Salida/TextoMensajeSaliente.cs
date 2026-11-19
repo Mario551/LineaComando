@@ -2,28 +2,17 @@ using System.Globalization;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Salida;
 
-/// <summary>
-/// Utilidades de texto compartidas por las estrategias de lectura: los limites
-/// cuentan elementos de texto (no bytes) y los titulos no admiten emojis ni
-/// marcas de markdown.
-/// </summary>
+/// <summary>Los límites cuentan elementos de texto, no bytes.</summary>
 internal static class TextoMensajeSaliente
 {
-    /// <summary>
-    /// Cuenta caracteres de texto: una letra con acentos combinados o un emoji
-    /// fuera del plano basico cuentan como un solo elemento.
-    /// </summary>
+    /// <summary>Un emoji o una letra con acentos combinados cuentan como un elemento.</summary>
     public static int ContarElementos(string texto)
     {
         ArgumentNullException.ThrowIfNull(texto);
         return new StringInfo(texto).LengthInTextElements;
     }
 
-    /// <summary>
-    /// Rechaza caracteres de categoria Unicode <c>OtherSymbol</c>, pares
-    /// sustitutos (emojis fuera del plano basico) y los caracteres de markdown
-    /// <c>*</c>, <c>_</c>, <c>~</c> y <c>`</c>.
-    /// </summary>
+    /// <summary>OtherSymbol, pares sustitutos y los caracteres * _ ~ `.</summary>
     public static bool TieneEmojiOMarkdown(string texto)
     {
         ArgumentNullException.ThrowIfNull(texto);
@@ -49,9 +38,6 @@ internal static class TextoMensajeSaliente
         return !string.Equals(texto, texto.Trim(), StringComparison.Ordinal);
     }
 
-    /// <summary>
-    /// Agrega un error si el valor obligatorio esta vacio o supera el limite.
-    /// </summary>
     public static void ValidarObligatorio(
         string? valor,
         string campo,
@@ -74,9 +60,6 @@ internal static class TextoMensajeSaliente
         }
     }
 
-    /// <summary>
-    /// Agrega un error si el valor opcional esta presente y supera el limite.
-    /// </summary>
     public static void ValidarOpcional(
         string? valor,
         string campo,

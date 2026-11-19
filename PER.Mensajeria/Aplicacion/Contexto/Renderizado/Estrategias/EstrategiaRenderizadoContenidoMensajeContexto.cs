@@ -2,9 +2,6 @@ using PER.Mensajeria.Core.Constante;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Renderizado.Estrategias;
 
-/// <summary>
-/// Tipos cuyo texto para la IA sigue siendo el contenido del mensaje.
-/// </summary>
 public sealed class EstrategiaRenderizadoContenidoMensajeContexto :
     IEstrategiaRenderizadoMensajeContexto
 {

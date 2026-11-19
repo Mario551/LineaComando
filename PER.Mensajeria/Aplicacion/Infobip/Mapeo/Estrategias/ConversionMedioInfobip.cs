@@ -5,11 +5,7 @@ namespace PER.Mensajeria.Aplicacion.Infobip.Mapeo.Estrategias;
 
 public class ConversionMedioInfobip : IEstrategiaConversionMensajeInfobip
 {
-    /// <summary>
-    /// MIME que se usa cuando la URL del medio no trae extension o la extension no
-    /// es coherente con el tipo Infobip. Las URLs reales de medios de Infobip no
-    /// suelen tener extension.
-    /// </summary>
+    /// <summary>Para URLs sin extensión (las de Infobip no suelen tenerla) o con una incoherente con el tipo.</summary>
     public static readonly IReadOnlyDictionary<string, string> MimePorDefecto =
         new Dictionary<string, string>
         {

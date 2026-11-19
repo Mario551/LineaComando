@@ -4,10 +4,6 @@ using PER.Mensajeria.Core.Constante;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Salida;
 
-/// <summary>
-/// Lector compartido de la respuesta terminal de la IA. Despacha cada elemento
-/// de <c>mensajes[]</c> a la estrategia de su tipo y conserva el orden.
-/// </summary>
 public sealed class LectorMensajesSalientes : ILectorMensajesSalientes
 {
     private readonly IReadOnlyDictionary<string, IEstrategiaLecturaMensajeSaliente> estrategias;

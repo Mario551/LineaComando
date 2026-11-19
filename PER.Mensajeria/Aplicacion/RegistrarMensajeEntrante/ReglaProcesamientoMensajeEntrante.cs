@@ -2,11 +2,7 @@ using PER.Mensajeria.Core.Constante;
 
 namespace PER.Mensajeria.Aplicacion.RegistrarMensajeEntrante;
 
-/// <summary>
-/// Regla vigente: los mensajes no soportados se notifican al administrador, las
-/// reacciones solo se registran (salvo que la configuracion pida orquestarlas) y
-/// el resto se orquesta.
-/// </summary>
+/// <summary>No soportados se notifican, reacciones solo se registran (salvo configuración) y el resto se orquesta.</summary>
 public class ReglaProcesamientoMensajeEntrante : IReglaProcesamientoMensajeEntrante
 {
     private readonly ConfiguracionTiposMensajeEntrada configuracion;

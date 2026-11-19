@@ -2,10 +2,6 @@ using PER.Mensajeria.Aplicacion.Contexto;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Salida;
 
-/// <summary>
-/// Resultado de leer un elemento de <c>mensajes[]</c>: el mensaje o los errores
-/// que lo invalidan.
-/// </summary>
 public sealed class ResultadoLecturaMensajeSaliente
 {
     private static readonly string[] SinErrores = [];

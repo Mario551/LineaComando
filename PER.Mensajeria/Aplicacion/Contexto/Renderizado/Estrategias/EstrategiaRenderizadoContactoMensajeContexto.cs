@@ -3,10 +3,6 @@ using PER.Mensajeria.Entidad.DTO;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Renderizado.Estrategias;
 
-/// <summary>
-/// Describe los contactos compartidos: nombre, datos de contacto con su
-/// etiqueta y direcciones.
-/// </summary>
 public sealed class EstrategiaRenderizadoContactoMensajeContexto :
     IEstrategiaRenderizadoMensajeContexto
 {

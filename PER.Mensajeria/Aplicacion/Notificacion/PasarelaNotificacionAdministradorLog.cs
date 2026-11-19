@@ -3,10 +3,7 @@ using PER.Mensajeria.Core.Notificacion;
 
 namespace PER.Mensajeria.Aplicacion.Notificacion;
 
-/// <summary>
-/// Pasarela por defecto: deja la notificacion en el log como advertencia. Se usa
-/// cuando el host no registra su propia <see cref="IPasarelaNotificacionAdministrador"/>.
-/// </summary>
+/// <summary>Se usa si el host no registra su propia IPasarelaNotificacionAdministrador.</summary>
 public sealed class PasarelaNotificacionAdministradorLog : IPasarelaNotificacionAdministrador
 {
     private readonly ILogger<PasarelaNotificacionAdministradorLog> logger;

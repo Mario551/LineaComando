@@ -67,8 +67,7 @@ public class MetadataEntradaContextoIAConfiguracion : IEntityTypeConfiguration<D
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_metadata_entradas_contexto_ia_tipo");
 
-        // Sin cascada: el archivo cuelga de per_mensajes igual que la entrada; con
-        // cascada aqui se crearian rutas de borrado multiples en SQL Server.
+        // Sin cascada: el archivo ya cuelga de per_mensajes y SQL Server no admite rutas de cascada múltiples.
         builder.HasOne<DAOArchivoMensaje>()
             .WithMany()
             .HasForeignKey(entrada => entrada.IDArchivoMensaje)

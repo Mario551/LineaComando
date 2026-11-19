@@ -3,10 +3,6 @@ using PER.Mensajeria.API.Canal;
 
 namespace PER.Mensajeria.API.Infobip;
 
-/// <summary>
-/// Descarga los medios alojados por Infobip. Solo envia la clave del cliente si la
-/// URL pertenece al mismo host configurado para Infobip.
-/// </summary>
 public class ObtencionArchivoInfobip : IObtencionArchivoCanal
 {
     public const string NombreProveedor = "infobip";
@@ -45,8 +41,7 @@ public class ObtencionArchivoInfobip : IObtencionArchivoCanal
                 "La ubicacion del archivo de Infobip no es una URL absoluta valida.");
         }
 
-        // La clave solo viaja al servidor configurado, con su mismo esquema y puerto
-        // (una URL http:// al mismo host la enviaria sin cifrar).
+        // La clave solo viaja al host, esquema y puerto configurados (por http:// iría sin cifrar).
         if (!string.Equals(
                 uri.Host,
                 configuracion.Servidor.Host,

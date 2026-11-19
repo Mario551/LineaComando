@@ -1,20 +1,13 @@
 namespace PER.Mensajeria.Aplicacion.Notificacion;
 
-/// <summary>
-/// Configuracion del worker que entrega las notificaciones al administrador.
-/// </summary>
 public sealed class ConfiguracionNotificacionAdministrador
 {
-    /// <summary>Cantidad maxima de intentos antes de marcar una notificacion como fallida.</summary>
     public int MaximoIntentos { get; set; } = 5;
 
-    /// <summary>Espera antes de volver a intentar una notificacion que fallo.</summary>
     public TimeSpan EsperaReintento { get; set; } = TimeSpan.FromSeconds(5);
 
-    /// <summary>Intervalo entre sondeos cuando no hay notificaciones pendientes.</summary>
     public TimeSpan IntervaloSondeo { get; set; } = TimeSpan.FromSeconds(5);
 
-    /// <summary>Cantidad maxima de notificaciones que se toman en cada ciclo.</summary>
     public int TamanoLote { get; set; } = 50;
 
     public void Validar()

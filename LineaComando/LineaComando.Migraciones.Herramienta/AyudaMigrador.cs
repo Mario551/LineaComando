@@ -1,6 +1,5 @@
 namespace PER.Comandos.LineaComandos.Migraciones.Herramienta;
 
-/// <summary>Texto de ayuda de <c>lineacomando-migrador</c>.</summary>
 public static class AyudaMigrador
 {
     public static string Texto { get; } =

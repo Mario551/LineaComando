@@ -79,8 +79,7 @@ internal sealed class ProcesamientoMensajeEntranteInfobipConfiguracion :
             builder.HasOne<DAOMensaje>()
                 .WithMany()
                 .HasForeignKey(procesamiento => procesamiento.IDMensaje)
-                // El inicializador actual crea esta FK con SQL manual sin ON DELETE,
-                // es decir, con la accion NO ACTION del proveedor.
+                // El inicializador v0 creó esta FK sin ON DELETE (NO ACTION).
                 .OnDelete(DeleteBehavior.NoAction)
                 .HasConstraintName("per_fk_proc_entrada_infobip_mensaje");
         }

@@ -259,8 +259,7 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
                     : false,
             Temperatura = configuracion.Temperatura,
             MaximoTokens = configuracion.MaximoTokens,
-            // Algunos modelos dejan de emitir tool_calls nativas si se les fuerza
-            // response_format=json_object; en ese caso solo se pide JSON sin tools.
+            // Con json_object algunos modelos dejan de emitir tool_calls; solo se pide JSON sin tools.
             FormatoRespuesta = herramientas is not null
                 && !configuracion.EnviarFormatoRespuestaJsonConHerramientas
                     ? null

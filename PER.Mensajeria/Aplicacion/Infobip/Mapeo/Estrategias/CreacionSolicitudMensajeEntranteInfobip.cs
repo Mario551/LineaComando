@@ -3,10 +3,6 @@ using PER.Mensajeria.Entidad.Infobip.DAO;
 
 namespace PER.Mensajeria.Aplicacion.Infobip.Mapeo.Estrategias;
 
-/// <summary>
-/// Construye la solicitud generica de mensaje entrante a partir del webhook de
-/// Infobip. Todas las estrategias comparten esta forma.
-/// </summary>
 internal static class CreacionSolicitudMensajeEntranteInfobip
 {
     public static DTORegistrarMensajeEntranteSolicitud Crear(
@@ -51,11 +47,7 @@ internal static class CreacionSolicitudMensajeEntranteInfobip
         };
     }
 
-    /// <summary>
-    /// Obtiene el identificador del mensaje que el usuario cito, pulso o selecciono
-    /// cuando el webhook trae <c>message.context.id</c>. Las estrategias futuras deben
-    /// reutilizar este metodo.
-    /// </summary>
+    /// <summary>Desde message.context.id; las estrategias nuevas deben reutilizarlo.</summary>
     public static string? ObtenerIdentificadorExternoMensajeReferido(
         WebhookReceiptInfobip recepcion)
     {

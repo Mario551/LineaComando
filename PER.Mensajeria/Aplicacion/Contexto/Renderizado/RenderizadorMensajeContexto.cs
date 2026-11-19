@@ -2,11 +2,7 @@ using PER.Mensajeria.Core.Constante;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Renderizado;
 
-/// <summary>
-/// Elige la estrategia de renderizado por tipo de mensaje. Si no hay estrategia
-/// para el tipo devuelve el contenido tal cual. Cuando el mensaje cita a otro y
-/// el citado se resolvio, antepone <c>En respuesta a: «...» — ...</c>.
-/// </summary>
+/// <summary>Sin estrategia para el tipo devuelve el contenido tal cual.</summary>
 public sealed class RenderizadorMensajeContexto : IRenderizadorMensajeContexto
 {
     private const int LongitudMaximaCita = 200;

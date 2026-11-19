@@ -9,12 +9,6 @@ using PER.Mensajeria.Entidad.DTO;
 
 namespace PER.Mensajeria.Aplicacion.EnvioMultimedia;
 
-/// <summary>
-/// Aplica la politica de fallos de los mensajes con multimedia usando el contador
-/// persistido en <see cref="DAOEnvioMensaje.Intentos"/>. El primer fallo deja el
-/// envio pendiente para reintentarlo al final de la cola; el segundo lo marca
-/// fallido y registra la notificacion <c>envio_multimedia_fallido</c>.
-/// </summary>
 public sealed class RegistrarFalloEnvioMultimediaAplicacion
     : IRegistrarFalloEnvioMultimediaAplicacion
 {

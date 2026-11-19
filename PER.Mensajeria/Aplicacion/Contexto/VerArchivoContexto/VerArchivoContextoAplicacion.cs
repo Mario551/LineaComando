@@ -6,10 +6,6 @@ using PER.Mensajeria.Core.Constante;
 using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DAO;
 
-/// <summary>
-/// Localiza un archivo de la conversacion actual, comprueba que puede enviarse
-/// a la IA y lo lee del almacenamiento configurado.
-/// </summary>
 public sealed class VerArchivoContextoAplicacion : IVerArchivoContextoAplicacion
 {
     private readonly IUnitOfWorkFactory unitOfWorkFactory;

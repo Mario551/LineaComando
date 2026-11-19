@@ -120,9 +120,7 @@ public class MensajeriaWorker : BackgroundService
     {
         ArgumentNullException.ThrowIfNull(mensaje);
 
-        // La ventana se comprueba antes de preparar las URL y de adaptar al canal:
-        // fuera de la ventana se envia una plantilla si esta configurada o se
-        // bloquea el envio. En ninguno de los dos casos se resuelven medios.
+        // La ventana se comprueba antes de preparar URLs: fuera de ella no se resuelven medios.
         PreparacionVentana preparacionVentana = await PrepararVentanaAsync(
             mensaje,
             cancellationToken);
@@ -247,12 +245,7 @@ public class MensajeriaWorker : BackgroundService
         }
     }
 
-    /// <summary>
-    /// Comprueba la ventana de 24 h de WhatsApp. Si esta abierta, el envio sigue su
-    /// camino normal. Si esta cerrada y hay una plantilla configurada, prepara el
-    /// envio de la plantilla; si no hay plantilla, o la conversacion ya se atendio
-    /// con una, marca el envio como <c>bloqueado_ventana</c> y notifica.
-    /// </summary>
+    /// <summary>Cerrada: plantilla si está configurada; si no, o si ya se atendió con una, bloqueado_ventana.</summary>
     private async Task<PreparacionVentana> PrepararVentanaAsync(
         DTOEnvioMensajePendiente mensaje,
         CancellationToken cancellationToken)

@@ -4,10 +4,6 @@ using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.DTO;
 
-/// <summary>
-/// Guarda los contactos de un mensaje en las tablas compartidas de contactos.
-/// Lo usan tanto la entrada como la salida para no duplicar el alta.
-/// </summary>
 public static class GuardadorContactosMensaje
 {
     public static async Task GuardarAsync(

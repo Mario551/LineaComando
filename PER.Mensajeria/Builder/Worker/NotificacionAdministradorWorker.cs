@@ -9,14 +9,9 @@ using PER.Mensajeria.Entidad.DAO;
 
 namespace PER.Mensajeria.Builder.Worker;
 
-/// <summary>
-/// Entrega al administrador las notificaciones pendientes. La entrega es al menos
-/// una vez: si la pasarela falla, la notificacion se reintenta hasta
-/// <see cref="ConfiguracionNotificacionAdministrador.MaximoIntentos"/>.
-/// </summary>
+/// <summary>Entrega al menos una vez: reintenta hasta MaximoIntentos.</summary>
 public class NotificacionAdministradorWorker : BackgroundService
 {
-    /// <summary>Longitud maxima con la que se guarda el mensaje del ultimo error.</summary>
     public const int LongitudMaximaError = 2000;
 
     private readonly IServiceScopeFactory serviceScopeFactory;
@@ -36,10 +31,6 @@ public class NotificacionAdministradorWorker : BackgroundService
         this.logger = logger;
     }
 
-    /// <summary>
-    /// Recupera las notificaciones que una parada anterior dejo en proceso y
-    /// despues sondea y entrega las pendientes.
-    /// </summary>
     public async Task EjecutarAsync(CancellationToken cancellationToken)
     {
         await RecuperarEnProcesoConReintentoAsync(cancellationToken);
@@ -76,10 +67,6 @@ public class NotificacionAdministradorWorker : BackgroundService
         }
     }
 
-    /// <summary>
-    /// Devuelve a pendiente todas las notificaciones que quedaron en proceso. Se
-    /// usa al arrancar el worker.
-    /// </summary>
     public async Task<int> RecuperarEnProcesoAsync(CancellationToken cancellationToken)
     {
         await using AsyncServiceScope alcance = serviceScopeFactory.CreateAsyncScope();
@@ -98,7 +85,6 @@ public class NotificacionAdministradorWorker : BackgroundService
         return recuperadas;
     }
 
-    /// <summary>Procesa, como maximo, un lote de notificaciones pendientes.</summary>
     public async Task<int> EjecutarCicloAsync(CancellationToken cancellationToken)
     {
         ResultadoCiclo resultado = await ProcesarCicloAsync(cancellationToken);

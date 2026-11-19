@@ -18,10 +18,6 @@ public class MetadataEntradaContextoIA
     public DateTime FechaCreacion { get; set; }
     public InformacionTecnicaLlamadaIAContexto? InformacionTecnicaLlamadaIA { get; set; }
 
-    /// <summary>
-    /// Archivo recuperado durante el turno actual para un resultado
-    /// <c>resultado_ver_archivo</c>. No se persiste: en turnos posteriores la
-    /// entrada solo conserva su <see cref="IDArchivoMensaje"/>.
-    /// </summary>
+    /// <summary>Solo en el turno actual; después la entrada conserva IDArchivoMensaje.</summary>
     public ArchivoMensajeContexto? Archivo { get; set; }
 }

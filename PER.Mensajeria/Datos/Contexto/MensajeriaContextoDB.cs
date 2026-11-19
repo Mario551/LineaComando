@@ -105,8 +105,7 @@ public class MensajeriaContextoDB : DbContext, IContextoConEsquema
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
-        // El SQL v0 del nucleo no tiene los indices que EF crea por convencion para las
-        // claves foraneas; el modelo de la aplicacion debe coincidir con las migraciones.
+        // El SQL v0 no tiene los índices de FK que EF crea por convención; el modelo debe coincidir con las migraciones.
         configurationBuilder.Conventions.Remove<ForeignKeyIndexConvention>();
     }
 

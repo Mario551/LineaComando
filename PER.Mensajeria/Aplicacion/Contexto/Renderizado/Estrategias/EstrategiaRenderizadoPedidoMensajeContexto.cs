@@ -3,9 +3,6 @@ using PER.Mensajeria.Entidad.DTO;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Renderizado.Estrategias;
 
-/// <summary>
-/// Resume un pedido del catalogo con sus productos y la nota del usuario.
-/// </summary>
 public sealed class EstrategiaRenderizadoPedidoMensajeContexto :
     IEstrategiaRenderizadoMensajeContexto
 {

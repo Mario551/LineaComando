@@ -11,21 +11,14 @@ public enum MotorBaseDatosMigracion
     SqlServer
 }
 
-/// <summary>
-/// Punto unico de configuracion de los contextos de migracion. Lo usan las factorias
-/// de diseno y el codigo que aplica las migraciones, para que ambos creen exactamente
-/// el mismo contexto (generador SQL, cache de modelo e historial incluidos).
-/// </summary>
+/// <summary>La usan las factorías de diseño y la aplicación de migraciones para crear el mismo contexto.</summary>
 public static class OpcionesContextoMigracion
 {
     public const string ArgumentoEsquema = "--esquema";
     public const string TablaHistorialMensajeria = "per_migraciones_mensajeria";
     public const string TablaHistorialInfobip = "per_migraciones_infobip";
 
-    /// <summary>
-    /// Cadena de relleno: en <c>migrations add</c> no se conecta y en el bundle la
-    /// sustituye <c>--connection</c>.
-    /// </summary>
+    /// <summary>En migrations add no se conecta y en el bundle la sustituye --connection.</summary>
     public const string CadenaConexionRellenoPostgreSql =
         "Host=localhost;Database=per_mensajeria_migraciones;Username=migraciones;Password=migraciones";
 
@@ -81,11 +74,7 @@ public static class OpcionesContextoMigracion
             advertencias.Ignore(RelationalEventId.PendingModelChangesWarning));
     }
 
-    /// <summary>
-    /// Lee <c>--esquema nombre</c> o <c>--esquema=nombre</c> de los argumentos que el
-    /// bundle recibe despues de <c>--</c>. Sin argumento devuelve <c>null</c>, que es
-    /// el modo de generacion de migraciones.
-    /// </summary>
+    /// <summary>--esquema nombre o --esquema=nombre tras el --; null es el modo de generación.</summary>
     public static string? LeerEsquema(string[]? args)
     {
         if (args is null)

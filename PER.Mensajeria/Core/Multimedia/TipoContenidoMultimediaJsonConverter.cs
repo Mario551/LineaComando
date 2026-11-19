@@ -3,10 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace PER.Mensajeria.Core.Multimedia;
 
-/// <summary>
-/// Serializa <see cref="TipoContenidoMultimedia"/> como su MIME para que el tipo
-/// cerrado se pueda persistir y transportar sin perder información.
-/// </summary>
+/// <summary>Se serializa como su MIME.</summary>
 public sealed class TipoContenidoMultimediaJsonConverter : JsonConverter<TipoContenidoMultimedia>
 {
     public override TipoContenidoMultimedia Read(

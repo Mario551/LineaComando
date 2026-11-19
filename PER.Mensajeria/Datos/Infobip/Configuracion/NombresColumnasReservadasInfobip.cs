@@ -5,16 +5,7 @@ using PER.Mensajeria.Entidad.Infobip.DAO;
 
 namespace PER.Mensajeria.Datos.Infobip.Configuracion;
 
-/// <summary>
-/// SQL Server reserva las palabras "key" y "action", que se usan como nombre de columna
-/// en dos tablas de Infobip. En ese motor las columnas se llaman distinto y tambien hay
-/// que reescribir las restricciones de comprobacion y los filtros de indice, que se
-/// escriben como texto SQL literal y EF copia tal cual a la migracion.
-/// En PostgreSQL el modelo no cambia.
-///
-/// Lo aplican los dos contextos que conocen el motor (la aplicacion y el de migraciones)
-/// despues de registrar las configuraciones, de modo que el nombre solo se decide aqui.
-/// </summary>
+/// <summary>SQL Server reserva key y action: se renombran esas columnas y sus apariciones en CHECK y filtros de índice.</summary>
 internal static class NombresColumnasReservadasInfobip
 {
     internal const string ColumnaKeySqlServer = "node_key";
@@ -37,10 +28,6 @@ internal static class NombresColumnasReservadasInfobip
             ColumnaActionSqlServer);
     }
 
-    /// <summary>
-    /// Cambia el nombre de la columna y sustituye sus apariciones como identificador en
-    /// las restricciones de comprobacion y en los filtros de indice de la entidad.
-    /// </summary>
     private static void RenombrarColumna<TEntidad>(
         ModelBuilder modelBuilder,
         string propiedad,
@@ -90,10 +77,7 @@ internal static class NombresColumnasReservadasInfobip
         propiedadMapeada.SetColumnName(columnaSqlServer);
     }
 
-    /// <summary>
-    /// Sustituye el identificador solo cuando aparece como palabra completa, para no
-    /// tocar nombres de restricciones ni de otras columnas que lo contengan.
-    /// </summary>
+    /// <summary>Solo como palabra completa, para no tocar otros nombres que lo contengan.</summary>
     private static string ReemplazarIdentificador(
         string texto,
         string identificadorActual,

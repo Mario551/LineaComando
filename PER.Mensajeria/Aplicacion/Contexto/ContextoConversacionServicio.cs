@@ -200,9 +200,7 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
                 continue;
             }
 
-            // La entrada solo puede referenciar un archivo. Si el mensaje trae
-            // varios se guarda el primero en el orden del mensaje; el texto de la
-            // entrada enumera todos para que la IA los conozca.
+            // La entrada solo referencia un archivo: se guarda el primero y el texto los enumera todos.
             ArchivoMensajeContexto? archivoPrincipal = mensaje.Archivos.FirstOrDefault();
 
             MetadataEntradaContextoIA entrada = await registrarContextoIAAplicacion.RegistrarMetadataEntradaAsync(

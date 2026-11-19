@@ -11,10 +11,7 @@ using PER.Mensajeria.Entidad.Infobip.DTO;
 
 namespace PER.Mensajeria.Aplicacion.Infobip.InformeEntrega;
 
-/// <summary>
-/// Registra los informes de entrega de Infobip y actualiza el envio del nucleo solo
-/// hacia delante. Un informe repetido (mismo <c>messageId</c> y estado) se ignora.
-/// </summary>
+/// <summary>Solo actualiza el envío hacia delante; un informe repetido (messageId y estado) se ignora.</summary>
 public class ProcesarInformeEntregaInfobipAplicacion :
     IProcesarInformeEntregaInfobipAplicacion
 {
@@ -350,8 +347,7 @@ public class ProcesarInformeEntregaInfobipAplicacion :
                 $"El informe de entrega Infobip contiene una fecha invalida: '{valor}'.");
         }
 
-        // Infobip envia los instantes en UTC (o con su propio desfase). Se guarda
-        // la hora local del proceso para que coincida con el resto de fechas.
+        // Infobip envía UTC o su propio desfase; se guarda la hora local como el resto de fechas.
         return TimeZoneInfo.ConvertTime(fecha, timeProvider.LocalTimeZone).DateTime;
     }
 

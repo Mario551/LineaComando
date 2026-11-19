@@ -3,11 +3,7 @@ namespace PER.Mensajeria.Entidad.DTO.IntencionOpenRouter;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-/// <summary>
-/// Contenido de un mensaje OpenRouter: texto plano o lista de partes. Mantiene
-/// la serializacion de texto sin cambios (se escribe como string) y permite
-/// adjuntar imagenes, audio y video como partes.
-/// </summary>
+/// <summary>Sin medios se serializa como string; con medios, como lista de partes.</summary>
 [JsonConverter(typeof(DTOOpenRouterContenidoConvertidor))]
 public sealed class DTOOpenRouterContenido
 {

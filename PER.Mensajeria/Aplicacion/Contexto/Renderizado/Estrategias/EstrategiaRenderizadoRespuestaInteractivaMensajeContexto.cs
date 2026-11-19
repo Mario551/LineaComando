@@ -3,11 +3,6 @@ using PER.Mensajeria.Entidad.DTO;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Renderizado.Estrategias;
 
-/// <summary>
-/// Describe la opcion elegida en un mensaje interactivo y, si se resolvio, la
-/// pregunta a la que responde. Ya incluye la cita, por lo que el renderizador no
-/// antepone el prefijo generico.
-/// </summary>
 public sealed class EstrategiaRenderizadoRespuestaInteractivaMensajeContexto :
     IEstrategiaRenderizadoMensajeContexto
 {

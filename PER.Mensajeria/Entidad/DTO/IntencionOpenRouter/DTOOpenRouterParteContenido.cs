@@ -2,11 +2,6 @@ namespace PER.Mensajeria.Entidad.DTO.IntencionOpenRouter;
 
 using System.Text.Json.Serialization;
 
-/// <summary>
-/// Parte del contenido de un mensaje OpenRouter. Un mensaje sin medios sigue
-/// enviando <c>content</c> como texto plano; cuando lleva medios se envia como
-/// lista de partes.
-/// </summary>
 public sealed class DTOOpenRouterParteContenido
 {
     [JsonPropertyName("type")]

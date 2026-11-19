@@ -5,12 +5,7 @@ using PER.Mensajeria.Core.Multimedia;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Multimedia;
 
-/// <summary>
-/// Presentacion compacta del resultado multimedia de forma 1 para la IA. La IA no
-/// necesita las referencias ni las URLs: solo el identificador de cada elemento y
-/// los datos que le ayudan a elegir. Es el unico sitio donde se hace esta
-/// transformacion, compartido por los adaptadores de IA.
-/// </summary>
+/// <summary>La IA solo recibe el identificador y los datos para elegir, sin referencias ni URLs.</summary>
 public static class PresentacionResultadoComandoMultimedia
 {
     private static readonly JsonSerializerOptions Opciones = new(JsonSerializerDefaults.Web)
@@ -18,11 +13,7 @@ public static class PresentacionResultadoComandoMultimedia
         PropertyNameCaseInsensitive = true
     };
 
-    /// <summary>
-    /// Si el contenido de una entrada <c>resultado_comando</c> es la forma 1,
-    /// devuelve su presentacion compacta; en cualquier otro caso devuelve el
-    /// contenido sin cambios.
-    /// </summary>
+    /// <summary>Si no es la forma 1 devuelve el contenido sin cambios.</summary>
     public static string Compactar(string? contenido)
     {
         if (string.IsNullOrWhiteSpace(contenido))

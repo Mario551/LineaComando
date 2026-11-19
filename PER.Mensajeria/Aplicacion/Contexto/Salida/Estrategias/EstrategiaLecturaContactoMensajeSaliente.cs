@@ -6,9 +6,6 @@ using PER.Mensajeria.Entidad.DTO;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Salida.Estrategias;
 
-/// <summary>
-/// Protocolo de los mensajes que comparten uno o varios contactos.
-/// </summary>
 public sealed class EstrategiaLecturaContactoMensajeSaliente :
     IEstrategiaLecturaMensajeSaliente
 {

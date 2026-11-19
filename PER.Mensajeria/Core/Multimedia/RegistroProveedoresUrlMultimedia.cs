@@ -1,10 +1,5 @@
 namespace PER.Mensajeria.Core.Multimedia;
 
-/// <summary>
-/// Registro en memoria de nombres de proveedores de URL. Lo usa el builder para
-/// validar los nombres y la aplicacion para resolver referencias. La resolucion
-/// real del servicio se hace por clave de .NET con el nombre registrado.
-/// </summary>
 public sealed class RegistroProveedoresUrlMultimedia : IRegistroProveedoresUrlMultimedia
 {
     private readonly List<string> nombres = [];
@@ -19,10 +14,7 @@ public sealed class RegistroProveedoresUrlMultimedia : IRegistroProveedoresUrlMu
             && nombres.Contains(nombre, StringComparer.Ordinal);
     }
 
-    /// <summary>
-    /// Da de alta un nombre. Un nombre vacio, repetido o un segundo predeterminado
-    /// es un error de configuracion. Con un unico proveedor, ese es el predeterminado.
-    /// </summary>
+    /// <summary>Nombre vacío, repetido o segundo predeterminado es error; con un único proveedor, ese es el predeterminado.</summary>
     public void Registrar(string nombre, bool predeterminado = false)
     {
         if (string.IsNullOrWhiteSpace(nombre))

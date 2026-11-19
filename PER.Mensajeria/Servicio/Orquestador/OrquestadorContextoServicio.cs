@@ -81,9 +81,7 @@ public sealed class OrquestadorContextoServicio : IOrquestadorContextoServicio
         ArgumentNullException.ThrowIfNull(eventosMensajeria);
         cancellationToken.ThrowIfCancellationRequested();
 
-        // Criterio de orden: por fecha de creacion del procesamiento (la de la base) y,
-        // para fechas iguales, por ID de procesamiento. El indice original solo desempata
-        // eventos totalmente equivalentes para conservar el orden de llegada.
+        // Orden: fecha de creación del procesamiento, luego su ID; el índice original solo desempata eventos equivalentes.
         List<EventoMensajeriaEntrada> eventosOrdenados = eventosMensajeria
             .Select((evento, indice) => (Evento: evento, Indice: indice))
             .OrderBy(elemento => elemento.Evento.FechaCreacion)

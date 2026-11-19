@@ -6,13 +6,7 @@ using PER.Mensajeria.Datos.Migraciones;
 namespace PER.Mensajeria.Datos.Infobip.Migraciones.SqlServer
 {
     /// <inheritdoc />
-    /// <remarks>
-    /// Convierte a hora local las fechas que Infobip guardo en UTC: los mensajes
-    /// entrantes de Infobip, las fechas de sus webhooks y las de los informes de
-    /// entrega. La zona es la <see cref="TimeZoneInfo.Local"/> del proceso que
-    /// aplica la migracion y la conversion es exacta por fila. Down hace la
-    /// conversion inversa.
-    /// </remarks>
+    /// <remarks>Pasa a hora local (zona del proceso que migra) las fechas de Infobip guardadas en UTC; Down hace lo inverso.</remarks>
     public partial class _0003_FechasInfobipHoraLocal : Migration
     {
         /// <inheritdoc />

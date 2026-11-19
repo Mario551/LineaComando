@@ -4,17 +4,9 @@ using Microsoft.EntityFrameworkCore;
 using PER.Mensajeria.Core.Constante;
 using PER.Mensajeria.Datos.UnitOfWork;
 
-/// <summary>
-/// Ventana de conversacion de WhatsApp: esta abierta mientras haya un mensaje
-/// entrante (direccion <c>entrada</c>) con menos de 24 horas de antiguedad. Los
-/// mensajes salientes no cuentan y una conversacion sin entrantes esta cerrada.
-/// </summary>
+/// <summary>Abierta mientras haya un mensaje de entrada de menos de 24 h; los salientes no cuentan.</summary>
 public sealed class VentanaConversacion : IVentanaConversacion
 {
-    /// <summary>
-    /// Duracion estandar de la ventana de conversacion de WhatsApp. Se expone como
-    /// constante configurable (por constructor) por si WhatsApp cambia la politica.
-    /// </summary>
     public static readonly TimeSpan DuracionVentana = TimeSpan.FromHours(24);
 
     private readonly IUnitOfWork unitOfWork;
@@ -31,11 +23,7 @@ public sealed class VentanaConversacion : IVentanaConversacion
         this.duracionVentana = duracionVentana ?? DuracionVentana;
     }
 
-    /// <summary>
-    /// La columna <c>fecha_mensaje</c> se guarda en hora local, igual que el resto de
-    /// fechas de la aplicacion. Por eso la comparacion usa la hora local del
-    /// <see cref="TimeProvider"/> inyectado.
-    /// </summary>
+    /// <summary>fecha_mensaje está en hora local, así que se compara con la hora local del TimeProvider.</summary>
     public async Task<EstadoVentanaConversacion> ObtenerEstadoAsync(
         long idConversacion,
         CancellationToken cancellationToken)

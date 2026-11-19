@@ -4,10 +4,7 @@ using PER.Mensajeria.Entidad.Infobip.DAO;
 
 namespace PER.Mensajeria.Aplicacion.Infobip.Mapeo.Estrategias;
 
-/// <summary>
-/// Convierte la respuesta de autenticacion en hilo. El hash de la passkey solo se
-/// conserva en el DTO, nunca en el contenido legible del mensaje.
-/// </summary>
+/// <summary>El hash de la passkey solo queda en el DTO, nunca en el contenido.</summary>
 public class ConversionAutenticacionInfobip : IEstrategiaConversionMensajeInfobip
 {
     public IReadOnlyCollection<string> TiposInfobip { get; } =

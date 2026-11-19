@@ -2,32 +2,16 @@ namespace PER.Mensajeria.Aplicacion.EnvioVentana;
 
 using System.Collections.Concurrent;
 
-/// <summary>
-/// Registra en memoria las conversaciones en las que ya se convirtio un envio en
-/// plantilla fuera de la ventana. Es complementario a la comprobacion de intentos
-/// persistidos y evita enviar mas de una plantilla por conversacion cerrada
-/// incluso cuando el canal de salida no deja rastro del intento.
-/// </summary>
+/// <summary>Complementa los intentos persistidos cuando el canal no deja rastro del intento.</summary>
 public interface IRegistroPlantillaFueraDeVentanaServicio
 {
-    /// <summary>
-    /// Indica si ya se envio una plantilla en la conversacion despues del ultimo
-    /// mensaje entrante. Si no hay entrante, cualquier plantilla previa cuenta.
-    /// </summary>
+    /// <summary>Sin mensaje entrante cuenta cualquier plantilla previa.</summary>
     bool YaEnviada(long idConversacion, DateTime? fechaUltimoMensajeEntrante);
 
-    /// <summary>
-    /// Marca la conversacion como atendida con una plantilla en la hora local actual
-    /// del reloj inyectado.
-    /// </summary>
     void MarcarEnviada(long idConversacion);
 }
 
-/// <summary>
-/// Implementacion en memoria de <see cref="IRegistroPlantillaFueraDeVentanaServicio"/>.
-/// Todas las fechas se guardan y comparan en hora local, igual que
-/// <c>per_mensajes.fecha_mensaje</c>.
-/// </summary>
+/// <summary>Fechas en hora local, igual que per_mensajes.fecha_mensaje.</summary>
 public sealed class RegistroPlantillaFueraDeVentanaServicio
     : IRegistroPlantillaFueraDeVentanaServicio
 {
@@ -51,8 +35,7 @@ public sealed class RegistroPlantillaFueraDeVentanaServicio
             return true;
         }
 
-        // La columna fecha_mensaje se guarda en hora local y al leerla llega con
-        // Kind Unspecified; se compara con la fecha del envio sin reinterpretarla.
+        // fecha_mensaje está en hora local y llega con Kind Unspecified: se compara sin reinterpretarla.
         return fechaEnvio > fechaUltimoMensajeEntrante.Value;
     }
 

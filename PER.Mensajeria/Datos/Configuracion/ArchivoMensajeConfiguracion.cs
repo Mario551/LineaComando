@@ -6,8 +6,7 @@ namespace PER.Mensajeria.Datos.Configuracion;
 
 public class ArchivoMensajeConfiguracion : IEntityTypeConfiguration<DAOArchivoMensaje>
 {
-    // Debe coincidir con EstadoPreparacionArchivoConstante.NoRequerido; el proyecto
-    // Datos no referencia Core, por eso el valor se repite aqui.
+    // Igual que EstadoPreparacionArchivoConstante.NoRequerido; Datos no referencia Core.
     private const string EstadoPreparacionNoRequerido = "no_requerido";
 
     public void Configure(EntityTypeBuilder<DAOArchivoMensaje> builder)

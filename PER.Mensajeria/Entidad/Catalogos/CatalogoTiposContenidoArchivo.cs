@@ -1,12 +1,8 @@
 namespace PER.Mensajeria.Entidad.Catalogos;
 
-/// <summary>Tipo de contenido MIME admitido para los archivos de un mensaje.</summary>
 public sealed record TipoContenidoArchivo(string Mime, string Descripcion);
 
-/// <summary>
-/// Catalogo unico de tipos MIME admitidos para los archivos de mensaje. Lo usan la
-/// siembra del esquema y las validaciones de la aplicacion.
-/// </summary>
+/// <summary>Lo usan la siembra del esquema y las validaciones de la aplicación.</summary>
 public static class CatalogoTiposContenidoArchivo
 {
     private static readonly HashSet<string> Mimes = new(StringComparer.OrdinalIgnoreCase);
@@ -19,7 +15,6 @@ public static class CatalogoTiposContenidoArchivo
         }
     }
 
-    /// <summary>Tipos admitidos, junto con su descripcion en espanol.</summary>
     public static IReadOnlyList<TipoContenidoArchivo> Tipos { get; } =
     [
         new("image/jpeg", "Imagen JPEG"),
@@ -48,7 +43,7 @@ public static class CatalogoTiposContenidoArchivo
         new("application/octet-stream", "Archivo binario")
     ];
 
-    /// <summary>Indica si el MIME esta en el catalogo (sin distinguir mayusculas).</summary>
+    /// <summary>Sin distinguir mayúsculas.</summary>
     public static bool Contiene(string mime)
     {
         return !string.IsNullOrWhiteSpace(mime) && Mimes.Contains(mime);

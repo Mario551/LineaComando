@@ -2,9 +2,6 @@ using PER.Comandos.LineaComandos.Migraciones;
 
 namespace PER.Comandos.LineaComandos.Migraciones.Herramienta;
 
-/// <summary>
-/// Analiza los argumentos de <c>lineacomando-migrador</c> sin tocar la base de datos.
-/// </summary>
 public static class AnalizadorArgumentos
 {
     public const string OpcionProveedor = "--proveedor";
@@ -14,11 +11,7 @@ public static class AnalizadorArgumentos
     public const string OpcionAyuda = "--help";
     public const string OpcionAyudaCorta = "-h";
 
-    /// <summary>
-    /// Interpreta los argumentos. Si aparece <c>--help</c> o <c>-h</c> antes de cualquier
-    /// error, se devuelve la ayuda; cualquier opción desconocida o incompleta hace que el
-    /// análisis falle.
-    /// </summary>
+    /// <summary>--help o -h antes de cualquier error devuelve la ayuda; una opción desconocida o incompleta es error.</summary>
     public static AnalisisArgumentos Analizar(IReadOnlyList<string> args)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -92,10 +85,7 @@ public static class AnalizadorArgumentos
             new OpcionesMigrador(motor, conexion!, esquema!, verificar));
     }
 
-    /// <summary>
-    /// Un esquema válido empieza por letra o guion bajo y sigue con letras, dígitos o
-    /// guiones bajos. Es la misma regla que aplica <see cref="MigradorLineaComando"/>.
-    /// </summary>
+    /// <summary>Misma regla que MigradorLineaComando.</summary>
     public static bool EsquemaValido(string esquema)
     {
         return EsquemaValido(esquema, out _);

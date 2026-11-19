@@ -2,19 +2,11 @@ using PER.Mensajeria.Core.Constante;
 
 namespace PER.Mensajeria.Aplicacion.RegistrarMensajeEntrante;
 
-/// <summary>
-/// Tipos de mensaje de entrada que el host decide desactivar. Un tipo desactivado
-/// se registra como <c>no_soportado</c> y se notifica al administrador, igual que
-/// un tipo que el proveedor no soporta.
-/// </summary>
+/// <summary>Un tipo desactivado se registra como no_soportado y se notifica al administrador.</summary>
 public sealed class ConfiguracionTiposMensajeEntrada
 {
     private HashSet<string> desactivados = new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// Tipos genericos desactivados. Se compara de forma ordinal y esta vacio por
-    /// defecto, de modo que todos los tipos estan activos.
-    /// </summary>
     public HashSet<string> Desactivados
     {
         get => desactivados;
@@ -23,10 +15,7 @@ public sealed class ConfiguracionTiposMensajeEntrada
             : new HashSet<string>(value, StringComparer.Ordinal);
     }
 
-    /// <summary>
-    /// Por defecto las reacciones solo se registran; con <c>true</c> se orquestan
-    /// como cualquier otro tipo de mensaje.
-    /// </summary>
+    /// <summary>Por defecto las reacciones solo se registran.</summary>
     public bool OrquestarReacciones { get; set; }
 
     public bool EstaDesactivado(string? tipoMensaje)

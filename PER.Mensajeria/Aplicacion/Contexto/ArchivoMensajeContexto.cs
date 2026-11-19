@@ -13,9 +13,6 @@ public class ArchivoMensajeContexto
     public string? IdentificadorExternoArchivo { get; set; }
     public string EstadoPreparacion { get; set; } = EstadoPreparacionArchivoConstante.NoRequerido;
 
-    /// <summary>
-    /// Contenido descargado para el turno actual. Solo se rellena cuando el archivo
-    /// acaba de prepararse; no se persiste.
-    /// </summary>
+    /// <summary>Solo en el turno en que se prepara; no se persiste.</summary>
     public byte[]? Contenido { get; set; }
 }

@@ -4,9 +4,6 @@ using PER.Mensajeria.Core.Constante;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Salida.Estrategias;
 
-/// <summary>
-/// Protocolo de los mensajes de texto: un cuerpo obligatorio y no vacio.
-/// </summary>
 public sealed class EstrategiaLecturaTextoMensajeSaliente :
     IEstrategiaLecturaMensajeSaliente
 {

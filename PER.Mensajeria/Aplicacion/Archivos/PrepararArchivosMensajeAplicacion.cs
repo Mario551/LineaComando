@@ -10,7 +10,6 @@ using PER.Mensajeria.Entidad.DAO;
 
 public class PrepararArchivosMensajeAplicacion : IPrepararArchivosMensajeAplicacion
 {
-    /// <summary>Longitud maxima con la que se guarda el error de preparacion.</summary>
     public const int LongitudMaximaError = 1000;
 
     private readonly IUnitOfWorkFactory unitOfWorkFactory;

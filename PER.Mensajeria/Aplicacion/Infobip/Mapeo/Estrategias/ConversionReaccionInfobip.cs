@@ -3,10 +3,7 @@ using PER.Mensajeria.Entidad.Infobip.DAO;
 
 namespace PER.Mensajeria.Aplicacion.Infobip.Mapeo.Estrategias;
 
-/// <summary>
-/// Convierte un mensaje <c>REACTION</c> de Infobip. Cuando el usuario retira la
-/// reaccion el contenido queda nulo.
-/// </summary>
+/// <summary>Al retirar la reacción el contenido queda nulo.</summary>
 public class ConversionReaccionInfobip : IEstrategiaConversionMensajeInfobip
 {
     private const string AccionRetirada = "REMOVED";

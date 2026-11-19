@@ -2,17 +2,13 @@ using System.Text.Json.Serialization;
 
 namespace PER.Mensajeria.Entidad.Infobip.DTO;
 
-/// <summary>
-/// Cuerpo de la solicitud de plantilla de WhatsApp. A diferencia del resto de
-/// mensajes, Infobip recibe una lista <c>messages</c>.
-/// </summary>
+/// <summary>A diferencia del resto, Infobip recibe una lista messages.</summary>
 public class DTOInfobipEnvioPlantillaSolicitud
 {
     [JsonPropertyName("messages")]
     public List<DTOInfobipMensajePlantillaSolicitud> Messages { get; set; } = [];
 }
 
-/// <summary>Mensaje de plantilla dentro de la lista <c>messages</c>.</summary>
 public class DTOInfobipMensajePlantillaSolicitud
 {
     [JsonPropertyName("from")]
@@ -28,7 +24,6 @@ public class DTOInfobipMensajePlantillaSolicitud
     public DTOInfobipContenidoPlantilla Content { get; set; } = new();
 }
 
-/// <summary>Contenido de una plantilla aprobada por Meta.</summary>
 public class DTOInfobipContenidoPlantilla
 {
     [JsonPropertyName("templateName")]
@@ -41,14 +36,12 @@ public class DTOInfobipContenidoPlantilla
     public string Language { get; set; } = string.Empty;
 }
 
-/// <summary>Datos con los que se rellenan las secciones de la plantilla.</summary>
 public class DTOInfobipDatosPlantilla
 {
     [JsonPropertyName("body")]
     public DTOInfobipCuerpoPlantilla Body { get; set; } = new();
 }
 
-/// <summary>Marcadores del cuerpo de la plantilla, en orden.</summary>
 public class DTOInfobipCuerpoPlantilla
 {
     [JsonPropertyName("placeholders")]

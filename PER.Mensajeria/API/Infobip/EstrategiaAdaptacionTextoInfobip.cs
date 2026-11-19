@@ -4,9 +4,6 @@ using PER.Mensajeria.Entidad.Infobip.DTO;
 
 namespace PER.Mensajeria.API.Infobip;
 
-/// <summary>
-/// Mensajes de texto plano.
-/// </summary>
 public sealed class EstrategiaAdaptacionTextoInfobip :
     IEstrategiaAdaptacionSalidaInfobip
 {

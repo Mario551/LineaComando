@@ -3,11 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 
 namespace PER.Mensajeria.Datos.Migraciones;
 
-/// <summary>
-/// Contexto que solo existe para generar y aplicar las migraciones del nucleo.
-/// Con <see cref="Esquema"/> nulo el modelo no lleva esquema (generacion); con un
-/// esquema, se usa como esquema por defecto (aplicacion en tiempo de ejecucion).
-/// </summary>
+/// <summary>Esquema nulo: generación sin esquema; con esquema: aplicación en tiempo de ejecución.</summary>
 public abstract class ContextoMigracionMensajeria : DbContext, IContextoConComponenteMigracion
 {
     protected ContextoMigracionMensajeria(DbContextOptions options, string? esquema)

@@ -1,8 +1,5 @@
 namespace PER.Mensajeria.Aplicacion.Contexto;
 
-/// <summary>
-/// Datos minimos del mensaje citado por un mensaje entrante.
-/// </summary>
 public sealed class MensajeReferidoContexto
 {
     public long IDMensaje { get; set; }

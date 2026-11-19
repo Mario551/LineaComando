@@ -4,9 +4,6 @@ using PER.Mensajeria.Core.Constante;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Salida.Estrategias;
 
-/// <summary>
-/// Protocolo de las listas de opciones agrupadas en secciones.
-/// </summary>
 public sealed class EstrategiaLecturaListaMensajeSaliente :
     IEstrategiaLecturaMensajeSaliente
 {

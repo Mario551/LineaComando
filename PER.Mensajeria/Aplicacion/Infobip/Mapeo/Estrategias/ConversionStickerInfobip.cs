@@ -4,10 +4,6 @@ using PER.Mensajeria.Entidad.Infobip.DAO;
 
 namespace PER.Mensajeria.Aplicacion.Infobip.Mapeo.Estrategias;
 
-/// <summary>
-/// Convierte un sticker de Infobip en un archivo WebP, igual que la conversion de
-/// medios con sus imagenes.
-/// </summary>
 public class ConversionStickerInfobip : IEstrategiaConversionMensajeInfobip
 {
     public const string TipoContenido = "image/webp";

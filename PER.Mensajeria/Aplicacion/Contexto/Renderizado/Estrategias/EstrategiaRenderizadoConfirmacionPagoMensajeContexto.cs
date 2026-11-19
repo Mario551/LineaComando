@@ -3,9 +3,6 @@ using PER.Mensajeria.Entidad.DTO;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Renderizado.Estrategias;
 
-/// <summary>
-/// Resume una confirmacion de pago.
-/// </summary>
 public sealed class EstrategiaRenderizadoConfirmacionPagoMensajeContexto :
     IEstrategiaRenderizadoMensajeContexto
 {

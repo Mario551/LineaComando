@@ -4,10 +4,6 @@ using PER.Mensajeria.Entidad.Infobip.DAO;
 
 namespace PER.Mensajeria.Aplicacion.Infobip.Mapeo.Estrategias;
 
-/// <summary>
-/// Convierte un mensaje <c>CONTACT</c> de Infobip en uno o varios contactos
-/// genericos con sus datos y direcciones.
-/// </summary>
 public class ConversionContactoInfobip : IEstrategiaConversionMensajeInfobip
 {
     public IReadOnlyCollection<string> TiposInfobip { get; } = ["CONTACT"];

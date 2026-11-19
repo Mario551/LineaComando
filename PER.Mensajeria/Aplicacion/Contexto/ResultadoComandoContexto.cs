@@ -8,16 +8,10 @@ public class ResultadoComandoContexto
     public string? Resultado { get; set; }
     public string? Error { get; set; }
 
-    /// <summary>
-    /// Resultado multimedia de forma 1 (la IA elige los elementos), si el comando
-    /// devolvio uno.
-    /// </summary>
+    /// <summary>Forma 1: la IA elige los elementos.</summary>
     public ResultadoMultimediaComando? Multimedia { get; set; }
 
-    /// <summary>
-    /// Respuesta multimedia de forma 2 (mensajes ya armados), si el comando
-    /// devolvio una.
-    /// </summary>
+    /// <summary>Forma 2: mensajes ya armados.</summary>
     public RespuestaMultimediaComando? RespuestaMultimedia { get; set; }
 
     public static ResultadoComandoContexto Exito(string resultado)

@@ -4,10 +4,6 @@ public class ConfiguracionContextoConversacion
 {
     public int MaximoIteraciones { get; set; } = 5;
 
-    /// <summary>
-    /// Tamano maximo del contenido de un archivo que se vuelve a enviar a la IA
-    /// con la accion <c>ver_archivo</c>.
-    /// </summary>
     public long TamanoMaximoBytesIA { get; set; } =
         SeleccionAdjuntosEntradaIA.TamanoMaximoBytesPorDefecto;
 

@@ -8,10 +8,6 @@ using Npgsql;
 
 namespace PER.Comandos.LineaComandos.Migraciones;
 
-/// <summary>
-/// Aplica los scripts de migración versionados de LineaComando (cola de comandos y
-/// event-driven) con DbUp, dejando constancia en la tabla de historial.
-/// </summary>
 public sealed class MigradorLineaComando
 {
     public const string TablaHistorial = "per_migraciones_lineacomando";
@@ -39,16 +35,10 @@ public sealed class MigradorLineaComando
         _logger = logger;
     }
 
-    /// <summary>Esquema sobre el que se aplican las migraciones.</summary>
     public string Esquema => _esquema;
 
-    /// <summary>Motor de base de datos configurado.</summary>
     public MotorBaseDatosLineaComando Motor => _motor;
 
-    /// <summary>
-    /// Aplica los scripts pendientes. Crea el esquema si no existe y configura DbUp con
-    /// el historial en <see cref="TablaHistorial"/> y una transacción por script.
-    /// </summary>
     public async Task<ResultadoMigracionLineaComando> MigrarAsync(CancellationToken ct = default)
     {
         var pendientes = await ObtenerPendientesAsync(ct);
@@ -96,10 +86,7 @@ public sealed class MigradorLineaComando
         return new ResultadoMigracionLineaComando(false, ejecutados, scriptFallido, resultado.Error);
     }
 
-    /// <summary>
-    /// Devuelve los nombres de los scripts que aún no se han aplicado. No ejecuta nada
-    /// y no crea el esquema: si el esquema o el historial no existen, todos están pendientes.
-    /// </summary>
+    /// <summary>No ejecuta nada ni crea el esquema.</summary>
     public async Task<IReadOnlyList<string>> ObtenerPendientesAsync(CancellationToken ct = default)
     {
         var scripts = ObtenerNombresScripts();

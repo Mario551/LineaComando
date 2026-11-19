@@ -2,10 +2,6 @@ using PER.Mensajeria.Core.Constante;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Renderizado.Estrategias;
 
-/// <summary>
-/// Describe una reaccion al mensaje citado. Ya nombra el mensaje citado, por lo
-/// que el renderizador no le antepone el prefijo generico.
-/// </summary>
 public sealed class EstrategiaRenderizadoReaccionMensajeContexto :
     IEstrategiaRenderizadoMensajeContexto
 {

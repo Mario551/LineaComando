@@ -4,9 +4,6 @@ using PER.Mensajeria.Core.Constante;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Salida.Estrategias;
 
-/// <summary>
-/// Protocolo de los mensajes con botones de respuesta rapida.
-/// </summary>
 public sealed class EstrategiaLecturaBotonesMensajeSaliente :
     IEstrategiaLecturaMensajeSaliente
 {
