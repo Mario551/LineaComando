@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
 using PER.Mensajeria.API.Comunicacion;
@@ -226,7 +227,7 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         ConfiguracionTiposMensajeSalida configuracion)
     {
         ArgumentNullException.ThrowIfNull(configuracion);
-        configuracion.Validar(ObtenerTiposEstrategiasLecturaSalida());
+        configuracion.ValidarValores();
         ReemplazarSingleton(configuracion);
         return this;
     }
@@ -679,95 +680,28 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         }
     }
 
-    /// <summary>
-    /// Registra una estrategia de conversion como un servicio mas de
-    /// <see cref="IEstrategiaConversionMensajeInfobip"/>. No usa
-    /// <see cref="ExisteServicio{TServicio}"/> porque varias estrategias comparten el
-    /// mismo tipo de servicio; en su lugar evita duplicar la misma implementacion.
-    /// </summary>
     private void AgregarEstrategiaConversion<TImplementacion>()
         where TImplementacion : class, IEstrategiaConversionMensajeInfobip
     {
-        Type implementacion = typeof(TImplementacion);
-        bool registrada = servicios.Any(descriptor =>
-            descriptor.ServiceType == typeof(IEstrategiaConversionMensajeInfobip)
-            && descriptor.ImplementationType == implementacion);
-        if (!registrada)
-        {
-            servicios.AddScoped<IEstrategiaConversionMensajeInfobip, TImplementacion>();
-        }
+        servicios.TryAddEnumerable(ServiceDescriptor.Scoped<IEstrategiaConversionMensajeInfobip, TImplementacion>());
     }
 
-    /// <summary>
-    /// Registra una estrategia de renderizado como un servicio mas de
-    /// <see cref="IEstrategiaRenderizadoMensajeContexto"/>. No usa
-    /// <see cref="ExisteServicio{TServicio}"/> porque varias estrategias comparten el
-    /// mismo tipo de servicio; en su lugar evita duplicar la misma implementacion.
-    /// </summary>
     private void AgregarEstrategiaRenderizado<TImplementacion>()
         where TImplementacion : class, IEstrategiaRenderizadoMensajeContexto
     {
-        Type implementacion = typeof(TImplementacion);
-        bool registrada = servicios.Any(descriptor =>
-            descriptor.ServiceType == typeof(IEstrategiaRenderizadoMensajeContexto)
-            && descriptor.ImplementationType == implementacion);
-        if (!registrada)
-        {
-            servicios.AddScoped<IEstrategiaRenderizadoMensajeContexto, TImplementacion>();
-        }
+        servicios.TryAddEnumerable(ServiceDescriptor.Scoped<IEstrategiaRenderizadoMensajeContexto, TImplementacion>());
     }
 
-    /// <summary>
-    /// Registra una estrategia de lectura de mensajes salientes como un servicio
-    /// mas de <see cref="IEstrategiaLecturaMensajeSaliente"/>. Varias estrategias
-    /// comparten el mismo tipo de servicio, por lo que solo se evita duplicar la
-    /// misma implementacion.
-    /// </summary>
     private void AgregarEstrategiaLecturaSalida<TImplementacion>()
         where TImplementacion : class, IEstrategiaLecturaMensajeSaliente
     {
-        Type implementacion = typeof(TImplementacion);
-        bool registrada = servicios.Any(descriptor =>
-            descriptor.ServiceType == typeof(IEstrategiaLecturaMensajeSaliente)
-            && descriptor.ImplementationType == implementacion);
-        if (!registrada)
-        {
-            servicios.AddScoped<IEstrategiaLecturaMensajeSaliente, TImplementacion>();
-        }
+        servicios.TryAddEnumerable(ServiceDescriptor.Scoped<IEstrategiaLecturaMensajeSaliente, TImplementacion>());
     }
 
-    /// <summary>
-    /// Registra una estrategia de adaptacion de salida como un servicio mas de
-    /// <see cref="IEstrategiaAdaptacionSalidaInfobip"/>. Varias estrategias comparten
-    /// el mismo tipo de servicio, por lo que solo se evita duplicar la misma
-    /// implementacion. El adaptador es singleton, por lo que las estrategias tambien
-    /// lo son. Un host puede registrar las suyas antes o despues de este metodo.
-    /// </summary>
     private void AgregarEstrategiaAdaptacionSalida<TImplementacion>()
         where TImplementacion : class, IEstrategiaAdaptacionSalidaInfobip
     {
-        Type implementacion = typeof(TImplementacion);
-        bool registrada = servicios.Any(descriptor =>
-            descriptor.ServiceType == typeof(IEstrategiaAdaptacionSalidaInfobip)
-            && descriptor.ImplementationType == implementacion);
-        if (!registrada)
-        {
-            servicios.AddSingleton<IEstrategiaAdaptacionSalidaInfobip, TImplementacion>();
-        }
-    }
-
-    /// <summary>
-    /// Tipos con estrategia de lectura registrada, necesarios para validar los
-    /// tipos de salida desactivados al configurar.
-    /// </summary>
-    private IReadOnlyCollection<string> ObtenerTiposEstrategiasLecturaSalida()
-    {
-        using ServiceProvider proveedor = servicios.BuildServiceProvider();
-        return proveedor
-            .GetServices<IEstrategiaLecturaMensajeSaliente>()
-            .Select(estrategia => estrategia.TipoMensaje)
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
+        servicios.TryAddEnumerable(ServiceDescriptor.Singleton<IEstrategiaAdaptacionSalidaInfobip, TImplementacion>());
     }
 
     private void AgregarSiNoExisteSingleton<TServicio, TImplementacion>()

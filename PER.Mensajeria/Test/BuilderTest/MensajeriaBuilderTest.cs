@@ -1036,9 +1036,8 @@ public class MensajeriaBuilderTest
 
     [Theory]
     [InlineData(TipoMensajeConstante.Texto)]
-    [InlineData("encuesta")]
-    [InlineData(TipoMensajeConstante.Imagen)]
-    public void ConfigurarTiposMensajeSalida_TipoNoValido_DebeFallarAlConfigurar(
+    [InlineData(" ")]
+    public void ConfigurarTiposMensajeSalida_ValorNoValido_DebeFallarAlConfigurar(
         string tipo)
     {
         ServiceCollection servicios = new();
@@ -1047,9 +1046,29 @@ public class MensajeriaBuilderTest
             Desactivados = new HashSet<string>(StringComparer.Ordinal) { tipo }
         };
 
-        ArgumentException excepcion = Assert.Throws<ArgumentException>(() =>
+        Assert.Throws<ArgumentException>(() =>
             servicios.AgregarMensajeria(builder =>
                 builder.ConfigurarTiposMensajeSalida(configuracion)));
+    }
+
+    [Theory]
+    [InlineData("encuesta")]
+    [InlineData(TipoMensajeConstante.Imagen)]
+    public void ConfigurarTiposMensajeSalida_TipoSinEstrategia_DebeFallarAlResolverLector(
+        string tipo)
+    {
+        ServiceCollection servicios = new();
+        ConfiguracionTiposMensajeSalida configuracion = new()
+        {
+            Desactivados = new HashSet<string>(StringComparer.Ordinal) { tipo }
+        };
+        servicios.AgregarMensajeria(builder =>
+            builder.ConfigurarTiposMensajeSalida(configuracion));
+
+        using ServiceProvider serviceProvider = servicios.BuildServiceProvider();
+        using IServiceScope scope = serviceProvider.CreateScope();
+        ArgumentException excepcion = Assert.Throws<ArgumentException>(() =>
+            scope.ServiceProvider.GetRequiredService<ILectorMensajesSalientes>());
 
         Assert.Contains(tipo, excepcion.Message, StringComparison.Ordinal);
     }

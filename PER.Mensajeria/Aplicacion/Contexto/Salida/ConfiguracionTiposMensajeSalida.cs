@@ -28,14 +28,9 @@ public sealed class ConfiguracionTiposMensajeSalida
         return tipoMensaje is not null && desactivados.Contains(tipoMensaje);
     }
 
-    /// <summary>
-    /// Valida los tipos desactivados contra los tipos que tienen estrategia de
-    /// lectura registrada. <c>texto</c> no se puede desactivar.
-    /// </summary>
-    public void Validar(IReadOnlyCollection<string> tiposConEstrategia)
+    /// <summary><c>texto</c> no se puede desactivar ni se admiten valores vacios.</summary>
+    public void ValidarValores()
     {
-        ArgumentNullException.ThrowIfNull(tiposConEstrategia);
-
         foreach (string tipo in desactivados)
         {
             if (string.IsNullOrWhiteSpace(tipo))
@@ -51,7 +46,17 @@ public sealed class ConfiguracionTiposMensajeSalida
                     $"El tipo de mensaje '{tipo}' no se puede desactivar.",
                     nameof(Desactivados));
             }
+        }
+    }
 
+    /// <summary>Ademas exige que cada tipo desactivado tenga estrategia de lectura.</summary>
+    public void Validar(IReadOnlyCollection<string> tiposConEstrategia)
+    {
+        ArgumentNullException.ThrowIfNull(tiposConEstrategia);
+        ValidarValores();
+
+        foreach (string tipo in desactivados)
+        {
             if (!tiposConEstrategia.Contains(tipo, StringComparer.Ordinal))
             {
                 throw new ArgumentException(
