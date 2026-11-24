@@ -1,4 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using PER.Mensajeria.Aplicacion.Infobip.InformeEntrega;
+using PER.Mensajeria.Aplicacion.Notificacion;
+using PER.Mensajeria.Core.Constante;
 using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.Infobip.DAO;
@@ -13,12 +16,22 @@ public class RegistrarIntentoEnvioInfobipAplicacion :
     private const string EstadoEnviando = "enviando";
     private const string EstadoFallido = "fallido";
     private const string EstadoIncierto = "incierto";
+    private const string EstadoAceptado = "aceptado";
 
     private readonly IUnitOfWork unitOfWork;
+    private readonly AplicacionInformeEntregaInfobip aplicacionInforme;
 
     public RegistrarIntentoEnvioInfobipAplicacion(IUnitOfWork unitOfWork)
+        : this(unitOfWork, new RegistroNotificacionAdministrador(unitOfWork))
+    {
+    }
+
+    public RegistrarIntentoEnvioInfobipAplicacion(
+        IUnitOfWork unitOfWork,
+        IRegistroNotificacionAdministrador registroNotificacion)
     {
         this.unitOfWork = unitOfWork;
+        aplicacionInforme = new AplicacionInformeEntregaInfobip(unitOfWork, registroNotificacion);
     }
 
     public async Task<long> IniciarAsync(
@@ -62,7 +75,7 @@ public class RegistrarIntentoEnvioInfobipAplicacion :
         string? error,
         CancellationToken cancellationToken)
     {
-        if (estado is not "aceptado" and not EstadoFallido and not EstadoIncierto)
+        if (estado is not EstadoAceptado and not EstadoFallido and not EstadoIncierto)
         {
             throw new ArgumentException(
                 $"El estado de intento Infobip '{estado}' no es válido.",
@@ -93,10 +106,95 @@ public class RegistrarIntentoEnvioInfobipAplicacion :
         intento.DescripcionEstadoInfobip = estadoInfobip?.Description;
         intento.Error = error;
         intento.FechaFinalizacion = DateTime.Now;
-
         unitOfWork.IntentoEnvioMensajeInfobipRepositorio.Actualizar(intento);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        unitOfWork.IntentoEnvioMensajeInfobipRepositorio.LiberarRastreo(intento);
+
+        if (estado != EstadoAceptado || string.IsNullOrWhiteSpace(intento.MessageIDInfobip))
+        {
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            unitOfWork.IntentoEnvioMensajeInfobipRepositorio.LiberarRastreo(intento);
+            return;
+        }
+
+        // Intento, envío e id externo juntos: si el registro posterior del worker falla, el envío ya no está pendiente y no se reenvía.
+        bool transaccionIniciada = false;
+        try
+        {
+            await unitOfWork.BeginTransactionAsync(cancellationToken);
+            transaccionIniciada = true;
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            await MarcarEnvioEnviadoAsync(intento, cancellationToken);
+            await AplicarInformesSinEnlaceAsync(intento, cancellationToken);
+            await unitOfWork.CommitTransactionAsync(cancellationToken);
+            transaccionIniciada = false;
+        }
+        catch
+        {
+            if (transaccionIniciada)
+            {
+                await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            }
+
+            throw;
+        }
+        finally
+        {
+            unitOfWork.IntentoEnvioMensajeInfobipRepositorio.LiberarRastreo(intento);
+        }
+    }
+
+    private async Task MarcarEnvioEnviadoAsync(
+        DAOIntentoEnvioMensajeInfobip intento,
+        CancellationToken cancellationToken)
+    {
+        DateTime fecha = intento.FechaFinalizacion ?? DateTime.Now;
+        string messageId = intento.MessageIDInfobip!;
+
+        await unitOfWork.EnvioMensajeRepositorio.Get()
+            .Where(envio => envio.ID == intento.IDEnvioMensaje
+                && envio.IDEstadoEnvioMensaje == EstadoPendiente)
+            .ExecuteUpdateAsync(
+                actualizacion => actualizacion
+                    .SetProperty(envio => envio.IDEstadoEnvioMensaje, EstadoEnvioMensajeConstante.Enviado)
+                    .SetProperty(envio => envio.Intentos, envio => envio.Intentos + 1)
+                    .SetProperty(envio => envio.FechaUltimoIntento, fecha)
+                    .SetProperty(envio => envio.FechaEnviado, fecha)
+                    .SetProperty(envio => envio.Error, (string?)null),
+                cancellationToken);
+
+        long idMensaje = await unitOfWork.EnvioMensajeRepositorio.GetNoTracking()
+            .Where(envio => envio.ID == intento.IDEnvioMensaje)
+            .Select(envio => envio.IDMensaje)
+            .SingleAsync(cancellationToken);
+
+        await unitOfWork.MensajeRepositorio.Get()
+            .Where(mensaje => mensaje.ID == idMensaje
+                && (mensaje.IdentificadorExternoMensaje == null || mensaje.IdentificadorExternoMensaje == ""))
+            .ExecuteUpdateAsync(
+                actualizacion => actualizacion
+                    .SetProperty(mensaje => mensaje.IdentificadorExternoMensaje, messageId),
+                cancellationToken);
+    }
+
+    private async Task AplicarInformesSinEnlaceAsync(
+        DAOIntentoEnvioMensajeInfobip intento,
+        CancellationToken cancellationToken)
+    {
+        string messageId = intento.MessageIDInfobip!;
+        List<DAOInformeEntregaInfobip> sinEnlace = await unitOfWork.InformeEntregaInfobipRepositorio.Get()
+            .Where(informe => informe.MessageIDInfobip == messageId
+                && informe.IDIntentoEnvioMensajeInfobip == null)
+            .OrderBy(informe => informe.FechaRecepcion)
+            .ThenBy(informe => informe.ID)
+            .ToListAsync(cancellationToken);
+
+        foreach (DAOInformeEntregaInfobip informe in sinEnlace)
+        {
+            informe.IDIntentoEnvioMensajeInfobip = intento.ID;
+            unitOfWork.InformeEntregaInfobipRepositorio.Actualizar(informe);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            await aplicacionInforme.AplicarAsync(informe, intento, cancellationToken);
+            unitOfWork.InformeEntregaInfobipRepositorio.LiberarRastreo(informe);
+        }
     }
 
     public async Task MarcarInciertoAsync(

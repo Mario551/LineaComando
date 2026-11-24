@@ -99,6 +99,40 @@ public class RegistrarResultadoEnvioMensajeAplicacionTest
 
     [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task EjecutarAsync_InformeYaAvanzoElEnvio_DebeGuardarIdentificadorSinRetroceder(
+        MotorBaseDatosPrueba motor)
+    {
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        (DAOConversacion _, DAOLineaConversacion _, DAOMensaje mensaje, DAOEnvioMensaje envio) =
+            await baseDatos.CrearEnvioPendienteAsync();
+        await using (MensajeriaContextoDB preparacion = baseDatos.CrearContexto())
+        {
+            DAOEnvioMensaje envioActual = await preparacion.EnviosMensaje.SingleAsync();
+            envioActual.IDEstadoEnvioMensaje = "entregado";
+            await preparacion.SaveChangesAsync();
+        }
+
+        await using MensajeriaContextoDB contextoAplicacion = baseDatos.CrearContexto();
+        IRegistrarResultadoEnvioMensajeAplicacion aplicacion =
+            new RegistrarResultadoEnvioMensajeAplicacion(new UnitOfWork(contextoAplicacion));
+        await aplicacion.EjecutarAsync(
+            new DTOResultadoEnvioMensaje
+            {
+                IDEnvioMensaje = envio.ID,
+                Estado = "enviado",
+                IdentificadorExternoMensaje = "infobip-tardio"
+            },
+            CancellationToken.None);
+
+        await using MensajeriaContextoDB verificacion = baseDatos.CrearContexto();
+        DAOEnvioMensaje envioActualizado = await verificacion.EnviosMensaje.SingleAsync();
+        DAOMensaje mensajeActualizado = await verificacion.Mensajes.SingleAsync(actual => actual.ID == mensaje.ID);
+        Assert.Equal("entregado", envioActualizado.IDEstadoEnvioMensaje);
+        Assert.Equal("infobip-tardio", mensajeActualizado.IdentificadorExternoMensaje);
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task EjecutarAsync_EnvioYaTerminal_DebeSerIdempotente(
         MotorBaseDatosPrueba motor)
     {

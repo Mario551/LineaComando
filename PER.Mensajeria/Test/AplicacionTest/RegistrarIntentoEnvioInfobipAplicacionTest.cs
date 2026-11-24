@@ -166,6 +166,80 @@ public class RegistrarIntentoEnvioInfobipAplicacionTest
         };
     }
 
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task FinalizarAceptado_DebeDejarEnvioEnviadoConIdentificadorEnLaMismaOperacion(
+        MotorBaseDatosPrueba motor)
+    {
+        await using BaseDatosPrueba baseDatos = await CrearBaseDatosInfobipAsync(motor);
+        (DAOConversacion _, DAOLineaConversacion _, DAOMensaje mensaje, DAOEnvioMensaje envio) =
+            await baseDatos.CrearEnvioPendienteAsync();
+        await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
+        RegistrarIntentoEnvioInfobipAplicacion aplicacion = new(new UnitOfWork(contexto));
+
+        long idIntento = await aplicacion.IniciarAsync(
+            envio.ID,
+            new DTOInfobipSolicitudEnvio { Endpoint = "/whatsapp/1/message/text", CuerpoJson = "{}" },
+            CancellationToken.None);
+        await aplicacion.FinalizarAsync(
+            idIntento,
+            "aceptado",
+            CrearResultadoAceptado(),
+            null,
+            CancellationToken.None);
+
+        await using MensajeriaContextoDB verificacion = baseDatos.CrearContexto();
+        DAOEnvioMensaje envioActual = await verificacion.EnviosMensaje.AsNoTracking().SingleAsync();
+        DAOMensaje mensajeActual = await verificacion.Mensajes.AsNoTracking()
+            .SingleAsync(actual => actual.ID == mensaje.ID);
+        Assert.Equal("enviado", envioActual.IDEstadoEnvioMensaje);
+        Assert.Equal(1, envioActual.Intentos);
+        Assert.NotNull(envioActual.FechaEnviado);
+        Assert.Equal("infobip-123", mensajeActual.IdentificadorExternoMensaje);
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task FinalizarAceptado_ConInformeLlegadoAntes_DebeEnlazarloYAplicarlo(
+        MotorBaseDatosPrueba motor)
+    {
+        await using BaseDatosPrueba baseDatos = await CrearBaseDatosInfobipAsync(motor);
+        (DAOConversacion _, DAOLineaConversacion _, DAOMensaje _, DAOEnvioMensaje envio) =
+            await baseDatos.CrearEnvioPendienteAsync();
+        await using (MensajeriaContextoDB preparacion = baseDatos.CrearContexto())
+        {
+            preparacion.Set<DAOInformeEntregaInfobip>().Add(new DAOInformeEntregaInfobip
+            {
+                MessageIDInfobip = "infobip-123",
+                IDEstadoInfobip = 5,
+                EstadoInfobip = "DELIVERED_TO_HANDSET",
+                IDGrupoEstadoInfobip = 3,
+                GrupoEstadoInfobip = "DELIVERED",
+                FechaRecepcion = DateTime.Now
+            });
+            await preparacion.SaveChangesAsync();
+        }
+
+        await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
+        RegistrarIntentoEnvioInfobipAplicacion aplicacion = new(new UnitOfWork(contexto));
+        long idIntento = await aplicacion.IniciarAsync(
+            envio.ID,
+            new DTOInfobipSolicitudEnvio { Endpoint = "/whatsapp/1/message/text", CuerpoJson = "{}" },
+            CancellationToken.None);
+        await aplicacion.FinalizarAsync(
+            idIntento,
+            "aceptado",
+            CrearResultadoAceptado(),
+            null,
+            CancellationToken.None);
+
+        await using MensajeriaContextoDB verificacion = baseDatos.CrearContexto();
+        DAOInformeEntregaInfobip informe = await verificacion.Set<DAOInformeEntregaInfobip>().AsNoTracking().SingleAsync();
+        DAOEnvioMensaje envioActual = await verificacion.EnviosMensaje.AsNoTracking().SingleAsync();
+        Assert.Equal(idIntento, informe.IDIntentoEnvioMensajeInfobip);
+        Assert.Equal("entregado", envioActual.IDEstadoEnvioMensaje);
+    }
+
     private static Task<BaseDatosPrueba> CrearBaseDatosInfobipAsync(
         MotorBaseDatosPrueba motor)
     {

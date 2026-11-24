@@ -42,44 +42,45 @@ public class RegistrarResultadoEnvioMensajeAplicacion : IRegistrarResultadoEnvio
                 $"El estado de envio '{resultado.Estado}' no es soportado.");
         }
 
-        DAOEnvioMensaje envio = await unitOfWork.EnvioMensajeRepositorio.Get()
-            .SingleAsync(envioActual => envioActual.ID == resultado.IDEnvioMensaje, cancellationToken);
-
-        if (envio.IDEstadoEnvioMensaje != EstadoPendiente)
-        {
-            unitOfWork.EnvioMensajeRepositorio.LiberarRastreo(envio);
-            return;
-        }
-
         DateTime fecha = DateTime.Now;
-        envio.Intentos++;
-        envio.FechaUltimoIntento = fecha;
-        envio.IDEstadoEnvioMensaje = resultado.Estado;
+        bool enviado = resultado.Estado == EstadoEnviado;
+        string? error = enviado
+            ? null
+            : string.IsNullOrWhiteSpace(resultado.Error) ? "Error al enviar mensaje." : resultado.Error;
+        DateTime? fechaEnviado = enviado ? fecha : null;
 
-        if (resultado.Estado == EstadoEnviado)
+        // Condicional: si el canal o un informe de entrega ya lo avanzaron, no se retrocede ni se cuenta otro intento.
+        await unitOfWork.EnvioMensajeRepositorio.Get()
+            .Where(envio => envio.ID == resultado.IDEnvioMensaje
+                && envio.IDEstadoEnvioMensaje == EstadoPendiente)
+            .ExecuteUpdateAsync(
+                actualizacion => actualizacion
+                    .SetProperty(envio => envio.IDEstadoEnvioMensaje, resultado.Estado)
+                    .SetProperty(envio => envio.Intentos, envio => envio.Intentos + 1)
+                    .SetProperty(envio => envio.FechaUltimoIntento, fecha)
+                    .SetProperty(envio => envio.FechaEnviado, fechaEnviado)
+                    .SetProperty(envio => envio.Error, error),
+                cancellationToken);
+
+        long? idMensaje = await unitOfWork.EnvioMensajeRepositorio.GetNoTracking()
+            .Where(envio => envio.ID == resultado.IDEnvioMensaje)
+            .Select(envio => (long?)envio.IDMensaje)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (idMensaje is null)
         {
-            envio.Error = null;
-            envio.FechaEnviado = fecha;
-        }
-        else
-        {
-            envio.Error = string.IsNullOrWhiteSpace(resultado.Error)
-                ? "Error al enviar mensaje."
-                : resultado.Error;
-            envio.FechaEnviado = null;
+            throw new InvalidOperationException(
+                $"No existe el envio {resultado.IDEnvioMensaje}.");
         }
 
         DAOMensaje? mensajeActualizado = await ActualizarIdentificadorExternoMensajeAsync(
-            envio.IDMensaje,
+            idMensaje.Value,
             resultado,
             cancellationToken);
 
-        unitOfWork.EnvioMensajeRepositorio.Actualizar(envio);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        unitOfWork.EnvioMensajeRepositorio.LiberarRastreo(envio);
-
         if (mensajeActualizado is not null)
         {
+            await unitOfWork.SaveChangesAsync(cancellationToken);
             unitOfWork.MensajeRepositorio.LiberarRastreo(mensajeActualizado);
         }
     }
@@ -128,6 +129,7 @@ public class RegistrarResultadoEnvioMensajeAplicacion : IRegistrarResultadoEnvio
                 identificadorExterno);
         }
 
-        return mensaje;
+        unitOfWork.MensajeRepositorio.LiberarRastreo(mensaje);
+        return null;
     }
 }
