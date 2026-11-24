@@ -166,6 +166,8 @@ public class MensajeriaWorker : BackgroundService
                     cancellationToken);
                 return;
             }
+
+            mensajeParaEnviar = preparacion.Mensaje ?? mensajeParaEnviar;
         }
 
         DTOResultadoEnvioMensaje resultado;

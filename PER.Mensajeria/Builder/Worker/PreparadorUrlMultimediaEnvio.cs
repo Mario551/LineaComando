@@ -67,12 +67,14 @@ public sealed class PreparadorUrlMultimediaEnvio : IPreparadorUrlMultimediaEnvio
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(mensaje);
+        List<DTOArchivoMensaje> archivosPreparados = new(mensaje.Mensaje.Archivos.Count);
 
         foreach (DTOArchivoMensaje archivo in mensaje.Mensaje.Archivos)
         {
             string? nombreProveedor = ObtenerProveedor(archivo.ProveedorAlmacenamiento);
             if (nombreProveedor is null)
             {
+                archivosPreparados.Add(archivo);
                 continue;
             }
 
@@ -116,10 +118,54 @@ public sealed class PreparadorUrlMultimediaEnvio : IPreparadorUrlMultimediaEnvio
                 return ResultadoPreparacionUrlMultimedia.Fallida(errorUrl);
             }
 
-            archivo.UbicacionArchivo = url.Url!;
+            archivosPreparados.Add(CopiarConUbicacion(archivo, url.Url!));
         }
 
-        return ResultadoPreparacionUrlMultimedia.Valida();
+        return ResultadoPreparacionUrlMultimedia.Valida(CopiarConArchivos(mensaje, archivosPreparados));
+    }
+
+    private static DTOArchivoMensaje CopiarConUbicacion(DTOArchivoMensaje archivo, string ubicacion)
+    {
+        return new DTOArchivoMensaje
+        {
+            NombreArchivo = archivo.NombreArchivo,
+            TipoContenido = archivo.TipoContenido,
+            TamanoBytes = archivo.TamanoBytes,
+            UbicacionArchivo = ubicacion,
+            ProveedorAlmacenamiento = archivo.ProveedorAlmacenamiento,
+            IdentificadorExternoArchivo = archivo.IdentificadorExternoArchivo
+        };
+    }
+
+    private static DTOEnvioMensajePendiente CopiarConArchivos(
+        DTOEnvioMensajePendiente mensaje,
+        List<DTOArchivoMensaje> archivos)
+    {
+        DTOMensajeSaliente original = mensaje.Mensaje;
+        return new DTOEnvioMensajePendiente
+        {
+            IDEnvioMensaje = mensaje.IDEnvioMensaje,
+            Canal = mensaje.Canal,
+            Cuenta = mensaje.Cuenta,
+            TipoDestinatario = mensaje.TipoDestinatario,
+            IdentificadorDestinatario = mensaje.IdentificadorDestinatario,
+            NombreParticipante = mensaje.NombreParticipante,
+            Plantilla = mensaje.Plantilla,
+            Mensaje = new DTOMensajeSaliente
+            {
+                IDConversacion = original.IDConversacion,
+                IDLineaConversacion = original.IDLineaConversacion,
+                TipoMensaje = original.TipoMensaje,
+                TelefonoOrigen = original.TelefonoOrigen,
+                TelefonoDestino = original.TelefonoDestino,
+                Contenido = original.Contenido,
+                FechaMensaje = original.FechaMensaje,
+                Archivos = archivos,
+                Interactivo = original.Interactivo,
+                Opciones = original.Opciones,
+                Contactos = original.Contactos
+            }
+        };
     }
 
     private string? ObtenerProveedor(string proveedorAlmacenamiento)

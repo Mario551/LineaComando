@@ -28,7 +28,9 @@ public class PreparadorUrlMultimediaEnvioTest
             CancellationToken.None);
 
         Assert.True(resultado.Correcta);
-        Assert.Equal(UrlValida, mensaje.Mensaje.Archivos[0].UbicacionArchivo);
+        DTOEnvioMensajePendiente preparado = Assert.IsType<DTOEnvioMensajePendiente>(resultado.Mensaje);
+        Assert.Equal(UrlValida, preparado.Mensaje.Archivos[0].UbicacionArchivo);
+        Assert.Equal("clave-original", mensaje.Mensaje.Archivos[0].UbicacionArchivo);
         Assert.Equal(1, proveedor.Llamadas);
         Assert.Equal(1, http.Llamadas);
         Assert.Equal(
@@ -37,7 +39,7 @@ public class PreparadorUrlMultimediaEnvioTest
 
         AdaptadorMensajeSalidaInfobip adaptador = new(
             [new EstrategiaAdaptacionMedioInfobip()]);
-        var adaptacion = adaptador.Adaptar(mensaje);
+        var adaptacion = adaptador.Adaptar(preparado);
 
         Assert.True(adaptacion.Exitosa);
         Assert.Contains(UrlValida, adaptacion.Solicitud!.CuerpoJson, StringComparison.Ordinal);
@@ -76,6 +78,37 @@ public class PreparadorUrlMultimediaEnvioTest
         Assert.False(string.IsNullOrWhiteSpace(resultado.Error));
         Assert.Equal("clave-original", mensaje.Mensaje.Archivos[0].UbicacionArchivo);
         Assert.Equal(caso == "head_404" ? 1 : 0, http.Llamadas);
+    }
+
+    [Fact]
+    public async Task PrepararUrl_SegundoArchivoFalla_ElOriginalConservaTodasSusClaves()
+    {
+        ProveedorUrlPrueba proveedor = new(llamada => llamada == 2
+            ? UrlMultimedia.NoDisponible("el objeto ya no existe")
+            : UrlMultimedia.Correcta(UrlValida));
+        FactoriaHttpPrueba http = new(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        PreparadorUrlMultimediaEnvio preparador = CrearPreparador(
+            proveedor,
+            http,
+            verificarUrlAntesDeEnviar: false);
+        DTOEnvioMensajePendiente mensaje = CrearMensajeImagen();
+        mensaje.Mensaje.Archivos.Add(new DTOArchivoMensaje
+        {
+            NombreArchivo = "segunda.jpg",
+            TipoContenido = "image/jpeg",
+            UbicacionArchivo = "clave-segunda",
+            ProveedorAlmacenamiento = NombreProveedor
+        });
+
+        ResultadoPreparacionUrlMultimedia resultado = await preparador.PrepararAsync(
+            mensaje,
+            CancellationToken.None);
+
+        Assert.False(resultado.Correcta);
+        Assert.Null(resultado.Mensaje);
+        Assert.Equal(
+            ["clave-original", "clave-segunda"],
+            mensaje.Mensaje.Archivos.Select(archivo => archivo.UbicacionArchivo));
     }
 
     [Fact]
