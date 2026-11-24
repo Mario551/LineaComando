@@ -288,6 +288,106 @@ public class PrepararArchivosMensajeAplicacionTest
         registroLogger.AssertSinErrores();
     }
 
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task PrepararArchivos_ReintentoPreparadoSinContenido_DebeRecargarDesdeAlmacenamiento(
+        MotorBaseDatosPrueba motor)
+    {
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        AlmacenamientoArchivosFalso almacenamiento = new();
+        almacenamiento.Agregar("2026/11/05/foto.png", [4, 5, 6]);
+        EscenarioArchivo escenario = await CrearEscenarioAsync(
+            baseDatos,
+            tipoContenido: "image/png",
+            estado: EstadoPreparacionArchivoConstante.Preparado,
+            proveedor: almacenamiento.Nombre,
+            ubicacion: "2026/11/05/foto.png");
+        ObtencionArchivoCanalFalso obtencion = new(
+            "infobip",
+            new ContenidoArchivoCanal { Contenido = [1], TipoContenido = "image/png" });
+        RegistroLoggerPrueba registroLogger = new();
+        PrepararArchivosMensajeAplicacion aplicacion = CrearAplicacion(
+            baseDatos,
+            [obtencion],
+            [almacenamiento],
+            new TimeProviderInmediatoPrueba(),
+            registroLogger);
+
+        await aplicacion.EjecutarAsync([escenario.MensajeContexto], CancellationToken.None);
+
+        ArchivoMensajeContexto archivoContexto = Assert.Single(escenario.MensajeContexto.Archivos);
+        Assert.Equal(new byte[] { 4, 5, 6 }, archivoContexto.Contenido);
+        Assert.Equal(EstadoPreparacionArchivoConstante.Preparado, archivoContexto.EstadoPreparacion);
+        Assert.Equal(["2026/11/05/foto.png"], almacenamiento.Lecturas);
+        Assert.Equal(0, obtencion.Llamadas);
+        registroLogger.AssertSinErrores();
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task PrepararArchivos_ReintentoEnMemoriaSinContenido_DebeDescargarDeNuevo(
+        MotorBaseDatosPrueba motor)
+    {
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        EscenarioArchivo escenario = await CrearEscenarioAsync(
+            baseDatos,
+            tipoContenido: "image/png",
+            estado: EstadoPreparacionArchivoConstante.EnMemoria);
+        ObtencionArchivoCanalFalso obtencion = new(
+            "infobip",
+            new ContenidoArchivoCanal { Contenido = [7, 7], TipoContenido = "image/png" });
+        RegistroLoggerPrueba registroLogger = new();
+        PrepararArchivosMensajeAplicacion aplicacion = CrearAplicacion(
+            baseDatos,
+            [obtencion],
+            [],
+            new TimeProviderInmediatoPrueba(),
+            registroLogger);
+
+        await aplicacion.EjecutarAsync([escenario.MensajeContexto], CancellationToken.None);
+
+        await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
+        DAOArchivoMensaje archivo = await contexto.ArchivosMensaje.SingleAsync();
+        ArchivoMensajeContexto archivoContexto = Assert.Single(escenario.MensajeContexto.Archivos);
+        Assert.Equal(new byte[] { 7, 7 }, archivoContexto.Contenido);
+        Assert.Equal(EstadoPreparacionArchivoConstante.EnMemoria, archivo.IDEstadoPreparacionArchivo);
+        Assert.Equal(UrlInfobip, Assert.Single(obtencion.UbicacionesSolicitadas));
+        registroLogger.AssertSinErrores();
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
+    public async Task PrepararArchivos_ReintentoEnMemoriaQueNoSeDescarga_DebeQuedarFallido(
+        MotorBaseDatosPrueba motor)
+    {
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        EscenarioArchivo escenario = await CrearEscenarioAsync(
+            baseDatos,
+            tipoContenido: "image/png",
+            estado: EstadoPreparacionArchivoConstante.EnMemoria);
+        ObtencionArchivoCanalFalso obtencion = new(
+            "infobip",
+            _ => throw new InvalidOperationException("la url ya caducó"));
+        RegistroLoggerPrueba registroLogger = new();
+        PrepararArchivosMensajeAplicacion aplicacion = CrearAplicacion(
+            baseDatos,
+            [obtencion],
+            [],
+            new TimeProviderInmediatoPrueba(),
+            registroLogger);
+
+        await aplicacion.EjecutarAsync([escenario.MensajeContexto], CancellationToken.None);
+
+        await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
+        DAOArchivoMensaje archivo = await contexto.ArchivosMensaje.SingleAsync();
+        ArchivoMensajeContexto archivoContexto = Assert.Single(escenario.MensajeContexto.Archivos);
+        Assert.Null(archivoContexto.Contenido);
+        Assert.Equal(EstadoPreparacionArchivoConstante.Fallido, archivoContexto.EstadoPreparacion);
+        Assert.Equal(EstadoPreparacionArchivoConstante.Fallido, archivo.IDEstadoPreparacionArchivo);
+        Assert.Contains("caducó", archivo.ErrorPreparacion);
+        registroLogger.AssertSinErrores();
+    }
+
     private static PrepararArchivosMensajeAplicacion CrearAplicacion(
         BaseDatosPrueba baseDatos,
         IReadOnlyCollection<IObtencionArchivoCanal> obtenciones,
@@ -322,7 +422,9 @@ public class PrepararArchivosMensajeAplicacionTest
     private static async Task<EscenarioArchivo> CrearEscenarioAsync(
         BaseDatosPrueba baseDatos,
         string tipoContenido,
-        string estado)
+        string estado,
+        string proveedor = "infobip",
+        string ubicacion = UrlInfobip)
     {
         (DAOMensaje mensaje, DAOProcesamientoInternoMensaje procesamiento) =
             await baseDatos.CrearMensajeEntradaPendienteAsync();
@@ -332,8 +434,8 @@ public class PrepararArchivosMensajeAplicacionTest
             IDMensaje = mensaje.ID,
             IDTipoContenidoArchivo = tipoContenido,
             NombreArchivo = "foto.png",
-            UbicacionArchivo = UrlInfobip,
-            ProveedorAlmacenamiento = "infobip",
+            UbicacionArchivo = ubicacion,
+            ProveedorAlmacenamiento = proveedor,
             IDEstadoPreparacionArchivo = estado,
             FechaCreacion = DateTime.Now
         };

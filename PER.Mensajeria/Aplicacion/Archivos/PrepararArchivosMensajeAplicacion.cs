@@ -60,15 +60,19 @@ public class PrepararArchivosMensajeAplicacion : IPrepararArchivosMensajeAplicac
         {
             foreach (ArchivoMensajeContexto archivo in mensaje.Archivos)
             {
-                if (!string.Equals(
-                    archivo.EstadoPreparacion,
-                    EstadoPreparacionArchivoConstante.Pendiente,
-                    StringComparison.Ordinal))
+                switch (archivo.EstadoPreparacion)
                 {
-                    continue;
+                    case EstadoPreparacionArchivoConstante.Pendiente:
+                        await PrepararArchivoAsync(archivo, cancellationToken);
+                        break;
+                    // Un lote reintentado llega con el archivo ya preparado pero sin contenido en memoria.
+                    case EstadoPreparacionArchivoConstante.Preparado when archivo.Contenido is null:
+                        await RecargarDesdeAlmacenamientoAsync(archivo, cancellationToken);
+                        break;
+                    case EstadoPreparacionArchivoConstante.EnMemoria when archivo.Contenido is null:
+                        await DescargarDeNuevoAsync(archivo, cancellationToken);
+                        break;
                 }
-
-                await PrepararArchivoAsync(archivo, cancellationToken);
             }
         }
     }
@@ -189,6 +193,81 @@ public class PrepararArchivosMensajeAplicacion : IPrepararArchivosMensajeAplicac
         archivo.UbicacionArchivo = ubicacion;
         archivo.ProveedorAlmacenamiento = almacenamiento.Nombre;
         archivo.TipoContenido = tipoContenido;
+        archivo.TamanoBytes = contenido.TamanoBytes;
+        archivo.Contenido = contenido.Contenido;
+    }
+
+    private async Task RecargarDesdeAlmacenamientoAsync(
+        ArchivoMensajeContexto archivo,
+        CancellationToken cancellationToken)
+    {
+        if (almacenamiento is null
+            || !string.Equals(archivo.ProveedorAlmacenamiento, almacenamiento.Nombre, StringComparison.OrdinalIgnoreCase))
+        {
+            logger.LogWarning(
+                "No se puede recargar el archivo {IDArchivoMensaje}: su almacenamiento '{Proveedor}' no esta registrado.",
+                archivo.IDArchivoMensaje,
+                archivo.ProveedorAlmacenamiento);
+            return;
+        }
+
+        try
+        {
+            archivo.Contenido = await almacenamiento.ObtenerAsync(archivo.UbicacionArchivo, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception excepcion)
+        {
+            logger.LogWarning(
+                excepcion,
+                "No se pudo recargar el archivo {IDArchivoMensaje} desde el almacenamiento '{Almacenamiento}': {Error}",
+                archivo.IDArchivoMensaje,
+                almacenamiento.Nombre,
+                excepcion.Message);
+        }
+    }
+
+    private async Task DescargarDeNuevoAsync(
+        ArchivoMensajeContexto archivo,
+        CancellationToken cancellationToken)
+    {
+        long idArchivoMensaje = archivo.IDArchivoMensaje
+            ?? throw new InvalidOperationException(
+                "El archivo del contexto no tiene identificador para descargarse.");
+
+        if (!obtenciones.TryGetValue(archivo.ProveedorAlmacenamiento, out IObtencionArchivoCanal? obtencion))
+        {
+            logger.LogWarning(
+                "No se puede volver a descargar el archivo {IDArchivoMensaje}: no hay obtencion para '{Proveedor}'.",
+                idArchivoMensaje,
+                archivo.ProveedorAlmacenamiento);
+            return;
+        }
+
+        (int intentos, ContenidoArchivoCanal? contenido, string? error) =
+            await DescargarConReintentosAsync(obtencion, archivo.UbicacionArchivo, cancellationToken);
+
+        if (contenido is null)
+        {
+            await MarcarFallidoAsync(
+                idArchivoMensaje,
+                intentos,
+                error,
+                timeProvider.GetLocalNow().DateTime,
+                cancellationToken);
+            archivo.EstadoPreparacion = EstadoPreparacionArchivoConstante.Fallido;
+            logger.LogWarning(
+                "No se pudo volver a descargar el archivo {IDArchivoMensaje} del proveedor '{Proveedor}' tras {Intentos} intentos: {Error}",
+                idArchivoMensaje,
+                archivo.ProveedorAlmacenamiento,
+                intentos,
+                error);
+            return;
+        }
+
         archivo.TamanoBytes = contenido.TamanoBytes;
         archivo.Contenido = contenido.Contenido;
     }
