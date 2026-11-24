@@ -626,149 +626,49 @@ namespace ComandosColaTest
         }
 
         [Fact]
-        public async Task MarcarComandosAbandonadosComoFallidosAsync_DebeMarcarLatidoViejoYDevolverlo()
+        public async Task MarcarComandosInterrumpidosPorReinicioAsync_DebeFallarSoloLosProcesando()
         {
-            var ruta = PrefijoTest + "abandonado_latido";
+            var ruta = PrefijoTest + "interrumpidos_reinicio";
             await PrepararTestAsync(ruta);
 
-            long abandonado = await _almacen.EncolarAsync(new ComandoEnCola
+            ComandoEnCola Nuevo() => new ComandoEnCola
             {
                 RutaComando = ruta,
-                Argumentos = "--estado=abandonado",
                 FechaCreacion = DateTime.Now,
                 Estado = "pendiente",
                 Intentos = 0
-            });
-            long vivo = await _almacen.EncolarAsync(new ComandoEnCola
-            {
-                RutaComando = ruta,
-                Argumentos = "--estado=vivo",
-                FechaCreacion = DateTime.Now,
-                Estado = "pendiente",
-                Intentos = 0
-            });
+            };
+            long procesando = await _almacen.EncolarAsync(Nuevo());
+            long pendiente = await _almacen.EncolarAsync(Nuevo());
+            long completado = await _almacen.EncolarAsync(Nuevo());
 
             await _almacen.MarcarComandosProcesandoAsync(
-                new[] { abandonado, vivo },
+                new[] { procesando, completado },
+                TestContext.Current.CancellationToken);
+            await _almacen.MarcarComoProcesadoAsync(
+                completado,
+                ResultadoComando.Exito("ok", TimeSpan.FromMilliseconds(5)),
                 TestContext.Current.CancellationToken);
 
-            await EstablecerLatidoAsync(abandonado, -10, -10);
-            await EstablecerLatidoAsync(vivo, -1, -1);
+            var interrumpidos = (await _almacen.MarcarComandosInterrumpidosPorReinicioAsync(
+                TestContext.Current.CancellationToken)).ToList();
 
-            var fallidos = (await _almacen.MarcarComandosAbandonadosComoFallidosAsync(
-                token: TestContext.Current.CancellationToken)).ToList();
-
-            var fallido = Assert.Single(fallidos, comando => comando.Id == abandonado);
-            Assert.Equal("fallido", fallido.Estado);
-            Assert.Equal(1, fallido.Intentos);
-            Assert.NotNull(fallido.FechaEjecucion);
-            Assert.Contains("Abandonado", fallido.MensajeError);
-            Assert.DoesNotContain(fallidos, comando => comando.Id == vivo);
+            var interrumpido = Assert.Single(interrumpidos);
+            Assert.Equal(procesando, interrumpido.Id);
+            Assert.Equal("fallido", interrumpido.Estado);
+            Assert.Equal(1, interrumpido.Intentos);
+            Assert.NotNull(interrumpido.FechaEjecucion);
+            Assert.Contains("reinició", interrumpido.MensajeError);
 
             using var connection = CrearConexion();
             await connection.OpenAsync();
-
-            var estadoAbandonado = await connection.ExecuteScalarAsync<string>(
+            string? EstadoDe(long id) => connection.ExecuteScalar<string>(
                 $"SELECT estado FROM {Nombres.ColaComandos} WHERE id = @Id",
-                new { Id = abandonado });
-            var intentosAbandonado = await connection.ExecuteScalarAsync<int>(
-                $"SELECT intentos FROM {Nombres.ColaComandos} WHERE id = @Id",
-                new { Id = abandonado });
-            var mensajeAbandonado = await connection.ExecuteScalarAsync<string>(
-                $"SELECT mensaje_error FROM {Nombres.ColaComandos} WHERE id = @Id",
-                new { Id = abandonado });
-            var estadoVivo = await connection.ExecuteScalarAsync<string>(
-                $"SELECT estado FROM {Nombres.ColaComandos} WHERE id = @Id",
-                new { Id = vivo });
+                new { Id = id });
 
-            Assert.Equal("fallido", estadoAbandonado);
-            Assert.Equal(1, intentosAbandonado);
-            Assert.Contains("Abandonado", mensajeAbandonado);
-            Assert.Equal("procesando", estadoVivo);
-        }
-
-        [Fact]
-        public async Task MarcarComandosAbandonadosComoFallidosAsync_SinLatido_DebeUsarFechaLeido()
-        {
-            var ruta = PrefijoTest + "abandonado_legacy";
-            await PrepararTestAsync(ruta);
-
-            long id = await _almacen.EncolarAsync(new ComandoEnCola
-            {
-                RutaComando = ruta,
-                FechaCreacion = DateTime.Now,
-                Estado = "pendiente",
-                Intentos = 0
-            });
-
-            await _almacen.MarcarComandosProcesandoAsync(
-                new[] { id },
-                TestContext.Current.CancellationToken);
-
-            await EstablecerLatidoAsync(id, null, -10);
-
-            var fallidos = (await _almacen.MarcarComandosAbandonadosComoFallidosAsync(
-                token: TestContext.Current.CancellationToken)).ToList();
-
-            var fallido = Assert.Single(fallidos, comando => comando.Id == id);
-            Assert.Equal("fallido", fallido.Estado);
-            Assert.Equal(1, fallido.Intentos);
-        }
-
-        [Fact]
-        public async Task ObtenerProximoVencimientoProcesamientoAsync_DebeDevolverElMasProximo()
-        {
-            var ruta = PrefijoTest + "proximo_vencimiento";
-            await PrepararTestAsync(ruta);
-
-            long idLejano = await _almacen.EncolarAsync(new ComandoEnCola
-            {
-                RutaComando = ruta,
-                FechaCreacion = DateTime.Now,
-                Estado = "pendiente",
-                Intentos = 0
-            });
-            long idCercano = await _almacen.EncolarAsync(new ComandoEnCola
-            {
-                RutaComando = ruta,
-                FechaCreacion = DateTime.Now,
-                Estado = "pendiente",
-                Intentos = 0
-            });
-
-            await _almacen.MarcarComandosProcesandoAsync(
-                new[] { idLejano, idCercano },
-                TestContext.Current.CancellationToken);
-
-            await EstablecerLatidoAsync(idLejano, -1, -1);
-            await EstablecerLatidoAsync(idCercano, -3, -3);
-
-            DateTime? latidoCercano = await LeerLatidoAsync(idCercano);
-
-            DateTime? vencimiento = await _almacen.ObtenerProximoVencimientoProcesamientoAsync(
-                token: TestContext.Current.CancellationToken);
-
-            Assert.NotNull(latidoCercano);
-            Assert.NotNull(vencimiento);
-
-            TimeSpan diferencia = vencimiento.Value - (latidoCercano.Value + PlazosColaComandos.LatidoProcesamiento);
-            Assert.True(Math.Abs(diferencia.TotalSeconds) < 5, $"Diferencia inesperada: {diferencia}");
-        }
-
-        [Fact]
-        public async Task ObtenerProximoVencimientoProcesamientoAsync_SinProcesando_DebeDevolverNulo()
-        {
-            using (var connection = CrearConexion())
-            {
-                await connection.OpenAsync();
-                await connection.ExecuteAsync(
-                    $"UPDATE {Nombres.ColaComandos} SET estado = 'fallido' WHERE estado = 'procesando';");
-            }
-
-            DateTime? vencimiento = await _almacen.ObtenerProximoVencimientoProcesamientoAsync(
-                token: TestContext.Current.CancellationToken);
-
-            Assert.Null(vencimiento);
+            Assert.Equal("fallido", EstadoDe(procesando));
+            Assert.Equal("pendiente", EstadoDe(pendiente));
+            Assert.Equal("completado", EstadoDe(completado));
         }
 
         [Fact]

@@ -40,11 +40,8 @@ namespace PER.Comandos.LineaComandos.Cola.BaseDatos
 
         public string RenovarLatidoProcesamiento => Calificar("renovar_latido_procesamiento");
 
-        public string MarcarComandosAbandonadosComoFallidos =>
-            Calificar("marcar_comandos_abandonados_fallidos");
-
-        public string ObtenerProximoVencimientoProcesamiento =>
-            Calificar("obtener_proximo_vencimiento_procesamiento");
+        public string MarcarComandosInterrumpidosPorReinicio =>
+            Calificar("marcar_comandos_interrumpidos_por_reinicio");
 
         public string ObtenerEventosPendientes => Calificar("obtener_eventos_pendientes");
 

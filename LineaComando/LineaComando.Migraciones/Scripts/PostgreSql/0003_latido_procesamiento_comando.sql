@@ -1,6 +1,6 @@
 -- Migracion 0003: latido de procesamiento de comandos (PostgreSQL).
--- Anade la marca de latido y adapta las rutinas de la cola para que un comando
--- abandonado no se vuelva a ejecutar. Los nombres calificados usan $esquema$.
+-- Anade la marca de latido, la toma condicional y el marcado de interrumpidos al
+-- reiniciar. Los nombres calificados usan $esquema$.
 
 ALTER TABLE "$esquema$".per_cola_comandos
     ADD COLUMN IF NOT EXISTS latido_procesamiento_comando TIMESTAMP WITHOUT TIME ZONE NULL;
@@ -111,9 +111,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE OR REPLACE FUNCTION "$esquema$".marcar_comandos_abandonados_fallidos(
-    p_plazo_milisegundos INTEGER
-)
+-- Un motor por esquema: al arrancar, lo que quedó en procesando es de un proceso que ya no existe.
+CREATE OR REPLACE FUNCTION "$esquema$".marcar_comandos_interrumpidos_por_reinicio()
 RETURNS TABLE (
     id BIGINT,
     id_comando_registrado INTEGER,
@@ -130,28 +129,15 @@ RETURNS TABLE (
     latido_procesamiento_comando TIMESTAMP WITHOUT TIME ZONE
 )
 AS $$
-DECLARE
-    v_plazo INTERVAL;
 BEGIN
-    v_plazo := (p_plazo_milisegundos || ' milliseconds')::INTERVAL;
-
     RETURN QUERY
-    WITH abandonados AS (
-        SELECT c.id
-        FROM "$esquema$".per_cola_comandos c
-        WHERE c.estado = 'procesando'
-          AND COALESCE(c.latido_procesamiento_comando, c.fecha_leido) < NOW() - v_plazo
-        FOR UPDATE SKIP LOCKED
-    ),
-    actualizados AS (
+    WITH interrumpidos AS (
         UPDATE "$esquema$".per_cola_comandos c
         SET estado = 'fallido',
-            mensaje_error = 'Abandonado: sin latido de procesamiento durante más de '
-                || (p_plazo_milisegundos / 60000)::TEXT || ' minutos',
+            mensaje_error = 'Interrumpido: el proceso se reinició durante la ejecución',
             fecha_ejecucion = NOW(),
             intentos = c.intentos + 1
-        FROM abandonados a
-        WHERE c.id = a.id
+        WHERE c.estado = 'procesando'
         RETURNING
             c.id,
             c.id_comando_registrado,
@@ -167,25 +153,6 @@ BEGIN
             c.intentos,
             c.latido_procesamiento_comando
     )
-    SELECT * FROM actualizados;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE OR REPLACE FUNCTION "$esquema$".obtener_proximo_vencimiento_procesamiento(
-    p_plazo_milisegundos INTEGER
-)
-RETURNS TIMESTAMP WITHOUT TIME ZONE
-AS $$
-DECLARE
-    v_plazo INTERVAL;
-BEGIN
-    v_plazo := (p_plazo_milisegundos || ' milliseconds')::INTERVAL;
-
-    RETURN (
-        SELECT MIN(COALESCE(c.latido_procesamiento_comando, c.fecha_leido) + v_plazo)
-        FROM "$esquema$".per_cola_comandos c
-        WHERE c.estado = 'procesando'
-          AND COALESCE(c.latido_procesamiento_comando, c.fecha_leido) >= NOW() - v_plazo
-    );
+    SELECT * FROM interrumpidos;
 END;
 $$ LANGUAGE plpgsql;

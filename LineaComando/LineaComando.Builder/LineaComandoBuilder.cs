@@ -32,6 +32,9 @@ namespace PER.Comandos.LineaComandos.Builder
         internal int MaxParalelismoCola { get; private set; } = 4;
         internal TimeSpan UmbralComandoLargaDuracion { get; private set; } = TimeSpan.FromSeconds(30);
         internal int MaxTareasLargaDuracion { get; private set; } = 10;
+        internal TimeSpan IntervaloLatido { get; private set; } = TimeSpan.FromMinutes(1);
+        internal TimeSpan? TiempoMaximoEjecucion { get; private set; }
+        internal TimeSpan MargenCancelacion { get; private set; } = TimeSpan.FromSeconds(30);
 
         public string ConnectionString => _connectionString ?? "";
         public string EsquemaBaseDatos => _esquemaBaseDatos ?? EsquemaPredeterminado();
@@ -132,6 +135,34 @@ namespace PER.Comandos.LineaComandos.Builder
             return this;
         }
 
+        public LineaComandoBuilder SetIntervaloLatido(TimeSpan intervalo)
+        {
+            if (intervalo <= TimeSpan.Zero)
+                throw new ArgumentOutOfRangeException(nameof(intervalo), "El intervalo de latido debe ser mayor que cero.");
+
+            IntervaloLatido = intervalo;
+            return this;
+        }
+
+        /// <summary>Null quita el límite. Un [TiempoMaximoEjecucion] en el comando tiene prioridad.</summary>
+        public LineaComandoBuilder SetTiempoMaximoEjecucion(TimeSpan? tiempoMaximo)
+        {
+            if (tiempoMaximo is TimeSpan valor && valor <= TimeSpan.Zero)
+                throw new ArgumentOutOfRangeException(nameof(tiempoMaximo), "El tiempo máximo de ejecución debe ser mayor que cero.");
+
+            TiempoMaximoEjecucion = tiempoMaximo;
+            return this;
+        }
+
+        public LineaComandoBuilder SetMargenCancelacion(TimeSpan margen)
+        {
+            if (margen < TimeSpan.Zero)
+                throw new ArgumentOutOfRangeException(nameof(margen), "El margen de cancelación no puede ser negativo.");
+
+            MargenCancelacion = margen;
+            return this;
+        }
+
         public void Build()
         {
             if (TipoBaseDatos == NONE)
@@ -194,7 +225,13 @@ namespace PER.Comandos.LineaComandos.Builder
                       MaxParalelismoCola,
                       UmbralComandoLargaDuracion,
                       MaxTareasLargaDuracion,
-                      sp.GetRequiredService<ILogger<ProcesadorColaComandos>>()));
+                      sp.GetRequiredService<ILogger<ProcesadorColaComandos>>(),
+                      new OpcionesProcesadorColaComandos
+                      {
+                          IntervaloLatido = IntervaloLatido,
+                          TiempoMaximoEjecucion = TiempoMaximoEjecucion,
+                          MargenCancelacion = MargenCancelacion
+                      }));
 
             _services.AddHostedService<ServicioColaComandos>();
             _services.AddScoped<ProcesadorEventos>();

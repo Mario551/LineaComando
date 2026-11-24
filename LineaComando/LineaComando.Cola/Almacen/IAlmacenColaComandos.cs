@@ -42,18 +42,7 @@ namespace PER.Comandos.LineaComandos.Cola.Almacen
 
         Task RenovarLatidoProcesamientoAsync(long[] ids, CancellationToken token = default);
 
-        /// <summary>Sin latido cuenta la fecha de lectura; plazo nulo usa PlazosColaComandos.LatidoProcesamiento.</summary>
-        Task<IEnumerable<ComandoEnCola>> MarcarComandosAbandonadosComoFallidosAsync(
-            TimeSpan? plazo = null,
-            CancellationToken token = default);
-
-        Task<DateTime?> ObtenerProximoVencimientoProcesamientoAsync(
-            TimeSpan? plazo = null,
-            CancellationToken token = default);
-
-        /// <summary>Calculados con el reloj del servidor de base de datos.</summary>
-        Task<long?> ObtenerMilisegundosHastaProximoVencimientoProcesamientoAsync(
-            TimeSpan? plazo = null,
-            CancellationToken token = default);
+        /// <summary>Solo al arrancar: con un motor por esquema, lo que sigue en procesando es de un proceso anterior.</summary>
+        Task<IEnumerable<ComandoEnCola>> MarcarComandosInterrumpidosPorReinicioAsync(CancellationToken token = default);
     }
 }

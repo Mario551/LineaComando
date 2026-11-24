@@ -1,6 +1,6 @@
 -- Migracion 0003: latido de procesamiento de comandos (SQL Server).
--- Anade la marca de latido y adapta las rutinas de la cola para que un comando
--- abandonado no se vuelva a ejecutar. Los nombres calificados usan $esquema$.
+-- Anade la marca de latido, la toma condicional y el marcado de interrumpidos al
+-- reiniciar. Los nombres calificados usan $esquema$.
 
 IF NOT EXISTS (
     SELECT 1 FROM sys.columns
@@ -97,16 +97,15 @@ BEGIN
 END
 GO
 
-CREATE OR ALTER PROCEDURE [$esquema$].marcar_comandos_abandonados_fallidos
-    @plazo_milisegundos INT
+-- Un motor por esquema: al arrancar, lo que quedó en procesando es de un proceso que ya no existe.
+CREATE OR ALTER PROCEDURE [$esquema$].marcar_comandos_interrumpidos_por_reinicio
 AS
 BEGIN
     SET NOCOUNT ON;
 
     UPDATE c
     SET estado = 'fallido',
-        mensaje_error = N'Abandonado: sin latido de procesamiento durante más de '
-            + CAST(@plazo_milisegundos / 60000 AS NVARCHAR(20)) + N' minutos',
+        mensaje_error = N'Interrumpido: el proceso se reinició durante la ejecución',
         fecha_ejecucion = GETDATE(),
         intentos = c.intentos + 1
     OUTPUT inserted.id,
@@ -123,27 +122,6 @@ BEGIN
            inserted.intentos,
            inserted.latido_procesamiento_comando
     FROM [$esquema$].per_cola_comandos c
-    WHERE c.estado = 'procesando'
-      AND COALESCE(c.latido_procesamiento_comando, c.fecha_leido)
-          < DATEADD(MILLISECOND, -@plazo_milisegundos, GETDATE());
-END
-GO
-
-CREATE OR ALTER FUNCTION [$esquema$].obtener_proximo_vencimiento_procesamiento(
-    @plazo_milisegundos INT
-)
-RETURNS DATETIME2
-AS
-BEGIN
-    RETURN (
-        SELECT MIN(DATEADD(
-                   MILLISECOND,
-                   @plazo_milisegundos,
-                   COALESCE(c.latido_procesamiento_comando, c.fecha_leido)))
-        FROM [$esquema$].per_cola_comandos c
-        WHERE c.estado = 'procesando'
-          AND COALESCE(c.latido_procesamiento_comando, c.fecha_leido)
-              >= DATEADD(MILLISECOND, -@plazo_milisegundos, GETDATE())
-    );
+    WHERE c.estado = 'procesando';
 END
 GO

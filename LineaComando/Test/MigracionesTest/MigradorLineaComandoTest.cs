@@ -292,8 +292,7 @@ VALUES (
             "obtener_comandos_pendientes",
             "marcar_comandos_procesando",
             "renovar_latido_procesamiento",
-            "marcar_comandos_abandonados_fallidos",
-            "obtener_proximo_vencimiento_procesamiento"
+            "marcar_comandos_interrumpidos_por_reinicio"
         ];
 
         return objeto.StartsWith("modulo:", StringComparison.Ordinal)

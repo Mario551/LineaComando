@@ -107,6 +107,127 @@ namespace ComandosColaTest
         }
 
         [Fact]
+        public async Task ComandoQueSuperaTiempoMaximo_DebeCancelarseYQuedarFallido()
+        {
+            ComandoEnCola comando = CrearComando(7020);
+            using EscenarioProcesador escenario = CrearEscenario(
+                new[] { comando },
+                async token =>
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                    return ResultadoComando.Exito("nunca");
+                },
+                opciones: CrearOpcionesPrueba(tiempoMaximo: TimeSpan.FromMilliseconds(200)));
+
+            await escenario.Procesador.StartAsync(TestContext.Current.CancellationToken)
+                .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+            NotificacionEjecucionComando terminal = Assert.Single(
+                escenario.Notificaciones,
+                notificacion => notificacion.Tipo == NotificacionEjecucionComandoTipo.Fallida);
+            Assert.Contains("Tiempo máximo de ejecución superado", terminal.Error);
+            Assert.DoesNotContain(
+                escenario.Notificaciones,
+                notificacion => notificacion.Tipo == NotificacionEjecucionComandoTipo.Interrumpida);
+            escenario.Almacen.Verify(
+                almacen => almacen.MarcarComoProcesadoAsync(
+                    comando.Id,
+                    It.Is<ResultadoComando>(resultado =>
+                        !resultado.Exitoso && resultado.MensajeError!.Contains("Tiempo máximo")),
+                    It.IsAny<PayloadResultadoComando?>(),
+                    It.IsAny<CancellationToken>()),
+                Times.Once);
+        }
+
+        [Fact]
+        public async Task ComandoQueIgnoraLaCancelacion_DebeQuedarFallidoTrasElMargenYDescartarSuResultado()
+        {
+            ComandoEnCola comando = CrearComando(7021);
+            TaskCompletionSource<bool> terminoDeVerdad =
+                new(TaskCreationOptions.RunContinuationsAsynchronously);
+            using EscenarioProcesador escenario = CrearEscenario(
+                new[] { comando },
+                async _ =>
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(1_200));
+                    terminoDeVerdad.TrySetResult(true);
+                    return ResultadoComando.Exito("tarde");
+                },
+                opciones: CrearOpcionesPrueba(
+                    tiempoMaximo: TimeSpan.FromMilliseconds(100),
+                    margenCancelacion: TimeSpan.FromMilliseconds(100)));
+
+            await escenario.Procesador.StartAsync(TestContext.Current.CancellationToken)
+                .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+            Assert.True(terminoDeVerdad.Task.IsCompleted, "El procesador debe esperar a que la ejecución termine de verdad.");
+            NotificacionEjecucionComando terminal = Assert.Single(
+                escenario.Notificaciones,
+                notificacion => notificacion.Tipo == NotificacionEjecucionComandoTipo.Fallida);
+            Assert.Contains("no respondió a la cancelación", terminal.Error);
+            Assert.DoesNotContain(
+                escenario.Notificaciones,
+                notificacion => notificacion.Tipo == NotificacionEjecucionComandoTipo.Completada);
+            escenario.Almacen.Verify(
+                almacen => almacen.MarcarComoProcesadoAsync(
+                    comando.Id,
+                    It.IsAny<ResultadoComando>(),
+                    It.IsAny<PayloadResultadoComando?>(),
+                    It.IsAny<CancellationToken>()),
+                Times.Once);
+            escenario.Cola.Verify(
+                cola => cola.CompletarResultado(comando.Id, It.Is<ResultadoComando>(resultado => !resultado.Exitoso)),
+                Times.Once);
+        }
+
+        [Fact]
+        public async Task AtributoTiempoMaximo_DebeTenerPrioridadSobreElGlobal()
+        {
+            ComandoEnCola comando = CrearComando(7022);
+            using EscenarioProcesador escenario = CrearEscenario(
+                new[] { comando },
+                async token =>
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                    return ResultadoComando.Exito("nunca");
+                },
+                opciones: CrearOpcionesPrueba(tiempoMaximo: TimeSpan.FromHours(1)),
+                conAtributoTiempoMaximo: true);
+
+            await escenario.Procesador.StartAsync(TestContext.Current.CancellationToken)
+                .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+            NotificacionEjecucionComando terminal = Assert.Single(
+                escenario.Notificaciones,
+                notificacion => notificacion.Tipo == NotificacionEjecucionComandoTipo.Fallida);
+            Assert.Contains("00:00:00.2", terminal.Error);
+        }
+
+        [Fact]
+        public async Task ArranqueConComandosEnProcesando_DebeNotificarlosComoFallidos()
+        {
+            using EscenarioProcesador escenario = CrearEscenario(
+                Array.Empty<ComandoEnCola>(),
+                _ => Task.FromResult(ResultadoComando.Exito("ok")));
+            ComandoEnCola interrumpido = CrearComando(7030);
+            interrumpido.Estado = "fallido";
+            interrumpido.MensajeError = "Interrumpido: el proceso se reinició durante la ejecución";
+            escenario.Almacen
+                .Setup(almacen => almacen.MarcarComandosInterrumpidosPorReinicioAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new[] { interrumpido });
+
+            await escenario.Procesador.StartAsync(TestContext.Current.CancellationToken);
+
+            NotificacionEjecucionComando notificacion = Assert.Single(escenario.Notificaciones);
+            Assert.Equal(NotificacionEjecucionComandoTipo.Fallida, notificacion.Tipo);
+            Assert.Equal(7030, notificacion.ComandoId);
+            Assert.Contains("reinició", notificacion.Error);
+            escenario.Cola.Verify(
+                cola => cola.CompletarResultado(7030, It.Is<ResultadoComando>(resultado => !resultado.Exitoso)),
+                Times.Once);
+        }
+
+        [Fact]
         public async Task EjecutarComandoConExcepcion_DebePersistirYNotificarFallo()
         {
             ComandoEnCola comando = CrearComando(7003);
@@ -378,7 +499,9 @@ namespace ComandosColaTest
             int maxParalelismo = 1,
             bool tomarComando = true,
             int fallarPersistenciaVeces = 0,
-            ResultadoComandoPersistido? yaResuelto = null)
+            ResultadoComandoPersistido? yaResuelto = null,
+            OpcionesProcesadorColaComandos? opciones = null,
+            bool conAtributoTiempoMaximo = false)
         {
             ConcurrentQueue<string> orden = new ConcurrentQueue<string>();
             ConcurrentQueue<NotificacionEjecucionComando> notificaciones =
@@ -420,11 +543,14 @@ namespace ComandosColaTest
                 .Setup(a => a.ObtenerResultadoPersistidoAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(yaResuelto);
 
-            ComandoCicloVidaPrueba comandoPrueba = new ComandoCicloVidaPrueba(async token =>
+            Func<CancellationToken, Task<ResultadoComando>> ejecutarRegistrando = async token =>
             {
                 orden.Enqueue("ejecutar");
                 return await ejecutar(token);
-            });
+            };
+            ComandoBase<string, ResultadoComando> comandoPrueba = conAtributoTiempoMaximo
+                ? new ComandoConTiempoMaximoPrueba(ejecutarRegistrando)
+                : new ComandoCicloVidaPrueba(ejecutarRegistrando);
             FactoriaComandos<string, ResultadoComando> factoriaComandos = new("test");
             factoriaComandos.Add(
                 "ciclo",
@@ -469,7 +595,7 @@ namespace ComandosColaTest
                 TimeSpan.FromSeconds(30),
                 10,
                 NullLogger<ProcesadorColaComandos>.Instance,
-                CrearOpcionesPrueba());
+                opciones ?? CrearOpcionesPrueba());
 
             return new EscenarioProcesador(
                 procesador,
@@ -480,16 +606,18 @@ namespace ComandosColaTest
                 serviceProvider);
         }
 
-        private static OpcionesProcesadorColaComandos CrearOpcionesPrueba()
+        private static OpcionesProcesadorColaComandos CrearOpcionesPrueba(
+            TimeSpan? tiempoMaximo = null,
+            TimeSpan? margenCancelacion = null)
         {
             return new OpcionesProcesadorColaComandos
             {
-                PlazoAbandono = TimeSpan.FromSeconds(2),
                 IntervaloLatido = TimeSpan.FromMilliseconds(100),
+                TiempoMaximoEjecucion = tiempoMaximo,
+                MargenCancelacion = margenCancelacion ?? TimeSpan.FromSeconds(5),
                 LimiteIntentoGuardado = TimeSpan.FromSeconds(1),
                 MaxIntentosGuardado = 3,
-                EsperaReintentoGuardado = TimeSpan.FromMilliseconds(20),
-                MargenComprobacionDiferida = TimeSpan.FromMilliseconds(20)
+                EsperaReintentoGuardado = TimeSpan.FromMilliseconds(20)
             };
         }
 
@@ -522,6 +650,29 @@ namespace ComandosColaTest
             private readonly Func<CancellationToken, Task<ResultadoComando>> _ejecutar;
 
             public ComandoCicloVidaPrueba(
+                Func<CancellationToken, Task<ResultadoComando>> ejecutar)
+            {
+                _ejecutar = ejecutar;
+            }
+
+            public override void Preparar(ICollection<Parametro> parametros)
+            {
+            }
+
+            public override Task<ResultadoComando> EjecutarAsync(
+                string entrada,
+                CancellationToken token = default)
+            {
+                return _ejecutar(token);
+            }
+        }
+
+        [TiempoMaximoEjecucion("00:00:00.200")]
+        private sealed class ComandoConTiempoMaximoPrueba : ComandoBase<string, ResultadoComando>
+        {
+            private readonly Func<CancellationToken, Task<ResultadoComando>> _ejecutar;
+
+            public ComandoConTiempoMaximoPrueba(
                 Func<CancellationToken, Task<ResultadoComando>> ejecutar)
             {
                 _ejecutar = ejecutar;

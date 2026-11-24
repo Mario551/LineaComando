@@ -229,54 +229,17 @@ namespace PER.Comandos.LineaComandos.Cola.Almacen
             await connection.ExecuteAsync(sql, new { Ids = ids });
         }
 
-        public async Task<IEnumerable<ComandoEnCola>> MarcarComandosAbandonadosComoFallidosAsync(
-            TimeSpan? plazo = null,
+        public async Task<IEnumerable<ComandoEnCola>> MarcarComandosInterrumpidosPorReinicioAsync(
             CancellationToken token = default)
         {
-            TimeSpan plazoEfectivo = plazo ?? PlazosColaComandos.LatidoProcesamiento;
-            string sql = $"SELECT * FROM {_nombres.MarcarComandosAbandonadosComoFallidos}(@PlazoMilisegundos);";
+            string sql = $"SELECT * FROM {_nombres.MarcarComandosInterrumpidosPorReinicio}();";
 
             using var connection = new NpgsqlConnection(_connectionString);
             await connection.OpenAsync(token);
 
-            var comandos = await connection.QueryAsync<DAO.ComandoEnCola>(
-                sql,
-                new { PlazoMilisegundos = (int)plazoEfectivo.TotalMilliseconds });
+            var comandos = await connection.QueryAsync<DAO.ComandoEnCola>(sql);
 
             return comandos.Select(MapToComandoEnCola);
-        }
-
-        public async Task<DateTime?> ObtenerProximoVencimientoProcesamientoAsync(
-            TimeSpan? plazo = null,
-            CancellationToken token = default)
-        {
-            TimeSpan plazoEfectivo = plazo ?? PlazosColaComandos.LatidoProcesamiento;
-            string sql = $"SELECT {_nombres.ObtenerProximoVencimientoProcesamiento}(@PlazoMilisegundos);";
-
-            using var connection = new NpgsqlConnection(_connectionString);
-            await connection.OpenAsync(token);
-
-            return await connection.ExecuteScalarAsync<DateTime?>(
-                sql,
-                new { PlazoMilisegundos = (int)plazoEfectivo.TotalMilliseconds });
-        }
-
-        public async Task<long?> ObtenerMilisegundosHastaProximoVencimientoProcesamientoAsync(
-            TimeSpan? plazo = null,
-            CancellationToken token = default)
-        {
-            TimeSpan plazoEfectivo = plazo ?? PlazosColaComandos.LatidoProcesamiento;
-            string sql = $@"
-                SELECT CAST(EXTRACT(EPOCH FROM (
-                    {_nombres.ObtenerProximoVencimientoProcesamiento}(@PlazoMilisegundos) - NOW()
-                )) * 1000 AS BIGINT);";
-
-            using var connection = new NpgsqlConnection(_connectionString);
-            await connection.OpenAsync(token);
-
-            return await connection.ExecuteScalarAsync<long?>(
-                sql,
-                new { PlazoMilisegundos = (int)plazoEfectivo.TotalMilliseconds });
         }
 
         /// <summary>

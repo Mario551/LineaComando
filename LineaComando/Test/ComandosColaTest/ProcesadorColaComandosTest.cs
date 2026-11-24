@@ -568,7 +568,7 @@ namespace ComandosColaTest
         }
 
         [Fact]
-        public async Task StartAsync_ComandoLargo_DebeRenovarLatidoYNoSerAbandonadoPorOtroProcesador()
+        public async Task StartAsync_ComandoLargo_DebeRenovarLatido()
         {
             var ruta = PrefijoTest + "comando largo latido";
             var comando = new ComandoPrueba("", tiempoEjecucionMs: 2_500);
@@ -586,9 +586,7 @@ namespace ComandosColaTest
                 Intentos = 0
             }, TestContext.Current.CancellationToken);
 
-            var opciones = CrearOpcionesPrueba(
-                plazo: TimeSpan.FromSeconds(1.5),
-                intervaloLatido: TimeSpan.FromMilliseconds(100));
+            var opciones = CrearOpcionesPrueba(intervaloLatido: TimeSpan.FromMilliseconds(100));
             var scopeFactory = CrearServiceScopeFactory(factoria);
             var procesador = new ProcesadorColaComandos(
                 scopeFactory,
@@ -619,27 +617,9 @@ namespace ComandosColaTest
                     },
                     $"que el latido del comando {comandoId} se renueve");
 
-                using var segundoCts = new CancellationTokenSource();
-                var segundoProcesador = new ProcesadorColaComandos(
-                    scopeFactory,
-                    CrearColaComandosMemoria(scopeFactory),
-                    _publicadorNotificaciones,
-                    1,
-                    UmbralLargaDuracion,
-                    MaxTareasLargaDuracion,
-                    _logger,
-                    opciones);
-
-                Task tareaSegundoProcesador = segundoProcesador.StartAsync(segundoCts.Token);
-
                 await SondeoBaseDatos.EsperarHastaAsync(
                     async () => await ObtenerEstadoAsync(comandoId) == "completado",
                     $"que el comando largo {comandoId} figure como 'completado'");
-
-                segundoCts.Cancel();
-                await tareaSegundoProcesador.WaitAsync(
-                    TimeSpan.FromSeconds(15),
-                    TestContext.Current.CancellationToken);
 
                 Assert.Equal(1, comando.Ejecuciones);
             }
@@ -653,67 +633,9 @@ namespace ComandosColaTest
         }
 
         [Fact]
-        public async Task StartAsync_ComandoAbandonadoAlArrancar_DebeMarcarFallidoYNoEjecutar()
+        public async Task StartAsync_ComandoProcesandoAlArrancar_DebeMarcarseInterrumpidoSinEsperarPlazo()
         {
-            var ruta = PrefijoTest + "abandonado al arrancar";
-            var comando = new ComandoPrueba();
-            await _registro.RegistrarComandoAsync(
-                new MetadatosComando { RutaComando = ruta },
-                new Nodo<string, ResultadoComando>(comando), TestContext.Current.CancellationToken);
-
-            var factoria = await ConstruirFactoriaAsync(ruta);
-            var almacen = new AlmacenColaComandosPostgres(ConnectionString, Esquema);
-            long comandoId = await almacen.EncolarAsync(new ComandoEnCola
-            {
-                RutaComando = ruta,
-                FechaCreacion = DateTime.Now,
-                Estado = "pendiente",
-                Intentos = 0
-            }, TestContext.Current.CancellationToken);
-            await EstablecerProcesandoAsync(comandoId, minutosLatido: 10);
-
-            var scopeFactory = CrearServiceScopeFactory(factoria);
-            var procesador = new ProcesadorColaComandos(
-                scopeFactory,
-                CrearColaComandosMemoria(scopeFactory),
-                _publicadorNotificaciones,
-                1,
-                UmbralLargaDuracion,
-                MaxTareasLargaDuracion,
-                _logger,
-                CrearOpcionesPrueba(plazo: TimeSpan.FromSeconds(2)));
-
-            using var cts = new CancellationTokenSource();
-            Task tareaProcesador = procesador.StartAsync(cts.Token);
-
-            try
-            {
-                await SondeoBaseDatos.EsperarHastaAsync(
-                    async () => await ObtenerEstadoAsync(comandoId) == "fallido",
-                    $"que el comando abandonado {comandoId} figure como 'fallido'");
-            }
-            finally
-            {
-                cts.Cancel();
-                await tareaProcesador.WaitAsync(
-                    TimeSpan.FromSeconds(15),
-                    TestContext.Current.CancellationToken);
-            }
-
-            var fila = await ObtenerComandoAsync(comandoId);
-            Assert.Contains("Abandonado", (string)fila.mensaje_error);
-            Assert.Equal(1, (int)fila.intentos);
-            Assert.Equal(0, comando.Ejecuciones);
-            Assert.Contains(
-                _publicadorNotificaciones.Notificaciones,
-                notificacion => notificacion.ComandoId == comandoId
-                    && notificacion.Tipo == NotificacionEjecucionComandoTipo.Fallida);
-        }
-
-        [Fact]
-        public async Task StartAsync_ComandoProcesandoConLatidoReciente_DebeMarcarseFallidoEnComprobacionDiferida()
-        {
-            var ruta = PrefijoTest + "abandonado diferido";
+            var ruta = PrefijoTest + "interrumpido al arrancar";
             var comando = new ComandoPrueba();
             await _registro.RegistrarComandoAsync(
                 new MetadatosComando { RutaComando = ruta },
@@ -731,35 +653,24 @@ namespace ComandosColaTest
             await EstablecerProcesandoAsync(comandoId, minutosLatido: 0);
 
             var scopeFactory = CrearServiceScopeFactory(factoria);
-            var cola = new ColaComandosMemoriaObservable(CrearColaComandosMemoria(scopeFactory));
             var procesador = new ProcesadorColaComandos(
                 scopeFactory,
-                cola,
+                CrearColaComandosMemoria(scopeFactory),
                 _publicadorNotificaciones,
                 1,
                 UmbralLargaDuracion,
                 MaxTareasLargaDuracion,
                 _logger,
-                CrearOpcionesPrueba(
-                    plazo: TimeSpan.FromSeconds(1.5),
-                    intervaloLatido: TimeSpan.FromSeconds(1)));
+                CrearOpcionesPrueba());
 
             using var cts = new CancellationTokenSource();
             Task tareaProcesador = procesador.StartAsync(cts.Token);
 
             try
             {
-                await cola.EsperarPendientesCargadosAsync().WaitAsync(
-                    TimeSpan.FromSeconds(10),
-                    TestContext.Current.CancellationToken);
-
-                // El reloj de SQL Server puede no avanzar en el entorno de pruebas:
-                // se envejece el latido después del arranque para provocar el vencimiento.
-                await EnvejecerLatidoAsync(comandoId, minutos: 10);
-
                 await SondeoBaseDatos.EsperarHastaAsync(
                     async () => await ObtenerEstadoAsync(comandoId) == "fallido",
-                    $"que el comando {comandoId} se marque abandonado en la comprobación diferida");
+                    $"que el comando interrumpido {comandoId} figure como 'fallido'");
             }
             finally
             {
@@ -770,7 +681,7 @@ namespace ComandosColaTest
             }
 
             var fila = await ObtenerComandoAsync(comandoId);
-            Assert.Contains("Abandonado", (string)fila.mensaje_error);
+            Assert.Contains("reinició", (string)fila.mensaje_error);
             Assert.Equal(1, (int)fila.intentos);
             Assert.Equal(0, comando.Ejecuciones);
             Assert.Contains(
@@ -780,17 +691,14 @@ namespace ComandosColaTest
         }
 
         private static OpcionesProcesadorColaComandos CrearOpcionesPrueba(
-            TimeSpan? plazo = null,
             TimeSpan? intervaloLatido = null)
         {
             return new OpcionesProcesadorColaComandos
             {
-                PlazoAbandono = plazo ?? TimeSpan.FromSeconds(2),
                 IntervaloLatido = intervaloLatido ?? TimeSpan.FromMilliseconds(100),
                 LimiteIntentoGuardado = TimeSpan.FromSeconds(2),
                 MaxIntentosGuardado = 3,
-                EsperaReintentoGuardado = TimeSpan.FromMilliseconds(20),
-                MargenComprobacionDiferida = TimeSpan.FromMilliseconds(100)
+                EsperaReintentoGuardado = TimeSpan.FromMilliseconds(20)
             };
         }
 
