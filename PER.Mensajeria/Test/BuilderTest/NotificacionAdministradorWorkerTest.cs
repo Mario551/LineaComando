@@ -1,4 +1,6 @@
 using BuilderTest.Infraestructura;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using PER.Mensajeria.Builder.Worker;
 using PER.Mensajeria.Core.Constante;
@@ -132,6 +134,43 @@ public class NotificacionAdministradorWorkerTest
     [MemberData(
         nameof(EscenarioNotificacionPrueba.Motores),
         MemberType = typeof(EscenarioNotificacionPrueba))]
+    public async Task WorkerNotificacion_GuardadoFallido_NoDebeArrastrarseALaSiguienteYDebeQuedarPendiente(
+        MotorBaseDatosMigracion motor)
+    {
+        PasarelaEspia pasarela = new();
+        FalloGuardadoNotificacion interceptor = new();
+        await using EscenarioNotificacionPrueba escenario =
+            await EscenarioNotificacionPrueba.CrearAsync(motor, pasarela, interceptor);
+        long primera = await escenario.RegistrarAsync(
+            TipoNotificacionAdministradorConstante.MensajeNoSoportado,
+            "Primera",
+            new DateTime(2026, 10, 29, 9, 0, 0),
+            []);
+        long segunda = await escenario.RegistrarAsync(
+            TipoNotificacionAdministradorConstante.MensajeNoSoportado,
+            "Segunda",
+            new DateTime(2026, 10, 29, 10, 0, 0),
+            []);
+        interceptor.IDQueFalla = primera;
+
+        int procesadas = await escenario.CrearWorker().EjecutarCicloAsync(CancellationToken.None);
+
+        Assert.Equal(1, procesadas);
+        Assert.Equal([primera, segunda], pasarela.Recibidas.Select(recibida => recibida.ID));
+        DAONotificacionAdministrador primeraGuardada = await escenario.ObtenerAsync(primera);
+        DAONotificacionAdministrador segundaGuardada = await escenario.ObtenerAsync(segunda);
+        Assert.Equal(
+            EstadoNotificacionAdministradorConstante.Pendiente,
+            primeraGuardada.IDEstadoNotificacionAdministrador);
+        Assert.Equal(
+            EstadoNotificacionAdministradorConstante.Enviada,
+            segundaGuardada.IDEstadoNotificacionAdministrador);
+    }
+
+    [SkippableTheory]
+    [MemberData(
+        nameof(EscenarioNotificacionPrueba.Motores),
+        MemberType = typeof(EscenarioNotificacionPrueba))]
     public async Task WorkerNotificacion_EnProcesoAlArrancar_DebeRecuperarse(
         MotorBaseDatosMigracion motor)
     {
@@ -210,5 +249,27 @@ public class NotificacionAdministradorWorkerTest
 
             return Task.CompletedTask;
         }
+    }
+}
+
+internal sealed class FalloGuardadoNotificacion : SaveChangesInterceptor
+{
+    public long? IDQueFalla { get; set; }
+
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+        DbContextEventData eventData,
+        InterceptionResult<int> result,
+        CancellationToken cancellationToken = default)
+    {
+        bool tocaLaQueFalla = eventData.Context?.ChangeTracker
+            .Entries<DAONotificacionAdministrador>()
+            .Any(entrada => entrada.State == EntityState.Modified && entrada.Entity.ID == IDQueFalla) == true;
+
+        if (tocaLaQueFalla)
+        {
+            throw new InvalidOperationException("fallo simulado al guardar");
+        }
+
+        return base.SavingChangesAsync(eventData, result, cancellationToken);
     }
 }

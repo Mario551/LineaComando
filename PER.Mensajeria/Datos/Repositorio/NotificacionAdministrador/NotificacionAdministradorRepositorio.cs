@@ -53,10 +53,54 @@ public class NotificacionAdministradorRepositorio :
                 cancellationToken);
     }
 
-    public void MarcarEnProceso(DAONotificacionAdministrador notificacion)
+    public Task<List<long>> ObtenerIDsPendientesAsync(
+        int cantidad,
+        CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(notificacion);
-        notificacion.IDEstadoNotificacionAdministrador = EstadoEnProceso;
+        if (cantidad <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(cantidad),
+                cantidad,
+                "La cantidad de notificaciones debe ser mayor que cero.");
+        }
+
+        return GetNoTracking()
+            .Where(notificacion =>
+                notificacion.IDEstadoNotificacionAdministrador == EstadoPendiente)
+            .OrderBy(notificacion => notificacion.FechaCreacion)
+            .ThenBy(notificacion => notificacion.ID)
+            .Take(cantidad)
+            .Select(notificacion => notificacion.ID)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<bool> ReservarAsync(long id, CancellationToken cancellationToken)
+    {
+        int reservadas = await Get()
+            .Where(notificacion => notificacion.ID == id
+                && notificacion.IDEstadoNotificacionAdministrador == EstadoPendiente)
+            .ExecuteUpdateAsync(
+                actualizacion => actualizacion.SetProperty(
+                    notificacion => notificacion.IDEstadoNotificacionAdministrador,
+                    EstadoEnProceso),
+                cancellationToken);
+
+        return reservadas > 0;
+    }
+
+    public async Task<bool> LiberarReservaAsync(long id, CancellationToken cancellationToken)
+    {
+        int liberadas = await Get()
+            .Where(notificacion => notificacion.ID == id
+                && notificacion.IDEstadoNotificacionAdministrador == EstadoEnProceso)
+            .ExecuteUpdateAsync(
+                actualizacion => actualizacion.SetProperty(
+                    notificacion => notificacion.IDEstadoNotificacionAdministrador,
+                    EstadoPendiente),
+                cancellationToken);
+
+        return liberadas > 0;
     }
 
     public void MarcarEnviada(

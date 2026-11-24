@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -135,101 +136,142 @@ public class NotificacionAdministradorWorker : BackgroundService
 
     private async Task<ResultadoCiclo> ProcesarCicloAsync(CancellationToken cancellationToken)
     {
+        List<long> ids;
+        await using (AsyncServiceScope alcance = serviceScopeFactory.CreateAsyncScope())
+        {
+            ids = await alcance.ServiceProvider.GetRequiredService<IUnitOfWork>()
+                .NotificacionAdministradorRepositorio
+                .ObtenerIDsPendientesAsync(configuracion.TamanoLote, cancellationToken);
+        }
+
+        int procesadas = 0;
+        bool huboFallo = false;
+
+        foreach (long id in ids)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ResultadoNotificacion resultado = await ProcesarNotificacionAsync(id, cancellationToken);
+            procesadas += resultado == ResultadoNotificacion.Enviada ? 1 : 0;
+            huboFallo |= resultado == ResultadoNotificacion.Fallo;
+        }
+
+        return new ResultadoCiclo(procesadas, huboFallo);
+    }
+
+    // Un contexto por notificación: un guardado fallido no se cuela en el de la siguiente.
+    private async Task<ResultadoNotificacion> ProcesarNotificacionAsync(
+        long id,
+        CancellationToken cancellationToken)
+    {
         await using AsyncServiceScope alcance = serviceScopeFactory.CreateAsyncScope();
         IUnitOfWork unitOfWork = alcance.ServiceProvider.GetRequiredService<IUnitOfWork>();
         INotificacionAdministradorRepositorio repositorio = unitOfWork
             .NotificacionAdministradorRepositorio;
         IPasarelaNotificacionAdministrador pasarela = alcance.ServiceProvider
             .GetRequiredService<IPasarelaNotificacionAdministrador>();
+        DAONotificacionAdministrador notificacion;
 
-        List<DAONotificacionAdministrador> pendientes = await repositorio
-            .ObtenerPendientesAsync(configuracion.TamanoLote, cancellationToken);
-        int procesadas = 0;
-        bool huboFallo = false;
-
-        foreach (DAONotificacionAdministrador notificacion in pendientes)
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            try
+            if (!await repositorio.ReservarAsync(id, cancellationToken))
             {
-                repositorio.MarcarEnProceso(notificacion);
-                await unitOfWork.SaveChangesAsync(cancellationToken);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception excepcion)
-            {
-                huboFallo = true;
-                logger.LogError(
-                    excepcion,
-                    "No se pudo marcar en proceso una notificacion al administrador. ID={ID}, Tipo={Tipo}",
-                    notificacion.ID,
-                    notificacion.IDTipoNotificacionAdministrador);
-                continue;
+                return ResultadoNotificacion.Omitida;
             }
 
-            try
-            {
-                await pasarela.EnviarAsync(Convertir(notificacion), cancellationToken);
-                repositorio.MarcarEnviada(notificacion, ObtenerFechaActual());
-                await unitOfWork.SaveChangesAsync(cancellationToken);
-                procesadas++;
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception excepcion)
-            {
-                huboFallo = true;
-                string error = Truncar(DescribirError(excepcion));
-                repositorio.RegistrarIntentoFallido(notificacion, error);
-
-                if (notificacion.Intentos >= configuracion.MaximoIntentos)
-                {
-                    repositorio.MarcarFallida(notificacion, error);
-                    logger.LogError(
-                        excepcion,
-                        "Notificacion al administrador fallida. ID={ID}, Tipo={Tipo}, Intentos={Intentos}, UltimoError={UltimoError}",
-                        notificacion.ID,
-                        notificacion.IDTipoNotificacionAdministrador,
-                        notificacion.Intentos,
-                        error);
-                }
-                else
-                {
-                    repositorio.MarcarPendiente(notificacion);
-                    logger.LogWarning(
-                        excepcion,
-                        "No se pudo entregar la notificacion al administrador. Se reintentara. ID={ID}, Tipo={Tipo}, Intentos={Intentos}, UltimoError={UltimoError}",
-                        notificacion.ID,
-                        notificacion.IDTipoNotificacionAdministrador,
-                        notificacion.Intentos,
-                        error);
-                }
-
-                try
-                {
-                    await unitOfWork.SaveChangesAsync(cancellationToken);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception excepcionGuardado)
-                {
-                    logger.LogError(
-                        excepcionGuardado,
-                        "No se pudo guardar el resultado fallido de una notificacion al administrador. ID={ID}",
-                        notificacion.ID);
-                }
-            }
+            notificacion = await repositorio.Get()
+                .Include(actual => actual.Datos)
+                .SingleAsync(actual => actual.ID == id, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception excepcion)
+        {
+            logger.LogError(
+                excepcion,
+                "No se pudo marcar en proceso una notificacion al administrador. ID={ID}",
+                id);
+            await LiberarReservaAsync(id);
+            return ResultadoNotificacion.Fallo;
         }
 
-        return new ResultadoCiclo(procesadas, huboFallo);
+        try
+        {
+            await pasarela.EnviarAsync(Convertir(notificacion), cancellationToken);
+            repositorio.MarcarEnviada(notificacion, ObtenerFechaActual());
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return ResultadoNotificacion.Enviada;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception excepcion)
+        {
+            string error = Truncar(DescribirError(excepcion));
+            repositorio.RegistrarIntentoFallido(notificacion, error);
+
+            if (notificacion.Intentos >= configuracion.MaximoIntentos)
+            {
+                repositorio.MarcarFallida(notificacion, error);
+                logger.LogError(
+                    excepcion,
+                    "Notificacion al administrador fallida. ID={ID}, Tipo={Tipo}, Intentos={Intentos}, UltimoError={UltimoError}",
+                    notificacion.ID,
+                    notificacion.IDTipoNotificacionAdministrador,
+                    notificacion.Intentos,
+                    error);
+            }
+            else
+            {
+                repositorio.MarcarPendiente(notificacion);
+                logger.LogWarning(
+                    excepcion,
+                    "No se pudo entregar la notificacion al administrador. Se reintentara. ID={ID}, Tipo={Tipo}, Intentos={Intentos}, UltimoError={UltimoError}",
+                    notificacion.ID,
+                    notificacion.IDTipoNotificacionAdministrador,
+                    notificacion.Intentos,
+                    error);
+            }
+
+            try
+            {
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception excepcionGuardado)
+            {
+                logger.LogError(
+                    excepcionGuardado,
+                    "No se pudo guardar el resultado fallido de una notificacion al administrador. ID={ID}",
+                    notificacion.ID);
+                await LiberarReservaAsync(id);
+            }
+
+            return ResultadoNotificacion.Fallo;
+        }
+    }
+
+    private async Task LiberarReservaAsync(long id)
+    {
+        try
+        {
+            await using AsyncServiceScope alcance = serviceScopeFactory.CreateAsyncScope();
+            await alcance.ServiceProvider.GetRequiredService<IUnitOfWork>()
+                .NotificacionAdministradorRepositorio
+                .LiberarReservaAsync(id, CancellationToken.None);
+        }
+        catch (Exception excepcion)
+        {
+            logger.LogError(
+                excepcion,
+                "No se pudo devolver a pendiente la notificacion al administrador {ID}; se recuperara al reiniciar.",
+                id);
+        }
     }
 
     private DateTime ObtenerFechaActual()
@@ -276,4 +318,11 @@ public class NotificacionAdministradorWorker : BackgroundService
     }
 
     private readonly record struct ResultadoCiclo(int Procesadas, bool HuboFallo);
+
+    private enum ResultadoNotificacion
+    {
+        Enviada,
+        Omitida,
+        Fallo
+    }
 }

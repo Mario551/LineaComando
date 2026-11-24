@@ -1,5 +1,6 @@
 using Comun;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using PER.Mensajeria.Aplicacion.Notificacion;
 using PER.Mensajeria.Builder;
@@ -43,7 +44,8 @@ public sealed class EscenarioNotificacionPrueba : IAsyncDisposable
 
     public static async Task<EscenarioNotificacionPrueba> CrearAsync(
         MotorBaseDatosMigracion motor,
-        IPasarelaNotificacionAdministrador pasarela)
+        IPasarelaNotificacionAdministrador pasarela,
+        IInterceptor? interceptor = null)
     {
         EsquemaPruebaMensajeria esquema = await MigracionesPrueba.CrearAsync(
             motor,
@@ -76,6 +78,11 @@ public sealed class EscenarioNotificacionPrueba : IAsyncDisposable
                     TamanoLote = 10
                 });
         });
+
+        if (interceptor is not null)
+        {
+            servicios.ConfigureDbContext<MensajeriaContextoDB>(opciones => opciones.AddInterceptors(interceptor));
+        }
 
         ServiceProvider proveedor = servicios.BuildServiceProvider(
             new ServiceProviderOptions
