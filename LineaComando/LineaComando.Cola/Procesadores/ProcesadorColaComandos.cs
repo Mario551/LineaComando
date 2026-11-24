@@ -596,12 +596,12 @@ namespace PER.Comandos.LineaComandos.Cola.Procesadores
 
                 if (interrumpido)
                 {
-                    Exception? errorGuardado = await GuardarResultadoConReintentosAsync(
+                    ResultadoGuardado guardadoInterrumpido = await GuardarResultadoConReintentosAsync(
                         comandoEnCola.Id,
                         resultado,
                         null);
 
-                    if (errorGuardado is not null)
+                    if (guardadoInterrumpido.Error is not null)
                     {
                         NotificarErrorPersistencia(
                             ejecucionId,
@@ -610,7 +610,7 @@ namespace PER.Comandos.LineaComandos.Cola.Procesadores
                             codigoOrigen,
                             agregadoId,
                             resultado.Duracion,
-                            errorGuardado,
+                            guardadoInterrumpido.Error,
                             ejecucionIniciada);
                     }
 
@@ -618,10 +618,46 @@ namespace PER.Comandos.LineaComandos.Cola.Procesadores
                     return;
                 }
 
-                Exception? errorPersistencia = await GuardarResultadoConReintentosAsync(
+                ResultadoGuardado guardado = await GuardarResultadoConReintentosAsync(
                     comandoEnCola.Id,
                     resultado,
                     payloadResultado);
+
+                if (guardado.YaResuelto is ResultadoComandoPersistido yaResuelto)
+                {
+                    bool completado = string.Equals(yaResuelto.Estado, "completado", StringComparison.Ordinal);
+                    _logger.LogWarning(
+                        "El comando {ComandoId} ya estaba resuelto como {Estado} ({MensajeError}); se descarta el resultado de esta ejecución",
+                        comandoEnCola.Id,
+                        yaResuelto.Estado,
+                        yaResuelto.MensajeError);
+
+                    if (ejecucionIniciada)
+                    {
+                        NotificarEjecucionSinInterrumpir(
+                            ejecucionId,
+                            comandoEnCola,
+                            completado
+                                ? NotificacionEjecucionComandoTipo.Completada
+                                : NotificacionEjecucionComandoTipo.Fallida,
+                            origen,
+                            codigoOrigen,
+                            agregadoId,
+                            resultado.Duracion,
+                            completado ? null : yaResuelto.MensajeError);
+                    }
+
+                    _colaComandosMemoria.CompletarResultado(
+                        comandoEnCola.Id,
+                        completado
+                            ? resultado
+                            : ResultadoComando.Fallo(
+                                yaResuelto.MensajeError ?? "El comando ya estaba resuelto como fallido.",
+                                resultado.Duracion));
+                    return;
+                }
+
+                Exception? errorPersistencia = guardado.Error;
 
                 if (errorPersistencia is null)
                 {
@@ -666,7 +702,7 @@ namespace PER.Comandos.LineaComandos.Cola.Procesadores
             }
         }
 
-        private async Task<Exception?> GuardarResultadoConReintentosAsync(
+        private async Task<ResultadoGuardado> GuardarResultadoConReintentosAsync(
             long comandoId,
             ResultadoComando resultado,
             PayloadResultadoComando? payloadResultado)
@@ -683,13 +719,24 @@ namespace PER.Comandos.LineaComandos.Cola.Procesadores
                     IAlmacenColaComandos almacen =
                         scope.ServiceProvider.GetRequiredService<IAlmacenColaComandos>();
 
-                    await almacen.MarcarComoProcesadoAsync(
+                    bool actualizado = await almacen.MarcarComoProcesadoAsync(
                         comandoId,
                         resultado,
                         payloadResultado,
                         limiteIntento.Token);
 
-                    return null;
+                    if (actualizado)
+                        return ResultadoGuardado.Guardado;
+
+                    ResultadoComandoPersistido? persistido = await almacen.ObtenerResultadoPersistidoAsync(
+                        comandoId,
+                        limiteIntento.Token);
+
+                    // Un intento anterior pudo llegar a la base de datos aunque fallara al responder.
+                    if (persistido is null || (intento > 1 && EsMismoResultado(persistido, resultado)))
+                        return ResultadoGuardado.Guardado;
+
+                    return new ResultadoGuardado(persistido, null);
                 }
                 catch (Exception ex)
                 {
@@ -718,7 +765,20 @@ namespace PER.Comandos.LineaComandos.Cola.Procesadores
                 comandoId,
                 _opciones.MaxIntentosGuardado);
 
-            return ultimoError;
+            return new ResultadoGuardado(null, ultimoError);
+        }
+
+        private static bool EsMismoResultado(ResultadoComandoPersistido persistido, ResultadoComando resultado)
+        {
+            string estado = resultado.Exitoso ? "completado" : "fallido";
+            return string.Equals(persistido.Estado, estado, StringComparison.Ordinal)
+                && string.Equals(persistido.MensajeError, resultado.MensajeError, StringComparison.Ordinal)
+                && (long)persistido.Duracion.TotalMilliseconds == (long)resultado.Duracion.TotalMilliseconds;
+        }
+
+        private sealed record ResultadoGuardado(ResultadoComandoPersistido? YaResuelto, Exception? Error)
+        {
+            public static readonly ResultadoGuardado Guardado = new(null, null);
         }
 
         private void NotificarErrorPersistencia(

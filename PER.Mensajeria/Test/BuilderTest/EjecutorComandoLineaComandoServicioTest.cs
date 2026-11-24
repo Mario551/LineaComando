@@ -427,17 +427,17 @@ public class EjecutorComandoLineaComandoServicioTest
             return Task.FromResult<IEnumerable<ComandoEnCola>>([]);
         }
 
-        public Task MarcarComoProcesadoAsync(
+        public Task<bool> MarcarComoProcesadoAsync(
             long comandoId,
             ResultadoComando resultado,
             CancellationToken token = default)
         {
             IDAbandonado = comandoId;
             ResultadoAbandono = resultado;
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
-        public Task MarcarComoProcesadoAsync(
+        public Task<bool> MarcarComoProcesadoAsync(
             long comandoId,
             ResultadoComando resultado,
             PayloadResultadoComando? payloadResultado,

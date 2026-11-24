@@ -68,6 +68,45 @@ namespace ComandosColaTest
         }
 
         [Fact]
+        public async Task EjecutarComandoYaResuelto_DebeNotificarElFalloPersistidoYNoCompletada()
+        {
+            ComandoEnCola comando = CrearComando(7010);
+            ResultadoComandoPersistido yaResuelto = new()
+            {
+                ComandoId = comando.Id,
+                Estado = "fallido",
+                MensajeError = "Resuelto por otro"
+            };
+            using EscenarioProcesador escenario = CrearEscenario(
+                new[] { comando },
+                _ => Task.FromResult(ResultadoComando.Exito("ok")),
+                yaResuelto: yaResuelto);
+
+            await escenario.Procesador.StartAsync(TestContext.Current.CancellationToken);
+
+            Assert.DoesNotContain(
+                escenario.Notificaciones,
+                notificacion => notificacion.Tipo == NotificacionEjecucionComandoTipo.Completada);
+            NotificacionEjecucionComando terminal = Assert.Single(
+                escenario.Notificaciones,
+                notificacion => notificacion.Tipo == NotificacionEjecucionComandoTipo.Fallida);
+            Assert.Equal("Resuelto por otro", terminal.Error);
+            escenario.Cola.Verify(
+                cola => cola.CompletarResultado(
+                    comando.Id,
+                    It.Is<ResultadoComando>(resultado =>
+                        !resultado.Exitoso && resultado.MensajeError == "Resuelto por otro")),
+                Times.Once);
+            escenario.Almacen.Verify(
+                almacen => almacen.MarcarComoProcesadoAsync(
+                    comando.Id,
+                    It.IsAny<ResultadoComando>(),
+                    It.IsAny<PayloadResultadoComando?>(),
+                    It.IsAny<CancellationToken>()),
+                Times.Once);
+        }
+
+        [Fact]
         public async Task EjecutarComandoConExcepcion_DebePersistirYNotificarFallo()
         {
             ComandoEnCola comando = CrearComando(7003);
@@ -338,7 +377,8 @@ namespace ComandosColaTest
             bool fallarPublicador = false,
             int maxParalelismo = 1,
             bool tomarComando = true,
-            int fallarPersistenciaVeces = 0)
+            int fallarPersistenciaVeces = 0,
+            ResultadoComandoPersistido? yaResuelto = null)
         {
             ConcurrentQueue<string> orden = new ConcurrentQueue<string>();
             ConcurrentQueue<NotificacionEjecucionComando> notificaciones =
@@ -374,8 +414,11 @@ namespace ComandosColaTest
                         || Interlocked.Increment(ref intentosPersistencia) <= fallarPersistenciaVeces)
                         throw new InvalidOperationException("fallo de persistencia");
 
-                    return Task.CompletedTask;
+                    return Task.FromResult(yaResuelto is null);
                 });
+            almacen
+                .Setup(a => a.ObtenerResultadoPersistidoAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(yaResuelto);
 
             ComandoCicloVidaPrueba comandoPrueba = new ComandoCicloVidaPrueba(async token =>
             {

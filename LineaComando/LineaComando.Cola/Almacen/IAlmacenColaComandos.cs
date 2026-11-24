@@ -22,12 +22,10 @@ namespace PER.Comandos.LineaComandos.Cola.Almacen
         /// </summary>
         Task<IEnumerable<ComandoEnCola>> MarcarComandosProcesandoAsync(long[] ids, CancellationToken token = default);
 
-        /// <summary>
-        /// Marca un comando como procesado con su resultado; éxito o error
-        /// </summary>
-        Task MarcarComoProcesadoAsync(long comandoId, ResultadoComando resultado, CancellationToken token = default);
+        /// <summary>Devuelve false sin tocar nada si el comando ya estaba completado o fallido.</summary>
+        Task<bool> MarcarComoProcesadoAsync(long comandoId, ResultadoComando resultado, CancellationToken token = default);
 
-        Task MarcarComoProcesadoAsync(
+        Task<bool> MarcarComoProcesadoAsync(
             long comandoId,
             ResultadoComando resultado,
             PayloadResultadoComando? payloadResultado,

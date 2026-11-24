@@ -122,15 +122,15 @@ namespace PER.Comandos.LineaComandos.Cola.Almacen
         /// <param name="comandoId">ID del comando procesado.</param>
         /// <param name="resultado">Resultado de la ejecución.</param>
         /// <param name="token">Token de cancelación.</param>
-        public async Task MarcarComoProcesadoAsync(
+        public Task<bool> MarcarComoProcesadoAsync(
             long comandoId,
             ResultadoComando resultado,
             CancellationToken token = default)
         {
-            await MarcarComoProcesadoAsync(comandoId, resultado, null, token);
+            return MarcarComoProcesadoAsync(comandoId, resultado, null, token);
         }
 
-        public async Task MarcarComoProcesadoAsync(
+        public async Task<bool> MarcarComoProcesadoAsync(
             long comandoId,
             ResultadoComando resultado,
             PayloadResultadoComando? payloadResultado,
@@ -143,13 +143,14 @@ namespace PER.Comandos.LineaComandos.Cola.Almacen
                     mensaje_error = @MensajeError,
                     duracion_ms = @DuracionMs,
                     intentos = intentos + 1
-                WHERE id = @ComandoId;";
+                WHERE id = @ComandoId
+                  AND estado NOT IN ('completado', 'fallido');";
 
             using var connection = new NpgsqlConnection(_connectionString);
             await connection.OpenAsync(token);
             using var transaction = connection.BeginTransaction();
 
-            await connection.ExecuteAsync(
+            int actualizadas = await connection.ExecuteAsync(
                 sql,
                 new
                 {
@@ -161,9 +162,16 @@ namespace PER.Comandos.LineaComandos.Cola.Almacen
                 },
                 transaction);
 
+            if (actualizadas == 0)
+            {
+                transaction.Rollback();
+                return false;
+            }
+
             await GuardarPayloadResultadoAsync(connection, transaction, comandoId, payloadResultado);
 
             transaction.Commit();
+            return true;
         }
 
         public async Task<ResultadoComandoPersistido?> ObtenerResultadoPersistidoAsync(

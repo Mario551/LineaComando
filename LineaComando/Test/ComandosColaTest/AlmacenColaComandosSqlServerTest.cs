@@ -359,6 +359,53 @@ namespace ComandosColaTest
         }
 
         [Fact]
+        public async Task MarcarComoProcesadoAsync_ComandoYaFallido_NoLoSobrescribe()
+        {
+            var ruta = PrefijoTest + "ya_fallido";
+            await PrepararTestAsync(ruta);
+
+            var comando = new ComandoEnCola
+            {
+                RutaComando = ruta,
+                FechaCreacion = DateTime.Now,
+                Estado = "pendiente",
+                Intentos = 0
+            };
+
+            var id = await _almacen.EncolarAsync(comando);
+            await _almacen.MarcarComandosProcesandoAsync(new[] { id });
+            Assert.True(await _almacen.MarcarComoProcesadoAsync(
+                id,
+                ResultadoComando.Fallo("Resuelto antes", TimeSpan.FromMilliseconds(10))));
+
+            PayloadResultadoComando payload = new()
+            {
+                Tipo = "texto",
+                Version = 1,
+                Formato = "application/json",
+                Contenido = "\"tarde\""
+            };
+            bool actualizado = await _almacen.MarcarComoProcesadoAsync(
+                id,
+                ResultadoComando.Exito("tarde", TimeSpan.FromMilliseconds(500)),
+                payload);
+
+            Assert.False(actualizado);
+            ResultadoComandoPersistido? persistido = await _almacen.ObtenerResultadoPersistidoAsync(id);
+            Assert.NotNull(persistido);
+            Assert.Equal("fallido", persistido.Estado);
+            Assert.Equal("Resuelto antes", persistido.MensajeError);
+            Assert.Null(persistido.PayloadResultado);
+
+            using var connection = CrearConexion();
+            await connection.OpenAsync();
+            int intentos = await connection.ExecuteScalarAsync<int>(
+                $"SELECT intentos FROM {Nombres.ColaComandos} WHERE id = @Id",
+                new { Id = id });
+            Assert.Equal(1, intentos);
+        }
+
+        [Fact]
         public async Task ObtenerComandosPendientesAsync_DebeRespetarTamanioLote()
         {
             var ruta = PrefijoTest + "tamanio_lote";

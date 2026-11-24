@@ -40,7 +40,7 @@ namespace ComandosColaTest
                     It.IsAny<ResultadoComando>(),
                     It.IsAny<PayloadResultadoComando?>(),
                     It.IsAny<CancellationToken>()))
-                .Returns(Task.CompletedTask);
+                .ReturnsAsync(true);
 
             ComandoCaptura comandoCaptura = new ComandoCaptura();
             FactoriaComandos<string, ResultadoComando> factoriaComandos = new("test");
@@ -129,7 +129,7 @@ namespace ComandosColaTest
                     Assert.True(resultado.Exitoso);
                     orden.Add("persistido");
                 })
-                .Returns(Task.CompletedTask);
+                .ReturnsAsync(true);
 
             FactoriaComandos<string, ResultadoComando> factoriaComandos = new("test");
             factoriaComandos.Add(
@@ -219,7 +219,7 @@ namespace ComandosColaTest
                     It.IsAny<ResultadoComando>(),
                     It.IsAny<PayloadResultadoComando?>(),
                     It.IsAny<CancellationToken>()))
-                .Returns(Task.CompletedTask);
+                .ReturnsAsync(true);
 
             ComandoCaptura capturaPedido = new();
             ComandoCaptura capturaCliente = new();

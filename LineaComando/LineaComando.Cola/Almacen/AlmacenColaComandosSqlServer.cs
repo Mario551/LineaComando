@@ -119,15 +119,15 @@ namespace PER.Comandos.LineaComandos.Cola.Almacen
             return comandos.Select(MapToComandoEnCola);
         }
 
-        public async Task MarcarComoProcesadoAsync(
+        public Task<bool> MarcarComoProcesadoAsync(
             long comandoId,
             ResultadoComando resultado,
             CancellationToken token = default)
         {
-            await MarcarComoProcesadoAsync(comandoId, resultado, null, token);
+            return MarcarComoProcesadoAsync(comandoId, resultado, null, token);
         }
 
-        public async Task MarcarComoProcesadoAsync(
+        public async Task<bool> MarcarComoProcesadoAsync(
             long comandoId,
             ResultadoComando resultado,
             PayloadResultadoComando? payloadResultado,
@@ -140,13 +140,14 @@ namespace PER.Comandos.LineaComandos.Cola.Almacen
                     mensaje_error = @MensajeError,
                     duracion_ms = @DuracionMs,
                     intentos = intentos + 1
-                WHERE id = @ComandoId;";
+                WHERE id = @ComandoId
+                  AND estado NOT IN ('completado', 'fallido');";
 
             using var connection = new SqlConnection(_connectionString);
             await connection.OpenAsync(token);
             using var transaction = connection.BeginTransaction();
 
-            await connection.ExecuteAsync(
+            int actualizadas = await connection.ExecuteAsync(
                 sql,
                 new
                 {
@@ -158,9 +159,16 @@ namespace PER.Comandos.LineaComandos.Cola.Almacen
                 },
                 transaction);
 
+            if (actualizadas == 0)
+            {
+                transaction.Rollback();
+                return false;
+            }
+
             await GuardarPayloadResultadoAsync(connection, transaction, comandoId, payloadResultado);
 
             transaction.Commit();
+            return true;
         }
 
         public async Task<ResultadoComandoPersistido?> ObtenerResultadoPersistidoAsync(

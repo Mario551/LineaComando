@@ -181,7 +181,7 @@ public class ProcesadorColaComandosLargaDuracionTest
             .Returns((long id, ResultadoComando _, PayloadResultadoComando? _, CancellationToken _) =>
             {
                 ObtenerSenal(persistencias, id).TrySetResult(true);
-                return Task.CompletedTask;
+                return Task.FromResult(true);
             });
 
         FactoriaComandos<string, ResultadoComando> factoriaComandos = new("test");
