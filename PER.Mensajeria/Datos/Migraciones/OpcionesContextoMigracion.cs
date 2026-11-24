@@ -25,6 +25,15 @@ public static class OpcionesContextoMigracion
     public const string CadenaConexionRellenoSqlServer =
         "Server=localhost;Database=per_mensajeria_migraciones;User Id=migraciones;Password=migraciones;TrustServerCertificate=True";
 
+    /// <summary>Si está, las factorías la usan en lugar de la de relleno: así migrar.sh no pasa --connection al efbundle.</summary>
+    public const string VariableConexion = "PER_CONEXION";
+
+    public static string CadenaConexionDesdeEntorno(string relleno)
+    {
+        string? conexion = Environment.GetEnvironmentVariable(VariableConexion);
+        return string.IsNullOrWhiteSpace(conexion) ? relleno : conexion;
+    }
+
     public static void Configurar(
         DbContextOptionsBuilder builder,
         MotorBaseDatosMigracion motor,

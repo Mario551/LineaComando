@@ -4,22 +4,23 @@
 # script (la copia que se distribuye en migradores/).
 #
 # Uso con un destino por argumentos:
-#   ./migrar.sh --proveedor postgresql --conexion "<cadena>" \
+#   PER_CONEXION="<cadena>" ./migrar.sh --proveedor postgresql \
 #     --esquema-lineacomando public \
-#     [--esquema-mensajeria mensajeria [--modulos-mensajeria infobip]] \
-#     [--conexion-mensajeria "<cadena>"]
+#     [--esquema-mensajeria mensajeria [--modulos-mensajeria infobip]]
 #
 # Uso con varios destinos desde archivo:
-#   ./migrar.sh --proveedor postgresql --conexion "<cadena>" --destinos destinos.conf \
-#     [--conexion-mensajeria "<cadena>"]
+#   PER_CONEXION="<cadena>" ./migrar.sh --proveedor postgresql --destinos destinos.conf
+#
+# Las cadenas pasan a cada migrador por su entorno, nunca como argumento.
 
 set -euo pipefail
 
 DIRECTORIO_SCRIPT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 PROVEEDOR=""
-CONEXION=""
-CONEXION_MENSAJERIA=""
+CONEXION="${PER_CONEXION:-}"
+CONEXION_MENSAJERIA="${PER_CONEXION_MENSAJERIA:-}"
+CONEXION_POR_ARGUMENTO=0
 ESQUEMA_LINEACOMANDO=""
 ESQUEMA_MENSAJERIA=""
 MODULOS_MENSAJERIA=""
@@ -33,28 +34,34 @@ MODULOS_CONOCIDOS=("infobip")
 mostrar_ayuda() {
     cat <<'AYUDA'
 Uso:
-  migrar.sh --proveedor <postgresql|sqlserver> --conexion "<cadena>"
+  PER_CONEXION="<cadena>" migrar.sh --proveedor <postgresql|sqlserver>
             --esquema-lineacomando <esquema>
             [--esquema-mensajeria <esquema> [--modulos-mensajeria <modulos>]]
-            [--conexion-mensajeria "<cadena>"]
 
-  migrar.sh --proveedor <postgresql|sqlserver> --conexion "<cadena>"
-            --destinos <archivo> [--conexion-mensajeria "<cadena>"]
+  PER_CONEXION="<cadena>" migrar.sh --proveedor <postgresql|sqlserver>
+            --destinos <archivo>
+
+Variables de entorno (recomendadas):
+  PER_CONEXION                 Cadena de conexion de LineaComando. Obligatoria si
+                               no se da --conexion. Tambien se usa para
+                               Mensajeria si no hay cadena de Mensajeria.
+  PER_CONEXION_MENSAJERIA      Cadena de conexion de Mensajeria.
 
 Opciones:
   --proveedor <p>              Motor de base de datos: postgresql o sqlserver.
                                Obligatorio.
-  --conexion <cadena>          Cadena de conexion de LineaComando. Obligatoria.
-                               Tambien se usa para Mensajeria si no se da
-                               --conexion-mensajeria.
+  --conexion <cadena>          Alternativa a PER_CONEXION. Desaconsejada: como
+                               argumento, la cadena queda visible en la lista de
+                               procesos (ps) mientras corre el script.
   --esquema-lineacomando <e>   Esquema de LineaComando para un unico destino.
   --esquema-mensajeria <e>     Esquema de Mensajeria para un unico destino.
                                Mensajeria es opcional.
   --modulos-mensajeria <m>     Modulos de Mensajeria separados por comas (hoy solo
                                infobip). Requiere --esquema-mensajeria. Infobip se
                                aplica siempre en el esquema de Mensajeria.
-  --conexion-mensajeria <c>    Cadena de conexion de Mensajeria. Si se omite se usa
-                               la de --conexion.
+  --conexion-mensajeria <c>    Alternativa a PER_CONEXION_MENSAJERIA, con el mismo
+                               problema que --conexion. Si no hay cadena de
+                               Mensajeria se usa la de LineaComando.
   --destinos <archivo>         Archivo con un destino por linea. No se puede
                                combinar con --esquema-lineacomando.
   -h, --help                   Muestra esta ayuda.
@@ -83,13 +90,14 @@ Codigos de salida:
   2  Error de validacion (no se ejecuta ningun migrador).
 
 Ejemplos:
-  ./migrar.sh --proveedor postgresql --conexion "$CADENA" \
+  PER_CONEXION="$CADENA" ./migrar.sh --proveedor postgresql \
       --esquema-lineacomando public --esquema-mensajeria mensajeria \
       --modulos-mensajeria infobip
 
-  ./migrar.sh --proveedor sqlserver --conexion "$CADENA" --destinos destinos.conf
+  PER_CONEXION="$CADENA" ./migrar.sh --proveedor sqlserver --destinos destinos.conf
 
-La cadena de conexion nunca se imprime.
+La cadena de conexion no se imprime y llega a cada migrador por su entorno
+(PER_CONEXION), que solo pueden leer el mismo usuario y root.
 AYUDA
 }
 
@@ -157,11 +165,13 @@ while (( $# > 0 )); do
         --conexion)
             exigir_valor "$1" "${2-}"
             CONEXION="$2"
+            CONEXION_POR_ARGUMENTO=1
             shift 2
             ;;
         --conexion-mensajeria)
             exigir_valor "$1" "${2-}"
             CONEXION_MENSAJERIA="$2"
+            CONEXION_POR_ARGUMENTO=1
             shift 2
             ;;
         --esquema-lineacomando)
@@ -201,7 +211,10 @@ done
 [[ -n "${PROVEEDOR}" ]] || error_uso "Falta --proveedor (postgresql o sqlserver)."
 [[ "${PROVEEDOR}" == "postgresql" || "${PROVEEDOR}" == "sqlserver" ]] || \
     error_uso "Proveedor invalido: '${PROVEEDOR}'. Debe ser postgresql o sqlserver."
-[[ -n "${CONEXION}" ]] || error_uso "Falta --conexion."
+[[ -n "${CONEXION}" ]] || error_uso "Falta la cadena de conexion: defina PER_CONEXION (o use --conexion)."
+if (( CONEXION_POR_ARGUMENTO == 1 )); then
+    echo "AVISO: la cadena de conexion pasada como argumento queda visible en ps; use PER_CONEXION y PER_CONEXION_MENSAJERIA." >&2
+fi
 
 if [[ -n "${DESTINOS}" && -n "${ESQUEMA_LINEACOMANDO}" ]]; then
     error_uso "No se pueden combinar --destinos y --esquema-lineacomando."
@@ -351,9 +364,15 @@ done
 CONEXION_MENSAJERIA_EFECTIVA="${CONEXION_MENSAJERIA:-${CONEXION}}"
 TOTAL=${#DESTINOS_LC[@]}
 
+# La cadena llega al migrador por su entorno, no como argumento visible en ps.
 ejecutar() {
+    local conexion="$1"
+    shift
     set +e
-    "$@"
+    (
+        export PER_CONEXION="${conexion}"
+        "$@"
+    )
     local codigo=$?
     set -e
     return ${codigo}
@@ -385,23 +404,20 @@ for i in "${!DESTINOS_LC[@]}"; do
     modulos="${DESTINOS_MODULOS[$i]}"
 
     echo "[destino ${numero}/${TOTAL}] lineacomando → esquema ${esquema_lc}"
-    ejecutar "${BINARIO_LINEACOMANDO}" \
+    ejecutar "${CONEXION}" "${BINARIO_LINEACOMANDO}" \
         --proveedor "${PROVEEDOR}" \
-        --conexion "${CONEXION}" \
         --esquema "${esquema_lc}" || fallar "${i}" "lineacomando" "$?"
 
     if [[ -n "${esquema_msj}" ]]; then
         echo "[destino ${numero}/${TOTAL}] mensajeria → esquema ${esquema_msj}"
-        ejecutar "${BINARIO_MENSAJERIA}" \
-            --connection "${CONEXION_MENSAJERIA_EFECTIVA}" \
+        ejecutar "${CONEXION_MENSAJERIA_EFECTIVA}" "${BINARIO_MENSAJERIA}" \
             -- --esquema "${esquema_msj}" || fallar "${i}" "mensajeria" "$?"
 
         if [[ -n "${modulos}" ]]; then
             IFS=',' read -r -a lista_modulos <<<"${modulos}"
             for modulo in "${lista_modulos[@]}"; do
                 echo "[destino ${numero}/${TOTAL}] ${modulo} → esquema ${esquema_msj}"
-                ejecutar "${DIRECTORIO_SCRIPT}/efbundle-${modulo}-${PROVEEDOR}" \
-                    --connection "${CONEXION_MENSAJERIA_EFECTIVA}" \
+                ejecutar "${CONEXION_MENSAJERIA_EFECTIVA}" "${DIRECTORIO_SCRIPT}/efbundle-${modulo}-${PROVEEDOR}" \
                     -- --esquema "${esquema_msj}" || fallar "${i}" "${modulo}" "$?"
             done
         fi

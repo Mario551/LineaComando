@@ -11,10 +11,21 @@ public static class AnalizadorArgumentos
     public const string OpcionAyuda = "--help";
     public const string OpcionAyudaCorta = "-h";
 
+    /// <summary>Alternativa a --conexion que no deja la cadena a la vista en la lista de procesos.</summary>
+    public const string VariableConexion = "PER_CONEXION";
+
     /// <summary>--help o -h antes de cualquier error devuelve la ayuda; una opción desconocida o incompleta es error.</summary>
     public static AnalisisArgumentos Analizar(IReadOnlyList<string> args)
     {
+        return Analizar(args, Environment.GetEnvironmentVariable);
+    }
+
+    public static AnalisisArgumentos Analizar(
+        IReadOnlyList<string> args,
+        Func<string, string?> leerVariableEntorno)
+    {
         ArgumentNullException.ThrowIfNull(args);
+        ArgumentNullException.ThrowIfNull(leerVariableEntorno);
 
         string? proveedor = null;
         string? conexion = null;
@@ -57,11 +68,14 @@ public static class AnalizadorArgumentos
 
         var faltantes = new List<string>();
 
+        if (conexion is null && leerVariableEntorno(VariableConexion) is { Length: > 0 } conexionEntorno)
+            conexion = conexionEntorno;
+
         if (proveedor is null)
             faltantes.Add(OpcionProveedor);
 
         if (conexion is null)
-            faltantes.Add(OpcionConexion);
+            faltantes.Add($"{OpcionConexion} (o la variable {VariableConexion})");
 
         if (esquema is null)
             faltantes.Add(OpcionEsquema);

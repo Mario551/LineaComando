@@ -77,8 +77,8 @@ public class InicializadorEsquemaMensajeriaCompuesto : IInicializadorEsquemaMens
 
         return
             $"Faltan migraciones en el esquema '{esquema}' ({detalle}).\n" +
-            $"Aplícalas antes de arrancar: ./migrar.sh --proveedor {proveedor} " +
-            $"--conexion {CadenaConexionOculta} --esquema-mensajeria {esquema} " +
+            $"Aplícalas antes de arrancar: PER_CONEXION={CadenaConexionOculta} ./migrar.sh --proveedor {proveedor} " +
+            $"--esquema-mensajeria {esquema} " +
             $"--modulos-mensajeria {listaModulos}";
     }
 }

@@ -13,7 +13,7 @@ public sealed class ContextoMigracionMensajeriaPostgreSqlFactory
         OpcionesContextoMigracion.Configurar(
             builder,
             MotorBaseDatosMigracion.PostgreSql,
-            OpcionesContextoMigracion.CadenaConexionRellenoPostgreSql,
+            OpcionesContextoMigracion.CadenaConexionDesdeEntorno(OpcionesContextoMigracion.CadenaConexionRellenoPostgreSql),
             esquema,
             OpcionesContextoMigracion.TablaHistorialMensajeria);
         return new ContextoMigracionMensajeriaPostgreSql(builder.Options, esquema);
@@ -30,7 +30,7 @@ public sealed class ContextoMigracionMensajeriaSqlServerFactory
         OpcionesContextoMigracion.Configurar(
             builder,
             MotorBaseDatosMigracion.SqlServer,
-            OpcionesContextoMigracion.CadenaConexionRellenoSqlServer,
+            OpcionesContextoMigracion.CadenaConexionDesdeEntorno(OpcionesContextoMigracion.CadenaConexionRellenoSqlServer),
             esquema,
             OpcionesContextoMigracion.TablaHistorialMensajeria);
         return new ContextoMigracionMensajeriaSqlServer(builder.Options, esquema);

@@ -338,11 +338,14 @@ public class MigrarShE2ETest : IClassFixture<MigradoresGenerados>
             "destinos.conf",
             $"{esquemaLineaComando} {esquemaMensajeria} infobip{Environment.NewLine}");
 
+        // Por entorno: ni migrar.sh ni los migradores reciben la cadena como argumento.
         ResultadoProceso resultado = await MigrarSh.EjecutarAsync(
             migradores,
-            ["--proveedor", proveedor, "--conexion", conexion, "--destinos", destinos],
-            temporal.Ruta);
+            ["--proveedor", proveedor, "--destinos", destinos],
+            temporal.Ruta,
+            entorno: new Dictionary<string, string> { ["PER_CONEXION"] = conexion });
 
+        Assert.DoesNotContain("AVISO", resultado.Error, StringComparison.Ordinal);
         Assert.True(
             resultado.CodigoSalida == 0,
             $"La migración con esquemas distintos falló con código {resultado.CodigoSalida}."

@@ -7,7 +7,8 @@ internal static class MigrarSh
         MigradoresGenerados migradores,
         IReadOnlyList<string> argumentos,
         string directorioTrabajo,
-        TimeSpan? limite = null)
+        TimeSpan? limite = null,
+        IReadOnlyDictionary<string, string>? entorno = null)
     {
         List<string> todos = [migradores.RutaMigrar];
         todos.AddRange(argumentos);
@@ -16,6 +17,7 @@ internal static class MigrarSh
             "/bin/bash",
             todos,
             directorioTrabajo,
-            limite ?? TimeSpan.FromMinutes(10));
+            limite ?? TimeSpan.FromMinutes(10),
+            entorno: entorno);
     }
 }

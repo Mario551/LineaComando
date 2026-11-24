@@ -14,7 +14,7 @@ public sealed class ContextoMigracionInfobipPostgreSqlFactory
         OpcionesContextoMigracion.Configurar(
             builder,
             MotorBaseDatosMigracion.PostgreSql,
-            OpcionesContextoMigracion.CadenaConexionRellenoPostgreSql,
+            OpcionesContextoMigracion.CadenaConexionDesdeEntorno(OpcionesContextoMigracion.CadenaConexionRellenoPostgreSql),
             esquema,
             OpcionesContextoMigracion.TablaHistorialInfobip);
         return new ContextoMigracionInfobipPostgreSql(builder.Options, esquema);
@@ -31,7 +31,7 @@ public sealed class ContextoMigracionInfobipSqlServerFactory
         OpcionesContextoMigracion.Configurar(
             builder,
             MotorBaseDatosMigracion.SqlServer,
-            OpcionesContextoMigracion.CadenaConexionRellenoSqlServer,
+            OpcionesContextoMigracion.CadenaConexionDesdeEntorno(OpcionesContextoMigracion.CadenaConexionRellenoSqlServer),
             esquema,
             OpcionesContextoMigracion.TablaHistorialInfobip);
         return new ContextoMigracionInfobipSqlServer(builder.Options, esquema);

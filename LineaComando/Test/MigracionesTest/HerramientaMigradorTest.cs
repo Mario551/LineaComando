@@ -33,6 +33,29 @@ public class HerramientaMigradorTest
         Assert.Equal(verificar, opciones.Verificar);
     }
 
+    [Fact]
+    public void Conexion_DesdeVariableDeEntorno_DebeUsarseSinArgumento()
+    {
+        var analisis = AnalizadorArgumentos.Analizar(
+            ["--proveedor", "postgresql", "--esquema", "test_lc_mig_herramienta"],
+            variable => variable == AnalizadorArgumentos.VariableConexion ? ConexionValida : null);
+
+        Assert.Equal(TipoAnalisisArgumentos.Ejecutar, analisis.Tipo);
+        var opciones = Assert.IsType<OpcionesMigrador>(analisis.Opciones);
+        Assert.Equal(ConexionValida, opciones.CadenaConexion);
+    }
+
+    [Fact]
+    public void Conexion_ArgumentoDebeTenerPrioridadSobreLaVariable()
+    {
+        var analisis = AnalizadorArgumentos.Analizar(
+            ["--proveedor", "postgresql", "--conexion", ConexionValida, "--esquema", "test_lc_mig_herramienta"],
+            _ => "Host=otro");
+
+        var opciones = Assert.IsType<OpcionesMigrador>(analisis.Opciones);
+        Assert.Equal(ConexionValida, opciones.CadenaConexion);
+    }
+
     public static TheoryData<string[]> ArgumentosInvalidos => new()
     {
         // Falta --conexion.

@@ -15,7 +15,8 @@ internal static class ProcesoExterno
         IReadOnlyList<string> argumentos,
         string directorioTrabajo,
         TimeSpan limite,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IReadOnlyDictionary<string, string>? entorno = null)
     {
         ProcessStartInfo inicio = new()
         {
@@ -41,6 +42,11 @@ internal static class ProcesoExterno
             .ToList())
         {
             inicio.Environment.Remove(variable);
+        }
+
+        foreach ((string clave, string valor) in entorno ?? new Dictionary<string, string>())
+        {
+            inicio.Environment[clave] = valor;
         }
 
         inicio.Environment["MSBUILDDISABLENODEREUSE"] = "1";

@@ -91,7 +91,7 @@ namespace PER.Comandos.LineaComandos.Builder
             throw new InvalidOperationException(
                 $"Faltan migraciones en el esquema '{builder.EsquemaBaseDatos}' (lineacomando: {nombres})." +
                 Environment.NewLine +
-                $"Aplícalas antes de arrancar: ./migrar.sh --proveedor {proveedor} --conexion \"...\" --esquema-lineacomando {builder.EsquemaBaseDatos}");
+                $"Aplícalas antes de arrancar: PER_CONEXION=\"...\" ./migrar.sh --proveedor {proveedor} --esquema-lineacomando {builder.EsquemaBaseDatos}");
         }
 
         private static string ObtenerNombreScript(string recurso)
