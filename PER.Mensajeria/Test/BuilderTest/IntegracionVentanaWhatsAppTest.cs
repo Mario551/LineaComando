@@ -315,6 +315,52 @@ public class IntegracionVentanaWhatsAppTest
 
     [SkippableTheory]
     [MemberData(nameof(Motores))]
+    public async Task PlantillaRechazada_SiguienteMensajeDebeVolverAIntentarla(
+        MotorBaseDatosMigracion motor)
+    {
+        DateTimeOffset ahora = DateTimeOffset.UtcNow;
+        DateTimeOffset marcaEntrante = ahora.AddHours(-25);
+        await using EscenarioVentanaWhatsAppPrueba escenario =
+            await EscenarioVentanaWhatsAppPrueba.CrearAsync(
+                motor,
+                ahora,
+                marcaEntrante,
+                CrearPlantillaPrueba());
+        escenario.Http.PlantillasARechazar = 1;
+        using CancellationTokenSource timeout = new(EsperaMaxima);
+
+        try
+        {
+            ResultadoRegistrarMensajeSalida primero = await escenario.RegistrarSalidaAsync(
+                TipoMensajeConstante.Texto,
+                "primera respuesta fuera de la ventana");
+            ResultadoRegistrarMensajeSalida segundo = await escenario.RegistrarSalidaAsync(
+                TipoMensajeConstante.Texto,
+                "segunda respuesta fuera de la ventana");
+            await escenario.IniciarAsync(timeout.Token);
+
+            await escenario.EsperarEstadoEnvioAsync(
+                primero.IDEnvioMensaje,
+                EstadoEnvioMensajeConstante.Fallido,
+                timeout.Token);
+            await escenario.EsperarEstadoEnvioAsync(
+                segundo.IDEnvioMensaje,
+                EstadoEnvioMensajeConstante.Enviado,
+                timeout.Token);
+
+            Assert.Equal(
+                2,
+                escenario.Http.Peticiones.Count(
+                    peticionActual => peticionActual.Ruta == "/whatsapp/1/message/template"));
+        }
+        finally
+        {
+            await escenario.DetenerAsync();
+        }
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(Motores))]
     public async Task ClienteEscribeTrasPlantilla_DebeReabrirVentana(
         MotorBaseDatosMigracion motor)
     {
@@ -767,7 +813,8 @@ public class IntegracionVentanaWhatsAppTest
                     idEnvioMensaje,
                     cancellationToken);
 
-                if (envio.IDEstadoEnvioMensaje == EstadoEnvioMensajeConstante.Fallido)
+                if (envio.IDEstadoEnvioMensaje == EstadoEnvioMensajeConstante.Fallido
+                    && estado != EstadoEnvioMensajeConstante.Fallido)
                 {
                     throw new InvalidOperationException(
                         $"El envío {idEnvioMensaje} terminó fallido: {envio.Error}");
@@ -991,6 +1038,8 @@ public class IntegracionVentanaWhatsAppTest
         /// <summary>Solo las peticiones POST de envío, sin descargas.</summary>
         public IReadOnlyList<PeticionHttpInfobipPrueba> Envios => envios.ToList();
 
+        public int PlantillasARechazar;
+
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
@@ -1007,6 +1056,18 @@ public class IntegracionVentanaWhatsAppTest
             if (request.Method == HttpMethod.Post)
             {
                 envios.Enqueue(peticion);
+            }
+
+            if (peticion.Ruta == "/whatsapp/1/message/template"
+                && Interlocked.Decrement(ref PlantillasARechazar) >= 0)
+            {
+                return new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    Content = new StringContent(
+                        """{"requestError":{"serviceException":{"messageId":"BAD_REQUEST","text":"Plantilla no valida"}}}""",
+                        Encoding.UTF8,
+                        "application/json")
+                };
             }
 
             return new HttpResponseMessage(HttpStatusCode.OK)

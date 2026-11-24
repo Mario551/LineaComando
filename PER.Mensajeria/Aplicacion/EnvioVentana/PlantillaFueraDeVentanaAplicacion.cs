@@ -35,6 +35,8 @@ public sealed class ResultadoPreparacionPlantillaFueraDeVentana
 public sealed class PlantillaFueraDeVentanaAplicacion
     : IPlantillaFueraDeVentanaAplicacion
 {
+    private const string EstadoIntentoFallido = "fallido";
+
     private readonly IUnitOfWork unitOfWork;
     private readonly ConfiguracionPlantillaFueraDeVentana configuracion;
     private readonly IRegistroPlantillaFueraDeVentanaServicio registro;
@@ -122,6 +124,7 @@ public sealed class PlantillaFueraDeVentanaAplicacion
                     on mensaje.IDLineaConversacion equals linea.ID
                 where linea.IDConversacion == idConversacion
                     && intento.Endpoint == EstrategiaAdaptacionPlantillaInfobip.Endpoint
+                    && intento.IDEstado != EstadoIntentoFallido
                     && (fechaUltimoEntrante == null
                         || intento.FechaInicio > fechaUltimoEntrante.Value)
                 select intento.ID)
