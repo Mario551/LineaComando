@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using PER.Mensajeria.API.Canal;
 
@@ -23,6 +24,14 @@ public class ObtencionArchivoInfobip : IObtencionArchivoCanal
         this.httpClient = httpClient;
         this.configuracion = configuracion;
         this.httpClient.Timeout = configuracion.Timeout;
+    }
+
+    public ObtencionArchivoInfobip(
+        HttpClient httpClient,
+        ConfiguracionClienteInfobip configuracion,
+        Func<string, CancellationToken, Task<IPAddress[]>>? resolverDns)
+        : this(httpClient, configuracion)
+    {
     }
 
     public string Proveedor => NombreProveedor;
