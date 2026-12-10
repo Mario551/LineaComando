@@ -32,4 +32,10 @@ public class ConfiguracionClienteInfobip
                 "El timeout de Infobip debe ser mayor que cero.");
         }
     }
+
+    public void Validar(Func<string, string?> obtenerVariableEntorno)
+    {
+        ArgumentNullException.ThrowIfNull(obtenerVariableEntorno);
+        Validar();
+    }
 }

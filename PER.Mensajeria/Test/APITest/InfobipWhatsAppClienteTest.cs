@@ -174,6 +174,80 @@ public class InfobipWhatsAppClienteTest
             cliente.EnviarAsync(CrearSolicitud(), cancellationTokenSource.Token));
     }
 
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Staging")]
+    [InlineData(null)]
+    [InlineData("")]
+    public void ConfiguracionClienteInfobip_HttpFueraDeDevelopment_DebeFallar(string? entorno)
+    {
+        ConfiguracionClienteInfobip configuracion = new(
+            new Uri("http://prueba.api.infobip.com"),
+            "api-key-prueba");
+
+        ArgumentException excepcion = Assert.Throws<ArgumentException>(() =>
+            configuracion.Validar(_ => entorno));
+
+        Assert.Equal(nameof(ConfiguracionClienteInfobip.Servidor), excepcion.ParamName);
+        Assert.Contains("HTTPS", excepcion.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Development", excepcion.Message, StringComparison.OrdinalIgnoreCase);
+
+        ConfiguracionClienteInfobip configuracionFtp = new(
+            new Uri("ftp://prueba.api.infobip.com"),
+            "api-key-prueba");
+
+        ArgumentException excepcionFtp = Assert.Throws<ArgumentException>(() =>
+            configuracionFtp.Validar(_ => "Development"));
+
+        Assert.Equal(nameof(ConfiguracionClienteInfobip.Servidor), excepcionFtp.ParamName);
+    }
+
+    [Theory]
+    [InlineData("ASPNETCORE_ENVIRONMENT", "Development")]
+    [InlineData("DOTNET_ENVIRONMENT", "development")]
+    public void ConfiguracionClienteInfobip_HttpEnDevelopment_DebePermitirse(
+        string variable,
+        string valor)
+    {
+        ConfiguracionClienteInfobip configuracion = new(
+            new Uri("http://localhost:5000"),
+            "api-key-prueba");
+
+        configuracion.Validar(clave =>
+            string.Equals(clave, variable, StringComparison.Ordinal) ? valor : null);
+
+        ConfiguracionClienteInfobip configuracionHttps = new(
+            new Uri("https://prueba.api.infobip.com"),
+            "api-key-prueba");
+
+        configuracionHttps.Validar(_ => "Production");
+    }
+
+    [Theory]
+    [InlineData("https://atacante.test/robar")]
+    [InlineData("http://atacante.test/x")]
+    [InlineData("//atacante.test/x")]
+    public async Task EnviarAsync_EndpointNoRelativo_DebeFallarSinEnviarHttp(string endpoint)
+    {
+        int llamadas = 0;
+        HttpMessageHandler handler = new HandlerPrueba((_, _) =>
+        {
+            Interlocked.Increment(ref llamadas);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        });
+        InfobipWhatsAppCliente cliente = CrearCliente(handler);
+        DTOInfobipSolicitudEnvio solicitud = new()
+        {
+            Endpoint = endpoint,
+            CuerpoJson = "{\"from\":\"573213155912\"}"
+        };
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            cliente.EnviarAsync(solicitud, CancellationToken.None));
+
+        Assert.Equal(0, llamadas);
+    }
+
     private static InfobipWhatsAppCliente CrearCliente(HttpMessageHandler handler)
     {
         ConfiguracionClienteInfobip configuracion = new(

@@ -705,6 +705,39 @@ public class MensajeriaBuilderTest
     }
 
     [Fact]
+    public void AgregarMensajeriaYWorkerInfobip_DebeDeshabilitarAutoRedirectEnClientesHttp()
+    {
+        ServiceCollection servicios = new();
+        servicios.AddLogging();
+        servicios.AgregarMensajeria(builder =>
+            builder.AgregarWorkerMensajeriaInfobip(
+                new Uri("https://api.infobip.com"),
+                "api-key-prueba"));
+
+        using ServiceProvider proveedor = servicios.BuildServiceProvider();
+        IHttpMessageHandlerFactory factoria = proveedor.GetRequiredService<IHttpMessageHandlerFactory>();
+
+        string[] nombresClientes =
+        [
+            PreparadorUrlMultimediaEnvio.NombreClienteHttp,
+            typeof(ObtencionArchivoInfobip).Name
+        ];
+
+        foreach (string nombreCliente in nombresClientes)
+        {
+            using HttpMessageHandler handler = factoria.CreateHandler(nombreCliente);
+            HttpMessageHandler? actual = handler;
+            while (actual is DelegatingHandler delegatingHandler)
+            {
+                actual = delegatingHandler.InnerHandler;
+            }
+
+            SocketsHttpHandler primario = Assert.IsType<SocketsHttpHandler>(actual);
+            Assert.False(primario.AllowAutoRedirect);
+        }
+    }
+
+    [Fact]
     public void AgregarMensajeria_DebeRegistrarCiclosDeVidaDelOrquestador()
     {
         ServiceCollection servicios = new();
