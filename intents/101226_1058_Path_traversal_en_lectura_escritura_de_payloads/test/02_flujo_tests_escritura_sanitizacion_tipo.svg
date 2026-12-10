@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 840" width="1120" height="840" font-family="Segoe UI, Inter, Roboto, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b91c1c"/>
+    </marker>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1120" height="840" fill="#f8fafc" rx="12"/>
+
+  <!-- Header -->
+  <rect x="24" y="20" width="1072" height="64" rx="10" fill="#0f172a"/>
+  <text x="560" y="47" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="700">
+    Flujo de Tests — Escritura Segura y Fail-Fast en Tipo (GuardarAsync &gt; 256 KB)
+  </text>
+  <text x="560" y="70" text-anchor="middle" fill="#cbd5e1" font-size="12.5">
+    AlmacenamientoPayloadResultadoComandoTest.cs · ValidarYSanitizarSegmento(Tipo) + Contención en CrearRutaCompleta
+  </text>
+
+  <!-- Step 1: Arrange -->
+  <rect x="240" y="104" width="640" height="64" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="560" y="127" text-anchor="middle" fill="#1e3a8a" font-size="13.5" font-weight="700">1. Arrange (Payload &gt; 256 KB en subdirectorio aislado)</text>
+  <text x="560" y="146" text-anchor="middle" fill="#1e40af" font-size="11.5">rutaBase = carpetaPadre/base (permite comprobar que jamás se escribe en carpetaPadre)</text>
+  <text x="560" y="161" text-anchor="middle" fill="#1e40af" font-size="11.5">Contenido = 256 KB + 1 byte (fuerza persistencia en disco)</text>
+
+  <line x1="560" y1="168" x2="560" y2="196" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Step 2: Act -->
+  <rect x="290" y="198" width="540" height="52" rx="8" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="560" y="221" text-anchor="middle" fill="#312e81" font-size="13.5" font-weight="700">2. Act — GuardarAsync(10, payloadConTipoDePrueba)</text>
+  <text x="560" y="238" text-anchor="middle" fill="#3730a3" font-size="11.5">Rama izquierda: rechazar con excepción (fail-fast) · Rama derecha: guardar dentro de rutaBase</text>
+
+  <!-- Split left (FAIL) vs right (PASS) -->
+  <line x1="560" y1="250" x2="560" y2="276" stroke="#475569" stroke-width="2"/>
+  <line x1="150" y1="276" x2="970" y2="276" stroke="#475569" stroke-width="2"/>
+
+  <line x1="150" y1="276" x2="150" y2="306" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrow-red)"/>
+  <line x1="420" y1="276" x2="420" y2="306" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrow-red)"/>
+  <line x1="700" y1="276" x2="700" y2="306" stroke="#15803d" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <line x1="970" y1="276" x2="970" y2="306" stroke="#15803d" stroke-width="2" marker-end="url(#arrow-green)"/>
+
+  <!-- Case A: Dots / edges (EXPECTED: FAIL) -->
+  <rect x="34" y="308" width="232" height="122" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.8" filter="url(#shadow)"/>
+  <rect x="64" y="317" width="172" height="22" rx="4" fill="#b91c1c"/>
+  <text x="150" y="332" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">ESPERADO: FALLA</text>
+  <text x="150" y="357" text-anchor="middle" fill="#7f1d1d" font-size="12.5" font-weight="700">Caso A: Puntos / bordes</text>
+  <text x="150" y="377" text-anchor="middle" fill="#991b1b" font-size="11">Tipo = ".." · "." · "..."</text>
+  <text x="150" y="394" text-anchor="middle" fill="#991b1b" font-size="11">".oculto" · "tipo."</text>
+  <text x="150" y="416" text-anchor="middle" fill="#b91c1c" font-size="10.5" font-weight="700">Segmento peligroso / inválido</text>
+
+  <!-- Case B: Embedded traversal/separators (EXPECTED: FAIL) -->
+  <rect x="304" y="308" width="232" height="122" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.8" filter="url(#shadow)"/>
+  <rect x="334" y="317" width="172" height="22" rx="4" fill="#b91c1c"/>
+  <text x="420" y="332" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">ESPERADO: FALLA</text>
+  <text x="420" y="357" text-anchor="middle" fill="#7f1d1d" font-size="12.5" font-weight="700">Caso B: Traversal / barras</text>
+  <text x="420" y="377" text-anchor="middle" fill="#991b1b" font-size="11">"../escape" · "..\\escape"</text>
+  <text x="420" y="394" text-anchor="middle" fill="#991b1b" font-size="11">"a..b" · "a/b" · "a\\b"</text>
+  <text x="420" y="416" text-anchor="middle" fill="#b91c1c" font-size="10.5" font-weight="700">Contiene "..", "/" o "\"</text>
+
+  <!-- Case C: Empty / spaces (EXPECTED: PASS fallback) -->
+  <rect x="584" y="308" width="232" height="122" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8" filter="url(#shadow)"/>
+  <rect x="606" y="317" width="188" height="22" rx="4" fill="#15803d"/>
+  <text x="700" y="332" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">ESPERADO: PASA (fallback)</text>
+  <text x="700" y="357" text-anchor="middle" fill="#14532d" font-size="12.5" font-weight="700">Caso C: Vacío / espacios</text>
+  <text x="700" y="377" text-anchor="middle" fill="#166534" font-size="11">Tipo = "" · "   " · null</text>
+  <text x="700" y="394" text-anchor="middle" fill="#166534" font-size="10.5">Sin contenido malicioso</text>
+  <text x="700" y="416" text-anchor="middle" fill="#15803d" font-size="10.5" font-weight="700">Fallback → resultado/v1/...</text>
+
+  <!-- Case D: Legitimate types (EXPECTED: PASS) -->
+  <rect x="854" y="308" width="232" height="122" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8" filter="url(#shadow)"/>
+  <rect x="884" y="317" width="172" height="22" rx="4" fill="#15803d"/>
+  <text x="970" y="332" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">ESPERADO: PASA</text>
+  <text x="970" y="357" text-anchor="middle" fill="#14532d" font-size="12.5" font-weight="700">Caso D: Tipos válidos</text>
+  <text x="970" y="377" text-anchor="middle" fill="#166534" font-size="10.5">"per.mensajeria.multimedia"</text>
+  <text x="970" y="394" text-anchor="middle" fill="#166534" font-size="11">"texto" · "mi-tipo_1"</text>
+  <text x="970" y="416" text-anchor="middle" fill="#15803d" font-size="10.5" font-weight="700">Compatibilidad preservada</text>
+
+  <!-- Left branch gate (Cases A + B) -->
+  <line x1="150" y1="430" x2="150" y2="464" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrow-red)"/>
+  <line x1="420" y1="430" x2="420" y2="464" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrow-red)"/>
+
+  <rect x="34" y="466" width="502" height="84" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="285" y="490" text-anchor="middle" fill="#78350f" font-size="13" font-weight="700">Barrera Fail-Fast en ValidarYSanitizarSegmento</text>
+  <text x="285" y="510" text-anchor="middle" fill="#92400e" font-size="11">Detecta ".", "..", Contains(".."), '/', '\' o '.' al inicio/final</text>
+  <text x="285" y="529" text-anchor="middle" fill="#b91c1c" font-size="11.5" font-weight="700">Aborta con InvalidOperationException ANTES de crear carpetas o escribir</text>
+
+  <!-- Right branch gate (Cases C + D) -->
+  <line x1="700" y1="430" x2="700" y2="464" stroke="#15803d" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <line x1="970" y1="430" x2="970" y2="464" stroke="#15803d" stroke-width="2" marker-end="url(#arrow-green)"/>
+
+  <rect x="584" y="466" width="502" height="84" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="835" y="490" text-anchor="middle" fill="#1e3a8a" font-size="13" font-weight="700">Doble Verificación antes de Escribir</text>
+  <text x="835" y="510" text-anchor="middle" fill="#1e40af" font-size="11">1) ValidarYSanitizarSegmento → segmento válido o "resultado"</text>
+  <text x="835" y="529" text-anchor="middle" fill="#1e40af" font-size="11">2) CrearRutaCompleta → confirma contención canónica bajo rutaBase</text>
+
+  <!-- Arrows to Asserts -->
+  <line x1="285" y1="550" x2="285" y2="588" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrow-red)"/>
+  <line x1="835" y1="550" x2="835" y2="588" stroke="#15803d" stroke-width="2" marker-end="url(#arrow-green)"/>
+
+  <!-- Left Asserts (FAIL) -->
+  <rect x="34" y="590" width="502" height="122" rx="8" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="285" y="614" text-anchor="middle" fill="#581c87" font-size="13" font-weight="700">3A. Asserts — Rechazo Fail-Fast (Casos A y B)</text>
+  <text x="54" y="638" fill="#6b21a8" font-size="11">• Assert.ThrowsAsync&lt;InvalidOperationException&gt;(GuardarAsync)</text>
+  <text x="54" y="658" fill="#6b21a8" font-size="11">• Assert.False(Directory.Exists(Path.Combine(carpetaPadre, "v1")))</text>
+  <text x="54" y="678" fill="#6b21a8" font-size="11">• Assert.Empty(Directory.GetFiles(carpetaPadre, "*", AllDirectories))</text>
+  <text x="54" y="698" fill="#6b21a8" font-size="11">• Garantiza 0 archivos y 0 carpetas creadas en disco</text>
+
+  <!-- Right Asserts (PASS) -->
+  <rect x="584" y="590" width="502" height="122" rx="8" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="835" y="614" text-anchor="middle" fill="#581c87" font-size="13" font-weight="700">3B. Asserts — Escritura Segura y Round-Trip (Casos C y D)</text>
+  <text x="604" y="638" fill="#6b21a8" font-size="11">• resultado.RutaPayload coincide con ^resultado/v1/... o ^tipo/v1/...</text>
+  <text x="604" y="658" fill="#6b21a8" font-size="11">• Path.GetFullPath(archivo).StartsWith(prefijoRutaBase) == true</text>
+  <text x="604" y="678" fill="#6b21a8" font-size="11">• Assert.True(File.Exists(archivo)) dentro de rutaBase</text>
+  <text x="604" y="698" fill="#6b21a8" font-size="11">• Round-Trip: LeerContenidoAsync(resultado) == contenidoOriginal</text>
+
+  <!-- Cleanup -->
+  <line x1="285" y1="712" x2="285" y2="740" stroke="#475569" stroke-width="1.8"/>
+  <line x1="835" y1="712" x2="835" y2="740" stroke="#475569" stroke-width="1.8"/>
+  <line x1="285" y1="740" x2="835" y2="740" stroke="#475569" stroke-width="1.8"/>
+  <line x1="560" y1="740" x2="560" y2="762" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <rect x="280" y="764" width="560" height="52" rx="8" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5"/>
+  <text x="560" y="787" text-anchor="middle" fill="#1e293b" font-size="12.5" font-weight="700">4. Finally — Limpieza</text>
+  <text x="560" y="805" text-anchor="middle" fill="#334155" font-size="11">Directory.Delete(carpetaPadre, recursive: true)</text>
+</svg>
