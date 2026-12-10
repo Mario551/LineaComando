@@ -1,9 +1,7 @@
 namespace PER.Mensajeria.Core.Multimedia;
 
-/// <summary>El host decide cómo convertirla en URL al enviar.</summary>
 public sealed class ReferenciaMultimedia
 {
-    /// <summary>Vacío: el proveedor predeterminado.</summary>
     public string? Proveedor { get; set; }
 
     public string Clave { get; set; } = string.Empty;
