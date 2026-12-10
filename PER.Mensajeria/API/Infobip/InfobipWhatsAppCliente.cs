@@ -35,9 +35,18 @@ public class InfobipWhatsAppCliente : IInfobipWhatsAppCliente
         ArgumentException.ThrowIfNullOrWhiteSpace(solicitud.Endpoint);
         ArgumentException.ThrowIfNullOrWhiteSpace(solicitud.CuerpoJson);
 
+        string endpoint = solicitud.Endpoint.Trim();
+        if (endpoint.StartsWith("//", StringComparison.Ordinal)
+            || !Uri.TryCreate(endpoint, UriKind.Relative, out Uri? uriRelativa))
+        {
+            throw new ArgumentException(
+                "El endpoint de Infobip debe ser una URI relativa.",
+                nameof(solicitud));
+        }
+
         using HttpRequestMessage peticion = new(
             HttpMethod.Post,
-            solicitud.Endpoint)
+            uriRelativa)
         {
             Content = new StringContent(
                 solicitud.CuerpoJson,
