@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 840" width="1160" height="840" font-family="Segoe UI, Inter, Roboto, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b91c1c"/>
+    </marker>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1160" height="840" fill="#f8fafc" rx="12"/>
+
+  <!-- Header -->
+  <rect x="24" y="20" width="1112" height="64" rx="10" fill="#0f172a"/>
+  <text x="580" y="47" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="700">
+    Flujo de Tests — ConfiguracionClienteInfobip, InfobipWhatsAppCliente y AllowAutoRedirect (S3)
+  </text>
+  <text x="580" y="70" text-anchor="middle" fill="#cbd5e1" font-size="12.5">
+    InfobipWhatsAppClienteTest.cs · MensajeriaBuilderTest.cs · PreparadorUrlMultimediaEnvioTest.cs
+  </text>
+
+  <!-- Column 1: ConfiguracionClienteInfobip -->
+  <rect x="28" y="106" width="352" height="708" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <rect x="28" y="106" width="352" height="44" rx="10" fill="#1e293b"/>
+  <text x="204" y="133" text-anchor="middle" fill="#ffffff" font-size="13.5" font-weight="700">A. ConfiguracionClienteInfobip (http://)</text>
+
+  <rect x="48" y="168" width="312" height="58" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="204" y="191" text-anchor="middle" fill="#1e3a8a" font-size="12" font-weight="700">Validar() consulta entorno</text>
+  <text x="204" y="211" text-anchor="middle" fill="#1e40af" font-size="10.5">ASPNETCORE_ENVIRONMENT / DOTNET_ENVIRONMENT</text>
+
+  <line x1="204" y1="226" x2="204" y2="254" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <rect x="48" y="256" width="312" height="86" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+  <rect x="128" y="264" width="152" height="20" rx="4" fill="#15803d"/>
+  <text x="204" y="278" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700">ESPERADO: PASA</text>
+  <text x="204" y="302" text-anchor="middle" fill="#14532d" font-size="11.5" font-weight="700">https:// en cualquier entorno</text>
+  <text x="204" y="321" text-anchor="middle" fill="#166534" font-size="10.5">o http:// con entorno == "Development"</text>
+  <text x="204" y="335" text-anchor="middle" fill="#166534" font-size="10">(case-insensitive)</text>
+
+  <line x1="204" y1="342" x2="204" y2="372" stroke="#475569" stroke-width="1.5"/>
+
+  <rect x="48" y="374" width="312" height="96" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.6"/>
+  <rect x="128" y="382" width="152" height="20" rx="4" fill="#b91c1c"/>
+  <text x="204" y="396" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700">ESPERADO: FALLA</text>
+  <text x="204" y="420" text-anchor="middle" fill="#7f1d1d" font-size="11.5" font-weight="700">http:// fuera de Development</text>
+  <text x="204" y="439" text-anchor="middle" fill="#991b1b" font-size="10.5">Entorno = "Production" · "Staging" · null · ""</text>
+  <text x="204" y="457" text-anchor="middle" fill="#b91c1c" font-size="10.5" font-weight="700">Bloquea ApiKey en claro</text>
+
+  <line x1="204" y1="470" x2="204" y2="510" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrow-red)"/>
+
+  <rect x="48" y="512" width="312" height="128" rx="8" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.8"/>
+  <text x="204" y="536" text-anchor="middle" fill="#581c87" font-size="12.5" font-weight="700">Asserts (Deterministas)</text>
+  <text x="64" y="560" fill="#6b21a8" font-size="10.8">• Usa proveedor de env inyectado</text>
+  <text x="74" y="576" fill="#6b21a8" font-size="10.5">(sin mutar Environment global en paralelo)</text>
+  <text x="64" y="597" fill="#6b21a8" font-size="10.8">• Assert.Throws&lt;ArgumentException&gt;(Validar)</text>
+  <text x="64" y="618" fill="#6b21a8" font-size="10.8">• Verifica ASPNETCORE_ENVIRONMENT</text>
+  <text x="74" y="633" fill="#6b21a8" font-size="10.5">y fallback a DOTNET_ENVIRONMENT</text>
+
+  <rect x="48" y="668" width="312" height="124" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+  <text x="204" y="692" text-anchor="middle" fill="#1e293b" font-size="12" font-weight="700">Compatibilidad API Pública</text>
+  <text x="64" y="715" fill="#334155" font-size="10.5">• Constructor público sin cambios:</text>
+  <text x="64" y="732" fill="#334155" font-size="10.5">  ConfiguracionClienteInfobip(Uri, string)</text>
+  <text x="64" y="752" fill="#334155" font-size="10.5">• Validar() sin parámetros delega a</text>
+  <text x="64" y="769" fill="#334155" font-size="10.5">  public Validar(Func&lt;string, string?&gt;)</text>
+
+  <!-- Column 2: InfobipWhatsAppCliente -->
+  <rect x="404" y="106" width="352" height="708" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <rect x="404" y="106" width="352" height="44" rx="10" fill="#1e293b"/>
+  <text x="580" y="133" text-anchor="middle" fill="#ffffff" font-size="13.5" font-weight="700">B. InfobipWhatsAppCliente (Endpoint)</text>
+
+  <rect x="424" y="168" width="312" height="58" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="580" y="191" text-anchor="middle" fill="#1e3a8a" font-size="12" font-weight="700">EnviarAsync(solicitud, ct)</text>
+  <text x="580" y="211" text-anchor="middle" fill="#1e40af" font-size="10.5">Valida solicitud.Endpoint antes de crear HttpRequest</text>
+
+  <line x1="580" y1="226" x2="580" y2="254" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <rect x="424" y="256" width="312" height="86" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+  <rect x="504" y="264" width="152" height="20" rx="4" fill="#15803d"/>
+  <text x="580" y="278" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700">ESPERADO: PASA</text>
+  <text x="580" y="302" text-anchor="middle" fill="#14532d" font-size="11.5" font-weight="700">Ruta relativa legítima</text>
+  <text x="580" y="321" text-anchor="middle" fill="#166534" font-size="10.5">"/whatsapp/1/message/text"</text>
+  <text x="580" y="335" text-anchor="middle" fill="#166534" font-size="10">Resuelve contra BaseAddress</text>
+
+  <line x1="580" y1="342" x2="580" y2="372" stroke="#475569" stroke-width="1.5"/>
+
+  <rect x="424" y="374" width="312" height="96" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.6"/>
+  <rect x="504" y="382" width="152" height="20" rx="4" fill="#b91c1c"/>
+  <text x="580" y="396" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700">ESPERADO: FALLA</text>
+  <text x="580" y="420" text-anchor="middle" fill="#7f1d1d" font-size="11.5" font-weight="700">URL absoluta o scheme-relative</text>
+  <text x="580" y="439" text-anchor="middle" fill="#991b1b" font-size="10.5">"https://atacante.test/robar"</text>
+  <text x="580" y="456" text-anchor="middle" fill="#991b1b" font-size="10.5">"http://atacante.test/x" · "//atacante.test/x"</text>
+
+  <line x1="580" y1="470" x2="580" y2="510" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrow-red)"/>
+
+  <rect x="424" y="512" width="312" height="128" rx="8" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.8"/>
+  <text x="580" y="536" text-anchor="middle" fill="#581c87" font-size="12.5" font-weight="700">Asserts — Cero Fuga de ApiKey</text>
+  <text x="440" y="560" fill="#6b21a8" font-size="10.8">• Assert.ThrowsAsync&lt;ArgumentException&gt;</text>
+  <text x="450" y="576" fill="#6b21a8" font-size="10.5">(() =&gt; cliente.EnviarAsync(solicitud, ct))</text>
+  <text x="440" y="598" fill="#6b21a8" font-size="10.8">• Assert.Equal(0, llamadasHttp)</text>
+  <text x="440" y="619" fill="#6b21a8" font-size="10.8">• Garantiza que DefaultRequestHeaders</text>
+  <text x="450" y="634" fill="#6b21a8" font-size="10.5">.Authorization nunca sale a host externo</text>
+
+  <rect x="424" y="668" width="312" height="124" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+  <text x="580" y="692" text-anchor="middle" fill="#1e293b" font-size="12" font-weight="700">Regla de Validación</text>
+  <text x="440" y="715" fill="#334155" font-size="10.5">• Rechazar si endpoint.StartsWith("//")</text>
+  <text x="440" y="734" fill="#334155" font-size="10.5">• Rechazar si !Uri.TryCreate(endpoint,</text>
+  <text x="450" y="750" fill="#334155" font-size="10.5">UriKind.Relative, out Uri? uriRelativa)</text>
+  <text x="440" y="770" fill="#334155" font-size="10.5">• Pasar uriRelativa a HttpRequestMessage</text>
+
+  <!-- Column 3: MensajeriaBuilder & PreparadorUrlMultimediaEnvio -->
+  <rect x="780" y="106" width="352" height="708" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <rect x="780" y="106" width="352" height="44" rx="10" fill="#1e293b"/>
+  <text x="956" y="133" text-anchor="middle" fill="#ffffff" font-size="13.5" font-weight="700">C. Builder + PreparadorUrl (Redirects)</text>
+
+  <rect x="800" y="168" width="312" height="58" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="956" y="191" text-anchor="middle" fill="#1e3a8a" font-size="12" font-weight="700">MensajeriaBuilder.cs</text>
+  <text x="956" y="211" text-anchor="middle" fill="#1e40af" font-size="10.5">ConfigurePrimaryHttpMessageHandler</text>
+
+  <line x1="956" y1="226" x2="956" y2="254" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <rect x="800" y="256" width="312" height="86" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.6"/>
+  <text x="956" y="279" text-anchor="middle" fill="#78350f" font-size="12" font-weight="700">Dos HttpClients Endurecidos</text>
+  <text x="816" y="301" fill="#92400e" font-size="10.5">1) ObtencionArchivoInfobip (L652-654):</text>
+  <text x="826" y="316" fill="#92400e" font-size="10.5">AllowAutoRedirect = false</text>
+  <text x="816" y="334" fill="#92400e" font-size="10.5">2) PreparadorUrlMultimediaEnvio (L538-540):</text>
+
+  <line x1="956" y1="342" x2="956" y2="372" stroke="#b91c1c" stroke-width="1.8" marker-end="url(#arrow-red)"/>
+
+  <rect x="800" y="374" width="312" height="96" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.6"/>
+  <rect x="880" y="382" width="152" height="20" rx="4" fill="#b91c1c"/>
+  <text x="956" y="396" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700">ESPERADO: FALLA</text>
+  <text x="956" y="420" text-anchor="middle" fill="#7f1d1d" font-size="11.5" font-weight="700">HEAD en PreparadorUrl devuelve 302</text>
+  <text x="956" y="439" text-anchor="middle" fill="#991b1b" font-size="10.5">HTTP 302 Location: http://127.0.0.1/x</text>
+  <text x="956" y="457" text-anchor="middle" fill="#b91c1c" font-size="10.5" font-weight="700">IsSuccessStatusCode == false → rechaza</text>
+
+  <line x1="956" y1="470" x2="956" y2="510" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrow-red)"/>
+
+  <rect x="800" y="512" width="312" height="128" rx="8" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.8"/>
+  <text x="956" y="536" text-anchor="middle" fill="#581c87" font-size="12.5" font-weight="700">Asserts — Builder y Preparador</text>
+  <text x="816" y="560" fill="#6b21a8" font-size="10.8">• MensajeriaBuilderTest: verifica en DI</text>
+  <text x="826" y="576" fill="#6b21a8" font-size="10.5">que ambos handlers tienen</text>
+  <text x="826" y="592" fill="#6b21a8" font-size="10.5" font-weight="700">AllowAutoRedirect == false</text>
+  <text x="816" y="613" fill="#6b21a8" font-size="10.8">• PreparadorUrlMultimediaEnvioTest:</text>
+  <text x="826" y="629" fill="#6b21a8" font-size="10.5">caso "head_302" → Correcta == false</text>
+
+  <rect x="800" y="668" width="312" height="124" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+  <text x="956" y="692" text-anchor="middle" fill="#1e293b" font-size="12" font-weight="700">Integridad de Redirección</text>
+  <text x="816" y="715" fill="#334155" font-size="10.5">• PreparadorUrl nunca sigue 3xx hacia</text>
+  <text x="826" y="731" fill="#334155" font-size="10.5">http:// o IPs internas en HEAD</text>
+  <text x="816" y="751" fill="#334155" font-size="10.5">• ObtencionArchivoInfobip gestiona 3xx</text>
+  <text x="826" y="767" fill="#334155" font-size="10.5">solo bajo sus propias reglas (SVG 01)</text>
+</svg>

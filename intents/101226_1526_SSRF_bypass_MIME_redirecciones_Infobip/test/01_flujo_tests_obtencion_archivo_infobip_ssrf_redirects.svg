@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 880" width="1160" height="880" font-family="Segoe UI, Inter, Roboto, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b91c1c"/>
+    </marker>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1160" height="880" fill="#f8fafc" rx="12"/>
+
+  <!-- Header -->
+  <rect x="24" y="20" width="1112" height="64" rx="10" fill="#0f172a"/>
+  <text x="580" y="47" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="700">
+    Flujo de Tests — ObtencionArchivoInfobip: Ruta de Medios + Redirecciones Controladas (S3)
+  </text>
+  <text x="580" y="70" text-anchor="middle" fill="#cbd5e1" font-size="12.5">
+    ObtencionArchivoInfobipTest.cs · Validación AbsolutePath (/whatsapp/{v}/senders/{s}/media/{id}) y salto 302 seguro
+  </text>
+
+  <!-- Arrange -->
+  <rect x="230" y="104" width="700" height="60" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="580" y="127" text-anchor="middle" fill="#1e3a8a" font-size="13.5" font-weight="700">1. Arrange — ObtencionArchivoInfobip con HandlerPrueba y DNS mockeable</text>
+  <text x="580" y="147" text-anchor="middle" fill="#1e40af" font-size="11.5">Servidor = https://prueba.api.infobip.com · ApiKey = "api-key-prueba" · AllowAutoRedirect desactivado</text>
+
+  <line x1="580" y1="164" x2="580" y2="194" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Act -->
+  <rect x="300" y="196" width="560" height="50" rx="8" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="580" y="218" text-anchor="middle" fill="#312e81" font-size="13.5" font-weight="700">2. Act — obtencion.DescargarAsync(ubicacion, tamanoMaximoBytes, ct)</text>
+  <text x="580" y="235" text-anchor="middle" fill="#3730a3" font-size="11.5">Evalúa 2 escenarios de éxito (izquierda) y 3 escenarios de rechazo fail-fast (derecha)</text>
+
+  <!-- Horizontal split -->
+  <line x1="580" y1="246" x2="580" y2="274" stroke="#475569" stroke-width="2"/>
+  <line x1="128" y1="274" x2="1032" y2="274" stroke="#475569" stroke-width="2"/>
+
+  <line x1="128" y1="274" x2="128" y2="304" stroke="#15803d" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <line x1="354" y1="274" x2="354" y2="304" stroke="#15803d" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <line x1="580" y1="274" x2="580" y2="304" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrow-red)"/>
+  <line x1="806" y1="274" x2="806" y2="304" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrow-red)"/>
+  <line x1="1032" y1="274" x2="1032" y2="304" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrow-red)"/>
+
+  <!-- Case 1: Direct valid media URL -->
+  <rect x="28" y="306" width="200" height="128" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8" filter="url(#shadow)"/>
+  <rect x="52" y="315" width="152" height="21" rx="4" fill="#15803d"/>
+  <text x="128" y="330" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700">ESPERADO: PASA</text>
+  <text x="128" y="354" text-anchor="middle" fill="#14532d" font-size="12" font-weight="700">Caso 1: Media directa</text>
+  <text x="128" y="373" text-anchor="middle" fill="#166534" font-size="10">/whatsapp/1/senders/</text>
+  <text x="128" y="388" text-anchor="middle" fill="#166534" font-size="10">34600/media/abc123</text>
+  <text x="128" y="407" text-anchor="middle" fill="#166534" font-size="10">HTTP 200 (image/png)</text>
+  <text x="128" y="424" text-anchor="middle" fill="#15803d" font-size="10" font-weight="700">Envía Authorization: App</text>
+
+  <!-- Case 2: Controlled 302 to HTTPS public CDN -->
+  <rect x="254" y="306" width="200" height="128" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8" filter="url(#shadow)"/>
+  <rect x="278" y="315" width="152" height="21" rx="4" fill="#15803d"/>
+  <text x="354" y="330" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700">ESPERADO: PASA</text>
+  <text x="354" y="354" text-anchor="middle" fill="#14532d" font-size="12" font-weight="700">Caso 2: 302 a CDN HTTPS</text>
+  <text x="354" y="373" text-anchor="middle" fill="#166534" font-size="10">1ª resp: 302 Location:</text>
+  <text x="354" y="388" text-anchor="middle" fill="#166534" font-size="10">https://cdn.infobip.test/f</text>
+  <text x="354" y="407" text-anchor="middle" fill="#166534" font-size="10">IP pública · 2ª resp: 200</text>
+  <text x="354" y="424" text-anchor="middle" fill="#15803d" font-size="10" font-weight="700">SIN Authorization en salto</text>
+
+  <!-- Case 3: Unauthorized path on same Infobip host -->
+  <rect x="480" y="306" width="200" height="128" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.8" filter="url(#shadow)"/>
+  <rect x="504" y="315" width="152" height="21" rx="4" fill="#b91c1c"/>
+  <text x="580" y="330" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700">ESPERADO: FALLA</text>
+  <text x="580" y="354" text-anchor="middle" fill="#7f1d1d" font-size="12" font-weight="700">Caso 3: SSRF misma API</text>
+  <text x="580" y="373" text-anchor="middle" fill="#991b1b" font-size="10">/account/1/balance?.txt</text>
+  <text x="580" y="389" text-anchor="middle" fill="#991b1b" font-size="10">/media/abc123</text>
+  <text x="580" y="405" text-anchor="middle" fill="#991b1b" font-size="10">../ o %2e%2e en ruta</text>
+  <text x="580" y="424" text-anchor="middle" fill="#b91c1c" font-size="10" font-weight="700">0 llamadas HTTP hechas</text>
+
+  <!-- Case 4: Unsafe 302 redirect (http:// or private/loopback IP) -->
+  <rect x="706" y="306" width="200" height="128" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.8" filter="url(#shadow)"/>
+  <rect x="730" y="315" width="152" height="21" rx="4" fill="#b91c1c"/>
+  <text x="806" y="330" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700">ESPERADO: FALLA</text>
+  <text x="806" y="354" text-anchor="middle" fill="#7f1d1d" font-size="12" font-weight="700">Caso 4: 302 inseguro</text>
+  <text x="806" y="373" text-anchor="middle" fill="#991b1b" font-size="10">Location: http://cdn/...</text>
+  <text x="806" y="389" text-anchor="middle" fill="#991b1b" font-size="10">https://127.0.0.1/...</text>
+  <text x="806" y="405" text-anchor="middle" fill="#991b1b" font-size="10">https://169.254.169.254/</text>
+  <text x="806" y="424" text-anchor="middle" fill="#b91c1c" font-size="10" font-weight="700">No ejecuta el 2º GET</text>
+
+  <!-- Case 5: Excess redirect hops / missing Location -->
+  <rect x="932" y="306" width="200" height="128" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.8" filter="url(#shadow)"/>
+  <rect x="956" y="315" width="152" height="21" rx="4" fill="#b91c1c"/>
+  <text x="1032" y="330" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700">ESPERADO: FALLA</text>
+  <text x="1032" y="354" text-anchor="middle" fill="#7f1d1d" font-size="12" font-weight="700">Caso 5: Bucle 302</text>
+  <text x="1032" y="373" text-anchor="middle" fill="#991b1b" font-size="10">Más de 5 saltos 302</text>
+  <text x="1032" y="389" text-anchor="middle" fill="#991b1b" font-size="10">o 302 sin cabecera</text>
+  <text x="1032" y="405" text-anchor="middle" fill="#991b1b" font-size="10">Location válida</text>
+  <text x="1032" y="424" text-anchor="middle" fill="#b91c1c" font-size="10" font-weight="700">Corta al superar límite</text>
+
+  <!-- Gates -->
+  <line x1="128" y1="434" x2="128" y2="472" stroke="#15803d" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <line x1="354" y1="434" x2="354" y2="472" stroke="#15803d" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <line x1="580" y1="434" x2="580" y2="472" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrow-red)"/>
+  <line x1="806" y1="434" x2="806" y2="472" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrow-red)"/>
+  <line x1="1032" y1="434" x2="1032" y2="472" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrow-red)"/>
+
+  <!-- Gate Left (Valid) -->
+  <rect x="28" y="474" width="426" height="92" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="241" y="498" text-anchor="middle" fill="#1e3a8a" font-size="13" font-weight="700">Validación de Ruta + Manejo Controlado de Redirección</text>
+  <text x="241" y="519" text-anchor="middle" fill="#1e40af" font-size="11">1) Host/Scheme/Port == Servidor y Regex ^/whatsapp/[0-9]+/senders/[^/]+/media/[^/]+$</text>
+  <text x="241" y="537" text-anchor="middle" fill="#1e40af" font-size="11">2) Si 3xx: valida destino HTTPS + IP pública + max 5 saltos</text>
+  <text x="241" y="555" text-anchor="middle" fill="#15803d" font-size="11" font-weight="700">3) Segundo GET sin Authorization → lee stream con límite tamanoMaximoBytes</text>
+
+  <!-- Gate Right (Rejected) -->
+  <rect x="480" y="474" width="652" height="92" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="806" y="498" text-anchor="middle" fill="#78350f" font-size="13" font-weight="700">Barreras de Bloqueo SSRF (Pre-petición y Pre-redirección)</text>
+  <text x="806" y="519" text-anchor="middle" fill="#92400e" font-size="11">• Caso 3: Rechaza antes de SendAsync (detecta ruta no-media, ".." o "%2e")</text>
+  <text x="806" y="537" text-anchor="middle" fill="#92400e" font-size="11">• Caso 4: Rechaza Location no-HTTPS, localhost o IP privada/loopback/link-local (10/8, 172.16/12, 192.168/16, 169.254/16)</text>
+  <text x="806" y="555" text-anchor="middle" fill="#b91c1c" font-size="11" font-weight="700">• Caso 5: Rechaza al superar MaxRedirecciones (5) o faltar cabecera Location</text>
+
+  <!-- Arrows to Asserts -->
+  <line x1="241" y1="566" x2="241" y2="610" stroke="#15803d" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <line x1="806" y1="566" x2="806" y2="610" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrow-red)"/>
+
+  <!-- Left Asserts -->
+  <rect x="28" y="612" width="426" height="132" rx="8" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="241" y="636" text-anchor="middle" fill="#581c87" font-size="13" font-weight="700">3A. Asserts — Descarga Exitosa (Casos 1 y 2)</text>
+  <text x="48" y="660" fill="#6b21a8" font-size="11">• Assert.Equal(bytesEsperados, resultado.Contenido)</text>
+  <text x="48" y="680" fill="#6b21a8" font-size="11">• Caso 1: 1 llamada HTTP con Authorization = "App api-key-prueba"</text>
+  <text x="48" y="700" fill="#6b21a8" font-size="11">• Caso 2: 2 llamadas HTTP; 1ª CON Authorization, 2ª (CDN) con</text>
+  <text x="58" y="718" fill="#6b21a8" font-size="11" font-weight="700">request.Headers.Authorization == null</text>
+  <text x="48" y="735" fill="#6b21a8" font-size="11">• Tests de tamaño excedido actualizados a /whatsapp/1/senders/.../media/...</text>
+
+  <!-- Right Asserts -->
+  <rect x="480" y="612" width="652" height="132" rx="8" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="806" y="636" text-anchor="middle" fill="#581c87" font-size="13" font-weight="700">3B. Asserts — Bloqueo Seguro (Casos 3, 4 y 5)</text>
+  <text x="500" y="660" fill="#6b21a8" font-size="11">• Assert.ThrowsAsync&lt;InvalidOperationException&gt;(() =&gt; obtencion.DescargarAsync(...))</text>
+  <text x="500" y="681" fill="#6b21a8" font-size="11">• Caso 3 (ruta fuera de /whatsapp/.../media/ o traversal): Assert.Equal(0, llamadasHttp)</text>
+  <text x="500" y="702" fill="#6b21a8" font-size="11">• Caso 4 (302 a http:// o 127.0.0.1 / 169.254.169.254): Assert.Equal(1, llamadasHttp) — nunca contacta destino</text>
+  <text x="500" y="723" fill="#6b21a8" font-size="11">• Caso 5 (bucle 302): Assert.Equal(6, llamadasHttp) (1 inicial + 5 saltos máx) → aborta</text>
+
+  <!-- Footer Note -->
+  <rect x="180" y="782" width="800" height="64" rx="8" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5"/>
+  <text x="580" y="806" text-anchor="middle" fill="#1e293b" font-size="12.5" font-weight="700">4. Verificación de Integración (IntegracionMediosInfobipTest.cs)</text>
+  <text x="580" y="827" text-anchor="middle" fill="#334155" font-size="11">UrlMedia(archivo) actualizada a https://api.infobip.test/whatsapp/1/senders/{cuenta}/media/{archivo}</text>
+  <text x="580" y="841" text-anchor="middle" fill="#334155" font-size="10.5">confirmando que toda la suite E2E de medios sigue pasando con la validación estricta de ruta</text>
+</svg>
