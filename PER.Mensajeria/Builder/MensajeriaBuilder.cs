@@ -536,8 +536,12 @@ public class MensajeriaBuilder : IMensajeriaBuilder
 
         AgregarSiNoExisteSingleton<IPreparadorUrlMultimediaEnvio, PreparadorUrlMultimediaEnvio>();
         servicios.AddHttpClient(
-            PreparadorUrlMultimediaEnvio.NombreClienteHttp,
-            cliente => cliente.Timeout = PreparadorUrlMultimediaEnvio.TiempoMaximoVerificacion);
+                PreparadorUrlMultimediaEnvio.NombreClienteHttp,
+                cliente => cliente.Timeout = PreparadorUrlMultimediaEnvio.TiempoMaximoVerificacion)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false
+            });
         AgregarSiNoExisteScoped<IOrquestarMensajeContextoAplicacion, OrquestarMensajeContextoAplicacion>();
         AgregarSiNoExisteScoped<IPrepararArchivosMensajeAplicacion, PrepararArchivosMensajeAplicacion>();
         AgregarSiNoExisteScoped<IRegistrarContextoIAAplicacion, RegistrarContextoIAAplicacion>();
@@ -651,6 +655,10 @@ public class MensajeriaBuilder : IMensajeriaBuilder
 
         servicios
             .AddHttpClient<TImplementacion>()
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false
+            })
             .RedactLoggedHeaders(["Authorization"]);
         servicios.AddTransient<IObtencionArchivoCanal>(
             proveedor => proveedor.GetRequiredService<TImplementacion>());

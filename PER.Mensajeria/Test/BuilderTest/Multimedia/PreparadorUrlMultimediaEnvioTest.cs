@@ -51,6 +51,7 @@ public class PreparadorUrlMultimediaEnvioTest
     [InlineData("caducada")]
     [InlineData("demasiado_grande")]
     [InlineData("head_404")]
+    [InlineData("head_302")]
     public async Task PrepararUrl_Invalida(string caso)
     {
         ProveedorUrlPrueba proveedor = new(_ => caso switch
@@ -65,8 +66,18 @@ public class PreparadorUrlMultimediaEnvioTest
                 tamanoBytes: PreparadorUrlMultimediaEnvio.LimiteBytesImagen + 1),
             _ => UrlMultimedia.Correcta(UrlValida)
         });
-        FactoriaHttpPrueba http = new(_ => new HttpResponseMessage(
-            caso == "head_404" ? HttpStatusCode.NotFound : HttpStatusCode.OK));
+        FactoriaHttpPrueba http = new(_ => caso switch
+        {
+            "head_404" => new HttpResponseMessage(HttpStatusCode.NotFound),
+            "head_302" => new HttpResponseMessage(HttpStatusCode.Found)
+            {
+                Headers =
+                {
+                    Location = new Uri("http://127.0.0.1/interno")
+                }
+            },
+            _ => new HttpResponseMessage(HttpStatusCode.OK)
+        });
         PreparadorUrlMultimediaEnvio preparador = CrearPreparador(proveedor, http);
         DTOEnvioMensajePendiente mensaje = CrearMensajeImagen();
 
@@ -77,7 +88,7 @@ public class PreparadorUrlMultimediaEnvioTest
         Assert.False(resultado.Correcta);
         Assert.False(string.IsNullOrWhiteSpace(resultado.Error));
         Assert.Equal("clave-original", mensaje.Mensaje.Archivos[0].UbicacionArchivo);
-        Assert.Equal(caso == "head_404" ? 1 : 0, http.Llamadas);
+        Assert.Equal(caso is "head_404" or "head_302" ? 1 : 0, http.Llamadas);
     }
 
     [Fact]
