@@ -53,6 +53,42 @@ namespace PER.Comandos.LineaComandos.Cola.Resultados
             };
         }
 
+        private static string CrearRutaRelativa(long comandoId, PayloadResultadoComando payload)
+        {
+            string tipo = ValidarYSanitizarSegmento(payload.Tipo);
+            string version = $"v{payload.Version}";
+            string archivo = $"{comandoId}.{Guid.NewGuid():N}.payload";
+
+            return $"{tipo}/{version}/{archivo}";
+        }
+
+        private static string ValidarYSanitizarSegmento(string? valor)
+        {
+            if (string.IsNullOrWhiteSpace(valor))
+                return "resultado";
+
+            string recortado = valor.Trim();
+
+            if (recortado is "." or ".."
+                || recortado.Contains("..", StringComparison.Ordinal)
+                || recortado.Contains('/', StringComparison.Ordinal)
+                || recortado.Contains('\\', StringComparison.Ordinal)
+                || recortado.StartsWith('.')
+                || recortado.EndsWith('.'))
+            {
+                throw new InvalidOperationException(
+                    "El tipo del payload de resultado contiene caracteres o segmentos de ruta no permitidos.");
+            }
+
+            char[] caracteres = recortado
+                .Select(c => char.IsLetterOrDigit(c) || c == '_' || c == '-' || c == '.' ? c : '_')
+                .ToArray();
+
+            string segmento = new string(caracteres);
+
+            return string.IsNullOrWhiteSpace(segmento) ? "resultado" : segmento;
+        }
+
         public async Task<string?> LeerContenidoAsync(
             PayloadResultadoComando payload,
             CancellationToken token = default)
@@ -76,32 +112,37 @@ namespace PER.Comandos.LineaComandos.Cola.Resultados
             if (string.IsNullOrWhiteSpace(_opciones.RutaBase))
                 throw new InvalidOperationException("Debe configurar la ruta base de resultados de comandos para payloads mayores a 256KB.");
 
-            return _opciones.RutaBase;
-        }
-
-        private static string CrearRutaRelativa(long comandoId, PayloadResultadoComando payload)
-        {
-            string tipo = SanitizarSegmento(payload.Tipo);
-            string version = $"v{payload.Version}";
-            string archivo = $"{comandoId}.{Guid.NewGuid():N}.payload";
-
-            return $"{tipo}/{version}/{archivo}";
+            return Path.GetFullPath(_opciones.RutaBase);
         }
 
         private static string CrearRutaCompleta(string rutaBase, string rutaRelativa)
         {
-            return Path.Combine(rutaBase, rutaRelativa.Replace('/', Path.DirectorySeparatorChar));
-        }
+            if (string.IsNullOrWhiteSpace(rutaRelativa))
+                throw new InvalidOperationException("La ruta del payload de resultado no puede estar vacía.");
 
-        private static string SanitizarSegmento(string valor)
-        {
-            char[] caracteres = valor
-                .Select(c => char.IsLetterOrDigit(c) || c == '_' || c == '-' || c == '.' ? c : '_')
-                .ToArray();
+            string relativaNormalizada = rutaRelativa
+                .Replace('\\', Path.DirectorySeparatorChar)
+                .Replace('/', Path.DirectorySeparatorChar);
 
-            string segmento = new string(caracteres);
+            if (Path.IsPathRooted(relativaNormalizada))
+                throw new InvalidOperationException(
+                    "La ruta del payload de resultado debe ser relativa a la ruta base configurada.");
 
-            return string.IsNullOrWhiteSpace(segmento) ? "resultado" : segmento;
+            string rutaBaseCanonica = Path.GetFullPath(rutaBase);
+            string prefijoBase = rutaBaseCanonica.EndsWith(Path.DirectorySeparatorChar)
+                ? rutaBaseCanonica
+                : rutaBaseCanonica + Path.DirectorySeparatorChar;
+
+            string rutaCompleta = Path.GetFullPath(Path.Combine(rutaBaseCanonica, relativaNormalizada));
+            StringComparison comparacion = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+
+            if (!rutaCompleta.StartsWith(prefijoBase, comparacion))
+                throw new InvalidOperationException(
+                    "La ruta del payload de resultado queda fuera de la ruta base configurada.");
+
+            return rutaCompleta;
         }
     }
 }

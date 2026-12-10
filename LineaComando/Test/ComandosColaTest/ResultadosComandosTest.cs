@@ -124,5 +124,62 @@ namespace ComandosColaTest
 
             Assert.Null(resultado);
         }
+
+        [Fact]
+        public async Task ObtenerResultadoAsync_RutaPayloadConPathTraversal_DebeFallarSinDeserializar()
+        {
+            string carpetaPadre = Path.Combine(Path.GetTempPath(), $"linea_comando_resultados_traversal_{Guid.NewGuid():N}");
+            string rutaBase = Path.Combine(carpetaPadre, "base");
+
+            try
+            {
+                Directory.CreateDirectory(rutaBase);
+                string rutaSecretoExterno = Path.Combine(carpetaPadre, "secreto.txt");
+                await File.WriteAllTextAsync(rutaSecretoExterno, "DATOS_SENSIBLES");
+
+                Mock<IAlmacenColaComandos> almacen = new Mock<IAlmacenColaComandos>();
+                Mock<IProcesadorResultadoComando> procesadorMock = new Mock<IProcesadorResultadoComando>();
+                procesadorMock.SetupGet(p => p.Tipo).Returns("texto");
+                procesadorMock.SetupGet(p => p.Version).Returns(1);
+                procesadorMock.SetupGet(p => p.Formato).Returns("text/plain");
+
+                RegistroProcesadoresSerializacionResultadosComando registroProcesadoresSerializacionResultados = new();
+                registroProcesadoresSerializacionResultados.Registrar("resultado_texto", procesadorMock.Object);
+
+                almacen
+                    .Setup(a => a.ObtenerResultadoPersistidoAsync(10, It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(new ResultadoComandoPersistido
+                    {
+                        ComandoId = 10,
+                        Estado = "completado",
+                        Duracion = TimeSpan.FromMilliseconds(20),
+                        PayloadResultado = new PayloadResultadoComando
+                        {
+                            Tipo = "texto",
+                            Version = 1,
+                            Formato = "text/plain",
+                            RutaPayload = "../secreto.txt"
+                        }
+                    });
+
+                AlmacenamientoPayloadResultadoComando almacenamientoPayload = new AlmacenamientoPayloadResultadoComando(
+                    new OpcionesResultadosComandos { RutaBase = rutaBase });
+                ResultadosComandos resultados = new ResultadosComandos(
+                    almacen.Object,
+                    registroProcesadoresSerializacionResultados,
+                    almacenamientoPayload);
+
+                await Assert.ThrowsAsync<InvalidOperationException>(() => resultados.ObtenerResultadoAsync(10));
+
+                procesadorMock.Verify(
+                    p => p.DeserializarAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+                    Times.Never);
+            }
+            finally
+            {
+                if (Directory.Exists(carpetaPadre))
+                    Directory.Delete(carpetaPadre, true);
+            }
+        }
     }
 }
