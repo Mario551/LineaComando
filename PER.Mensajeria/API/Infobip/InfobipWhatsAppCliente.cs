@@ -37,11 +37,34 @@ public class InfobipWhatsAppCliente : IInfobipWhatsAppCliente
 
         string endpoint = solicitud.Endpoint.Trim();
         if (endpoint.StartsWith("//", StringComparison.Ordinal)
+            || endpoint.Contains('\\', StringComparison.Ordinal)
+            || endpoint.Any(char.IsControl)
             || !Uri.TryCreate(endpoint, UriKind.Relative, out Uri? uriRelativa))
         {
             throw new ArgumentException(
                 "El endpoint de Infobip debe ser una URI relativa.",
                 nameof(solicitud));
+        }
+
+        if (httpClient.BaseAddress is Uri baseAddress)
+        {
+            Uri uriDestino = new(baseAddress, uriRelativa);
+            if (!uriDestino.IsAbsoluteUri
+                || !string.Equals(
+                    uriDestino.Scheme,
+                    baseAddress.Scheme,
+                    StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(
+                    uriDestino.Host,
+                    baseAddress.Host,
+                    StringComparison.OrdinalIgnoreCase)
+                || uriDestino.Port != baseAddress.Port
+                || !string.IsNullOrEmpty(uriDestino.UserInfo))
+            {
+                throw new ArgumentException(
+                    "El endpoint de Infobip debe ser una URI relativa al servidor configurado.",
+                    nameof(solicitud));
+            }
         }
 
         using HttpRequestMessage peticion = new(

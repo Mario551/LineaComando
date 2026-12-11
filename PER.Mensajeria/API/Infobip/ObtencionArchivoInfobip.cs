@@ -91,9 +91,12 @@ public class ObtencionArchivoInfobip : IObtencionArchivoCanal
                         "Se supero el limite de redirecciones al descargar el archivo de Infobip.");
                 }
 
+                Uri? location = respuesta.Headers.Location;
+                respuesta.Dispose();
+
                 uriActual = await ValidarYResolverRedireccionAsync(
                     uriActual,
-                    respuesta.Headers.Location,
+                    location,
                     cancellationToken);
                 enviarAutorizacion = false; // Nunca reenviar la ApiKey al CDN
                 continue;
@@ -129,6 +132,12 @@ public class ObtencionArchivoInfobip : IObtencionArchivoCanal
 
     private static void ValidarRutaMediaWhatsApp(string ubicacion, Uri uri)
     {
+        if (!string.IsNullOrEmpty(uri.UserInfo))
+        {
+            throw new InvalidOperationException(
+                "La ubicacion del archivo de Infobip no debe incluir credenciales.");
+        }
+
         if (ContieneRutaSospechosa(ubicacion) || ContieneRutaSospechosa(uri.AbsolutePath))
         {
             throw new InvalidOperationException(
@@ -159,6 +168,9 @@ public class ObtencionArchivoInfobip : IObtencionArchivoCanal
         // tambien se inspecciona la ubicacion original sin normalizar.
         return valor.Contains("..", StringComparison.Ordinal)
             || valor.Contains("%2e", StringComparison.OrdinalIgnoreCase)
+            || valor.Contains("%2f", StringComparison.OrdinalIgnoreCase)
+            || valor.Contains("%5c", StringComparison.OrdinalIgnoreCase)
+            || valor.Contains("%25", StringComparison.OrdinalIgnoreCase)
             || valor.Contains('\\');
     }
 
@@ -198,9 +210,7 @@ public class ObtencionArchivoInfobip : IObtencionArchivoCanal
                 "La redireccion de Infobip no incluye un host valido.");
         }
 
-        if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
-            || host.EndsWith(".local", StringComparison.OrdinalIgnoreCase)
-            || host.EndsWith(".internal", StringComparison.OrdinalIgnoreCase))
+        if (EsHostnameInterno(host))
         {
             throw new InvalidOperationException(
                 $"La redireccion de Infobip apunta a un host interno '{host}'.");
@@ -237,7 +247,20 @@ public class ObtencionArchivoInfobip : IObtencionArchivoCanal
         return destino;
     }
 
-    private static bool EsIpPublica(IPAddress direccion)
+    public static bool EsHostnameInterno(string host)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+
+        host = host.Trim().TrimEnd('.');
+
+        return string.IsNullOrEmpty(host)
+            || host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".local", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".internal", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static bool EsIpPublica(IPAddress direccion)
     {
         ArgumentNullException.ThrowIfNull(direccion);
 
@@ -261,22 +284,23 @@ public class ObtencionArchivoInfobip : IObtencionArchivoCanal
             return false;
         }
 
-        byte[] bytes = direccion.GetAddressBytes();
-        uint valor = ((uint)bytes[0] << 24)
-            | ((uint)bytes[1] << 16)
-            | ((uint)bytes[2] << 8)
-            | (uint)bytes[3];
+        byte[] b = direccion.GetAddressBytes();
 
         return !(
-            (valor & 0xFF000000u) == 0x00000000u      // 0.0.0.0/8 (no especificadas)
-            || (valor & 0xFF000000u) == 0x0A000000u   // 10.0.0.0/8 (RFC1918)
-            || (valor & 0xFF000000u) == 0x7F000000u   // 127.0.0.0/8 (loopback)
-            || (valor & 0xFFFF0000u) == 0xA9FE0000u   // 169.254.0.0/16 (link-local / metadatos)
-            || (valor & 0xFFF00000u) == 0xAC100000u   // 172.16.0.0/12 (RFC1918)
-            || (valor & 0xFFFF0000u) == 0xC0A80000u   // 192.168.0.0/16 (RFC1918)
-            || (valor & 0xFFC00000u) == 0x64400000u   // 100.64.0.0/10 (CGNAT)
-            || (valor & 0xF0000000u) == 0xE0000000u   // 224.0.0.0/4 (multicast)
-            || (valor & 0xF0000000u) == 0xF0000000u); // 240.0.0.0/4 (reservadas y broadcast)
+            b[0] == 0                                             // 0.0.0.0/8 (no especificadas)
+            || b[0] == 10                                         // 10.0.0.0/8 (RFC1918)
+            || (b[0] == 100 && b[1] >= 64 && b[1] <= 127)         // 100.64.0.0/10 (CGNAT)
+            || b[0] == 127                                        // 127.0.0.0/8 (loopback)
+            || (b[0] == 169 && b[1] == 254)                       // 169.254.0.0/16 (link-local)
+            || (b[0] == 172 && b[1] >= 16 && b[1] <= 31)          // 172.16.0.0/12 (RFC1918)
+            || (b[0] == 192 && b[1] == 0 && b[2] == 0)            // 192.0.0.0/24 (IETF)
+            || (b[0] == 192 && b[1] == 0 && b[2] == 2)            // 192.0.2.0/24 (documentacion)
+            || (b[0] == 192 && b[1] == 88 && b[2] == 99)          // 192.88.99.0/24 (6to4 relay)
+            || (b[0] == 192 && b[1] == 168)                       // 192.168.0.0/16 (RFC1918)
+            || (b[0] == 198 && (b[1] == 18 || b[1] == 19))        // 198.18.0.0/15 (benchmarking)
+            || (b[0] == 198 && b[1] == 51 && b[2] == 100)         // 198.51.100.0/24 (documentacion)
+            || (b[0] == 203 && b[1] == 0 && b[2] == 113)          // 203.0.113.0/24 (documentacion)
+            || b[0] >= 224);                                      // 224.0.0.0/4 y 240.0.0.0/4
     }
 
     private static bool EsIpv6Publica(IPAddress direccion)
@@ -285,33 +309,29 @@ public class ObtencionArchivoInfobip : IObtencionArchivoCanal
             || direccion.Equals(IPAddress.IPv6Any)   // :: (no especificada)
             || direccion.IsIPv6LinkLocal             // fe80::/10
             || direccion.IsIPv6SiteLocal             // fec0::/10
-            || direccion.IsIPv6UniqueLocal           // fc00::/7
             || direccion.IsIPv6Multicast             // ff00::/8
             || direccion.IsIPv6Teredo)               // 2001::/32
         {
             return false;
         }
 
-        byte[] bytes = direccion.GetAddressBytes();
+        byte[] b = direccion.GetAddressBytes();
 
-        // 64:ff9b::/96 (prefijo NAT64 well-known)
-        if (bytes[0] == 0x00
-            && bytes[1] == 0x64
-            && bytes[2] == 0xFF
-            && bytes[3] == 0x9B)
+        // Allowlist estricta: solo se admite Global Unicast 2000::/3.
+        if ((b[0] & 0xE0) != 0x20)
         {
-            for (int indice = 4; indice < 12; indice++)
-            {
-                if (bytes[indice] != 0x00)
-                {
-                    return true;
-                }
-            }
-
             return false;
         }
 
-        return true;
+        bool esTeredo = b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x00 && b[3] == 0x00;
+        bool esBenchmarking = b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x00 && b[3] == 0x02
+            && b[4] == 0x00 && b[5] == 0x00;
+        bool esOrchid = b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x00
+            && ((b[3] & 0xF0) == 0x10 || (b[3] & 0xF0) == 0x20);
+        bool esDocumentacion = b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x0D && b[3] == 0xB8;
+        bool esSeisACuatro = b[0] == 0x20 && b[1] == 0x02;
+
+        return !(esTeredo || esBenchmarking || esOrchid || esDocumentacion || esSeisACuatro);
     }
 
     private static async Task<byte[]> LeerContenidoAsync(

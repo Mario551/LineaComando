@@ -738,6 +738,53 @@ public class MensajeriaBuilderTest
     }
 
     [Fact]
+    public async Task AgregarWorkerMensajeriaInfobip_DebeConfigurarProteccionRedireccionesYDnsRebinding()
+    {
+        ServiceCollection servicios = new();
+        servicios.AddLogging();
+        servicios.AgregarMensajeria(builder =>
+            builder.AgregarWorkerMensajeriaInfobip(
+                new Uri("https://api.infobip.com"),
+                "api-key-prueba"));
+
+        using ServiceProvider proveedor = servicios.BuildServiceProvider();
+        IHttpMessageHandlerFactory factoriaHandler =
+            proveedor.GetRequiredService<IHttpMessageHandlerFactory>();
+        IHttpClientFactory factoriaCliente =
+            proveedor.GetRequiredService<IHttpClientFactory>();
+
+        using HttpMessageHandler handlerInfobip =
+            factoriaHandler.CreateHandler(nameof(IInfobipWhatsAppCliente));
+        HttpMessageHandler? actualInfobip = handlerInfobip;
+        while (actualInfobip is DelegatingHandler delegatingInfobip)
+        {
+            actualInfobip = delegatingInfobip.InnerHandler;
+        }
+
+        SocketsHttpHandler primarioInfobip = Assert.IsType<SocketsHttpHandler>(actualInfobip);
+        Assert.False(primarioInfobip.AllowAutoRedirect);
+
+        using HttpMessageHandler handlerObtencion =
+            factoriaHandler.CreateHandler(typeof(ObtencionArchivoInfobip).Name);
+        HttpMessageHandler? actualObtencion = handlerObtencion;
+        while (actualObtencion is DelegatingHandler delegatingObtencion)
+        {
+            actualObtencion = delegatingObtencion.InnerHandler;
+        }
+
+        SocketsHttpHandler primarioObtencion = Assert.IsType<SocketsHttpHandler>(actualObtencion);
+        Assert.False(primarioObtencion.AllowAutoRedirect);
+        Assert.NotNull(primarioObtencion.ConnectCallback);
+
+        using HttpClient clienteObtencion =
+            factoriaCliente.CreateClient(typeof(ObtencionArchivoInfobip).Name);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            clienteObtencion.GetAsync("https://127.0.0.1:1/test"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            clienteObtencion.GetAsync("https://localhost:1/test"));
+    }
+
+    [Fact]
     public void AgregarMensajeria_DebeRegistrarCiclosDeVidaDelOrquestador()
     {
         ServiceCollection servicios = new();
