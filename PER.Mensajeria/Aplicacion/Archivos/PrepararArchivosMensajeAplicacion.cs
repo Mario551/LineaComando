@@ -125,11 +125,31 @@ public class PrepararArchivosMensajeAplicacion : IPrepararArchivosMensajeAplicac
             return;
         }
 
-        string tipoContenido = await ResolverTipoContenidoAsync(
-            idArchivoMensaje,
+        string? tipoContenido = await ResolverTipoContenidoAsync(
             tipoDeducido,
             contenido.TipoContenido,
             cancellationToken);
+
+        if (tipoContenido is null)
+        {
+            string errorTipoContenido =
+                $"El tipo de contenido real '{contenido.TipoContenido}' del archivo no esta permitido en el catalogo.";
+
+            await MarcarFallidoAsync(
+                idArchivoMensaje,
+                intentos,
+                errorTipoContenido,
+                fechaPreparacion,
+                cancellationToken);
+
+            archivo.EstadoPreparacion = EstadoPreparacionArchivoConstante.Fallido;
+            archivo.Contenido = null;
+            logger.LogWarning(
+                "El tipo de contenido real '{TipoReal}' del archivo {IDArchivoMensaje} no esta permitido en el catalogo.",
+                contenido.TipoContenido,
+                idArchivoMensaje);
+            return;
+        }
 
         if (almacenamiento is null)
         {
@@ -312,8 +332,7 @@ public class PrepararArchivosMensajeAplicacion : IPrepararArchivosMensajeAplicac
         return (configuracion.MaximoIntentos, null, error);
     }
 
-    private async Task<string> ResolverTipoContenidoAsync(
-        long idArchivoMensaje,
+    private async Task<string?> ResolverTipoContenidoAsync(
         string tipoDeducido,
         string? tipoReal,
         CancellationToken cancellationToken)
@@ -323,19 +342,7 @@ public class PrepararArchivosMensajeAplicacion : IPrepararArchivosMensajeAplicac
             return tipoDeducido;
         }
 
-        string? tipoCatalogo = await ObtenerTipoContenidoCatalogoAsync(tipoReal, cancellationToken);
-        if (tipoCatalogo is not null)
-        {
-            return tipoCatalogo;
-        }
-
-        logger.LogWarning(
-            "El tipo de contenido real '{TipoReal}' del archivo {IDArchivoMensaje} no esta en el catalogo; se conserva el tipo deducido '{TipoDeducido}'.",
-            tipoReal,
-            idArchivoMensaje,
-            tipoDeducido);
-
-        return tipoDeducido;
+        return await ObtenerTipoContenidoCatalogoAsync(tipoReal, cancellationToken);
     }
 
     private async Task<string?> ObtenerTipoContenidoCatalogoAsync(
