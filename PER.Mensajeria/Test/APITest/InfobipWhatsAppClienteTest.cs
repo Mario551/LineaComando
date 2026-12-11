@@ -212,15 +212,35 @@ public class InfobipWhatsAppClienteTest
         ConfiguracionClienteInfobip configuracion = new(
             new Uri("http://localhost:5000"),
             "api-key-prueba");
+        List<string> variablesConsultadas = [];
 
-        configuracion.Validar(clave =>
-            string.Equals(clave, variable, StringComparison.Ordinal) ? valor : null);
+        Exception? excepcionHttp = Record.Exception(() =>
+            configuracion.Validar(clave =>
+            {
+                variablesConsultadas.Add(clave);
+                return string.Equals(clave, variable, StringComparison.Ordinal) ? valor : null;
+            }));
+
+        Assert.Null(excepcionHttp);
+        string[] esperadas = variable == "ASPNETCORE_ENVIRONMENT"
+            ? ["ASPNETCORE_ENVIRONMENT"]
+            : ["ASPNETCORE_ENVIRONMENT", "DOTNET_ENVIRONMENT"];
+        Assert.Equal(esperadas, variablesConsultadas);
 
         ConfiguracionClienteInfobip configuracionHttps = new(
             new Uri("https://prueba.api.infobip.com"),
             "api-key-prueba");
+        int consultasHttps = 0;
 
-        configuracionHttps.Validar(_ => "Production");
+        Exception? excepcionHttps = Record.Exception(() =>
+            configuracionHttps.Validar(_ =>
+            {
+                consultasHttps++;
+                return "Production";
+            }));
+
+        Assert.Null(excepcionHttps);
+        Assert.Equal(0, consultasHttps);
     }
 
     [Theory]
