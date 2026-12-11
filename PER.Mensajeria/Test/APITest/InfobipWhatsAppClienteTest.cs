@@ -248,6 +248,32 @@ public class InfobipWhatsAppClienteTest
         Assert.Equal(0, llamadas);
     }
 
+    [Theory]
+    [InlineData("/\\atacante.test/robar")]
+    [InlineData("\\/atacante.test/robar")]
+    [InlineData("\\\\atacante.test/robar")]
+    [InlineData("/whatsapp/1/message/text\r\nX-Injected: 1")]
+    public async Task EnviarAsync_EndpointConBackslashOControl_DebeFallarSinEnviarHttp(string endpoint)
+    {
+        int llamadas = 0;
+        HttpMessageHandler handler = new HandlerPrueba((_, _) =>
+        {
+            Interlocked.Increment(ref llamadas);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        });
+        InfobipWhatsAppCliente cliente = CrearCliente(handler);
+        DTOInfobipSolicitudEnvio solicitud = new()
+        {
+            Endpoint = endpoint,
+            CuerpoJson = "{\"from\":\"573213155912\"}"
+        };
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            cliente.EnviarAsync(solicitud, CancellationToken.None));
+
+        Assert.Equal(0, llamadas);
+    }
+
     private static InfobipWhatsAppCliente CrearCliente(HttpMessageHandler handler)
     {
         ConfiguracionClienteInfobip configuracion = new(
