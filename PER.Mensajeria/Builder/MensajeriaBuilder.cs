@@ -1,4 +1,7 @@
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using System.Runtime.ExceptionServices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
@@ -493,6 +496,11 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         {
             servicios
                 .AddHttpClient<IInfobipWhatsAppCliente, InfobipWhatsAppCliente>()
+                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+                {
+                    AllowAutoRedirect = false,
+                    PooledConnectionLifetime = TimeSpan.FromMinutes(2)
+                })
                 .RedactLoggedHeaders(["Authorization"]);
         }
 
@@ -540,7 +548,8 @@ public class MensajeriaBuilder : IMensajeriaBuilder
                 cliente => cliente.Timeout = PreparadorUrlMultimediaEnvio.TiempoMaximoVerificacion)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
             {
-                AllowAutoRedirect = false
+                AllowAutoRedirect = false,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(2)
             });
         AgregarSiNoExisteScoped<IOrquestarMensajeContextoAplicacion, OrquestarMensajeContextoAplicacion>();
         AgregarSiNoExisteScoped<IPrepararArchivosMensajeAplicacion, PrepararArchivosMensajeAplicacion>();
@@ -655,13 +664,88 @@ public class MensajeriaBuilder : IMensajeriaBuilder
 
         servicios
             .AddHttpClient<TImplementacion>()
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            .ConfigurePrimaryHttpMessageHandler(proveedor =>
             {
-                AllowAutoRedirect = false
+                string? hostConfigurado = proveedor
+                    .GetService<ConfiguracionClienteInfobip>()
+                    ?.Servidor.DnsSafeHost;
+
+                return new SocketsHttpHandler
+                {
+                    AllowAutoRedirect = false,
+                    PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+                    ConnectCallback = (contexto, cancellationToken) =>
+                        ConectarValidandoIpPublicaAsync(contexto, hostConfigurado, cancellationToken)
+                };
             })
+            .AddHttpMessageHandler(() => new ManejadorErrorValidacionConexionHttp())
             .RedactLoggedHeaders(["Authorization"]);
         servicios.AddTransient<IObtencionArchivoCanal>(
             proveedor => proveedor.GetRequiredService<TImplementacion>());
+    }
+
+    private static async ValueTask<Stream> ConectarValidandoIpPublicaAsync(
+        SocketsHttpConnectionContext contexto,
+        string? hostConfigurado,
+        CancellationToken cancellationToken)
+    {
+        string host = contexto.DnsEndPoint.Host.Trim().TrimEnd('.');
+        bool esHostConfigurado = !string.IsNullOrWhiteSpace(hostConfigurado)
+            && string.Equals(
+                host,
+                hostConfigurado.Trim().TrimEnd('.'),
+                StringComparison.OrdinalIgnoreCase);
+
+        if (!esHostConfigurado && ObtencionArchivoInfobip.EsHostnameInterno(host))
+        {
+            throw new InvalidOperationException(
+                $"El host destino '{host}' no esta permitido.");
+        }
+
+        IPAddress[] direcciones;
+        if (IPAddress.TryParse(host, out IPAddress? ipLiteral))
+        {
+            direcciones = [ipLiteral];
+        }
+        else
+        {
+            direcciones = await Dns.GetHostAddressesAsync(
+                contexto.DnsEndPoint.Host,
+                cancellationToken);
+        }
+
+        if (direcciones.Length == 0)
+        {
+            throw new InvalidOperationException(
+                $"El host destino '{host}' no resolvio a ninguna direccion IP.");
+        }
+
+        if (!esHostConfigurado)
+        {
+            foreach (IPAddress direccion in direcciones)
+            {
+                if (!ObtencionArchivoInfobip.EsIpPublica(direccion))
+                {
+                    throw new InvalidOperationException(
+                        $"La direccion IP '{direccion}' del host destino '{host}' no es publica.");
+                }
+            }
+        }
+
+        Socket socket = new(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+        try
+        {
+            await socket.ConnectAsync(
+                direcciones,
+                contexto.DnsEndPoint.Port,
+                cancellationToken);
+            return new NetworkStream(socket, ownsSocket: true);
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
     }
 
     private void VerificarAlmacenamientoNoRegistrado()
@@ -810,5 +894,24 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         };
 
         return builder.ConnectionString;
+    }
+}
+
+internal sealed class ManejadorErrorValidacionConexionHttp : DelegatingHandler
+{
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await base.SendAsync(request, cancellationToken);
+        }
+        catch (HttpRequestException excepcion)
+            when (excepcion.InnerException is InvalidOperationException errorValidacion)
+        {
+            ExceptionDispatchInfo.Capture(errorValidacion).Throw();
+            throw;
+        }
     }
 }
