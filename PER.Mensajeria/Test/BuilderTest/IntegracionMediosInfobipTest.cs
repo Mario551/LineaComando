@@ -1533,7 +1533,7 @@ public class IntegracionMediosInfobipTest
 
         public string UrlMedia(string archivo)
         {
-            return $"https://api.infobip.test/whatsapp/1/media/{archivo}";
+            return $"https://api.infobip.test/whatsapp/1/senders/{Cuenta}/media/{archivo}";
         }
 
         public string RutaAlmacenada(string ubicacion)

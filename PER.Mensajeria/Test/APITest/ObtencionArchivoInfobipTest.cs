@@ -64,7 +64,7 @@ public class ObtencionArchivoInfobipTest
 
         InvalidOperationException excepcion = await Assert.ThrowsAsync<InvalidOperationException>(
             () => obtencion.DescargarAsync(
-                $"{ServidorInfobip}/media/abc123",
+                $"{ServidorInfobip}/whatsapp/1/senders/34600/media/abc123",
                 tamanoMaximoBytes: 5,
                 CancellationToken.None));
 
@@ -83,15 +83,181 @@ public class ObtencionArchivoInfobipTest
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             obtencion.DescargarAsync(
-                $"{ServidorInfobip}/media/abc123",
+                $"{ServidorInfobip}/whatsapp/1/senders/34600/media/abc123",
                 tamanoMaximoBytes: 5,
                 CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("/account/1/balance?.txt")]
+    [InlineData("/media/abc123")]
+    [InlineData("/whatsapp/1/senders/34600/media/../../account/1/balance")]
+    [InlineData("/whatsapp/1/senders/34600/media/%2e%2e/%2e%2e/account/1/balance")]
+    [InlineData("/whatsapp/1/senders/34600/media/..\\..\\account")]
+    public async Task ObtencionInfobip_RutaFueraDeMediaWhatsApp_DebeFallarSinLlamarHttp(string ruta)
+    {
+        int llamadas = 0;
+        HttpMessageHandler handler = new HandlerPrueba((_, _) =>
+        {
+            llamadas++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent([1, 2, 3])
+            });
+        });
+        ObtencionArchivoInfobip obtencion = CrearObtencion(handler);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            obtencion.DescargarAsync(
+                $"{ServidorInfobip}{ruta}",
+                tamanoMaximoBytes: 1024,
+                CancellationToken.None));
+
+        Assert.Equal(0, llamadas);
+    }
+
+    [Fact]
+    public async Task ObtencionInfobip_Redireccion302ACdnHttpsPublico_DebeDescargarSinAuthorization()
+    {
+        int llamadas = 0;
+        AuthenticationHeaderValue? autorizacionPrimera = null;
+        AuthenticationHeaderValue? autorizacionSegunda = null;
+        Uri? uriSegunda = null;
+        HttpMessageHandler handler = new HandlerPrueba((request, _) =>
+        {
+            llamadas++;
+            if (llamadas == 1)
+            {
+                autorizacionPrimera = request.Headers.Authorization;
+                HttpResponseMessage redireccion = new(HttpStatusCode.Found);
+                redireccion.Headers.Location = new Uri("https://cdn.infobip.test/archivo");
+                return Task.FromResult(redireccion);
+            }
+
+            autorizacionSegunda = request.Headers.Authorization;
+            uriSegunda = request.RequestUri;
+            ByteArrayContent contenido = new([7, 8, 9]);
+            contenido.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = contenido
+            });
+        });
+        ObtencionArchivoInfobip obtencion = CrearObtencion(
+            handler,
+            (_, _) => Task.FromResult(new[] { IPAddress.Parse("93.184.216.34") }));
+
+        ContenidoArchivoCanal resultado = await obtencion.DescargarAsync(
+            $"{ServidorInfobip}/whatsapp/1/senders/34600/media/abc123",
+            tamanoMaximoBytes: 1024,
+            CancellationToken.None);
+
+        Assert.Equal([7, 8, 9], resultado.Contenido);
+        Assert.Equal("image/jpeg", resultado.TipoContenido);
+        Assert.Equal(2, llamadas);
+        Assert.Equal("App", autorizacionPrimera?.Scheme);
+        Assert.Equal(ApiKey, autorizacionPrimera?.Parameter);
+        Assert.Equal(new Uri("https://cdn.infobip.test/archivo"), uriSegunda);
+        Assert.Null(autorizacionSegunda);
+    }
+
+    [Theory]
+    [InlineData("http://cdn.infobip.test/archivo", "93.184.216.34")]
+    [InlineData("https://127.0.0.1/interno", null)]
+    [InlineData("https://169.254.169.254/latest/meta-data", null)]
+    [InlineData("https://localhost/admin", null)]
+    [InlineData("https://interno.ejemplo.test/archivo", "10.0.0.5")]
+    [InlineData("https://[::ffff:127.0.0.1]/interno", null)]
+    public async Task ObtencionInfobip_Redireccion302Insegura_DebeFallarSinSeguir(
+        string ubicacionRedirect,
+        string? ipResuelta)
+    {
+        int llamadas = 0;
+        HttpMessageHandler handler = new HandlerPrueba((_, _) =>
+        {
+            llamadas++;
+            if (llamadas == 1)
+            {
+                HttpResponseMessage redireccion = new(HttpStatusCode.Found);
+                redireccion.Headers.Location = new Uri(ubicacionRedirect);
+                return Task.FromResult(redireccion);
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent([1, 2, 3])
+            });
+        });
+        Func<string, CancellationToken, Task<IPAddress[]>> resolverDns = ipResuelta is not null
+            ? (_, _) => Task.FromResult(new[] { IPAddress.Parse(ipResuelta) })
+            : (_, _) => Task.FromResult(new[] { IPAddress.Parse("93.184.216.34") });
+        ObtencionArchivoInfobip obtencion = CrearObtencion(handler, resolverDns);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            obtencion.DescargarAsync(
+                $"{ServidorInfobip}/whatsapp/1/senders/34600/media/abc123",
+                tamanoMaximoBytes: 1024,
+                CancellationToken.None));
+
+        Assert.Equal(1, llamadas);
+    }
+
+    [Fact]
+    public async Task ObtencionInfobip_ExcesoDeRedirecciones302_DebeFallar()
+    {
+        int llamadasExceso = 0;
+        HttpMessageHandler handlerExceso = new HandlerPrueba((_, _) =>
+        {
+            llamadasExceso++;
+            HttpResponseMessage redireccion = new(HttpStatusCode.Found);
+            redireccion.Headers.Location = new Uri($"https://cdn.infobip.test/salto-{llamadasExceso}");
+            return Task.FromResult(redireccion);
+        });
+        ObtencionArchivoInfobip obtencionExceso = CrearObtencion(
+            handlerExceso,
+            (_, _) => Task.FromResult(new[] { IPAddress.Parse("93.184.216.34") }));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            obtencionExceso.DescargarAsync(
+                $"{ServidorInfobip}/whatsapp/1/senders/34600/media/abc123",
+                tamanoMaximoBytes: 1024,
+                CancellationToken.None));
+
+        Assert.Equal(6, llamadasExceso);
+
+        int llamadasSinLocation = 0;
+        HttpMessageHandler handlerSinLocation = new HandlerPrueba((_, _) =>
+        {
+            llamadasSinLocation++;
+            HttpResponseMessage redireccion = new(HttpStatusCode.Found);
+            redireccion.Headers.Location = null;
+            return Task.FromResult(redireccion);
+        });
+        ObtencionArchivoInfobip obtencionSinLocation = CrearObtencion(
+            handlerSinLocation,
+            (_, _) => Task.FromResult(new[] { IPAddress.Parse("93.184.216.34") }));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            obtencionSinLocation.DescargarAsync(
+                $"{ServidorInfobip}/whatsapp/1/senders/34600/media/abc123",
+                tamanoMaximoBytes: 1024,
+                CancellationToken.None));
+
+        Assert.Equal(1, llamadasSinLocation);
     }
 
     private static ObtencionArchivoInfobip CrearObtencion(HttpMessageHandler handler)
     {
         ConfiguracionClienteInfobip configuracion = new(new Uri(ServidorInfobip), ApiKey);
         return new ObtencionArchivoInfobip(new HttpClient(handler), configuracion);
+    }
+
+    private static ObtencionArchivoInfobip CrearObtencion(
+        HttpMessageHandler handler,
+        Func<string, CancellationToken, Task<IPAddress[]>>? resolverDns)
+    {
+        ConfiguracionClienteInfobip configuracion = new(new Uri(ServidorInfobip), ApiKey);
+        return new ObtencionArchivoInfobip(new HttpClient(handler), configuracion, resolverDns);
     }
 
     private sealed class HandlerPrueba : HttpMessageHandler
