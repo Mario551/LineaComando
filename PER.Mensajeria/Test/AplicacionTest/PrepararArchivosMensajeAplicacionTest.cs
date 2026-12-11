@@ -52,6 +52,38 @@ public class PrepararArchivosMensajeAplicacionTest
         }
     }
 
+    public static TheoryData<MotorBaseDatosPrueba, string> MotoresYTiposFueraDelCatalogoEnMemoria
+    {
+        get
+        {
+            TheoryData<MotorBaseDatosPrueba, string> casos = new();
+            foreach (object[] motor in BaseDatosPrueba.Motores)
+            {
+                MotorBaseDatosPrueba motorPrueba = (MotorBaseDatosPrueba)motor[0];
+                casos.Add(motorPrueba, "application/json");
+                casos.Add(motorPrueba, "text/html");
+            }
+
+            return casos;
+        }
+    }
+
+    public static TheoryData<MotorBaseDatosPrueba, string, string> MotoresYTiposConParametrosEnCatalogo
+    {
+        get
+        {
+            TheoryData<MotorBaseDatosPrueba, string, string> casos = new();
+            foreach (object[] motor in BaseDatosPrueba.Motores)
+            {
+                MotorBaseDatosPrueba motorPrueba = (MotorBaseDatosPrueba)motor[0];
+                casos.Add(motorPrueba, "text/plain; charset=utf-8", "text/plain");
+                casos.Add(motorPrueba, " image/png ; version=1 ", "image/png");
+            }
+
+            return casos;
+        }
+    }
+
     [SkippableTheory]
     [MemberData(nameof(BaseDatosPrueba.Motores), MemberType = typeof(BaseDatosPrueba))]
     public async Task PrepararArchivos_ConAlmacenamiento_DebeQuedarPreparado(
@@ -466,6 +498,93 @@ public class PrepararArchivosMensajeAplicacionTest
         Assert.Equal(EstadoPreparacionArchivoConstante.Fallido, archivoContexto.EstadoPreparacion);
         Assert.Equal(EstadoPreparacionArchivoConstante.Fallido, archivo.IDEstadoPreparacionArchivo);
         Assert.Contains("caducó", archivo.ErrorPreparacion);
+        registroLogger.AssertSinErrores();
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(MotoresYTiposFueraDelCatalogoEnMemoria))]
+    public async Task PrepararArchivos_ReintentoEnMemoriaConTipoRealFueraDelCatalogo_DebeQuedarFallido(
+        MotorBaseDatosPrueba motor,
+        string tipoContenidoReal)
+    {
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        EscenarioArchivo escenario = await CrearEscenarioAsync(
+            baseDatos,
+            tipoContenido: "image/png",
+            estado: EstadoPreparacionArchivoConstante.EnMemoria);
+        ObtencionArchivoCanalFalso obtencion = new(
+            "infobip",
+            new ContenidoArchivoCanal
+            {
+                Contenido = [1, 2, 3],
+                TipoContenido = tipoContenidoReal
+            });
+        RegistroLoggerPrueba registroLogger = new();
+        PrepararArchivosMensajeAplicacion aplicacion = CrearAplicacion(
+            baseDatos,
+            [obtencion],
+            [],
+            new TimeProviderInmediatoPrueba(),
+            registroLogger);
+
+        await aplicacion.EjecutarAsync([escenario.MensajeContexto], CancellationToken.None);
+
+        await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
+        DAOArchivoMensaje archivo = await contexto.ArchivosMensaje.SingleAsync();
+        ArchivoMensajeContexto archivoContexto = Assert.Single(escenario.MensajeContexto.Archivos);
+
+        Assert.Equal(EstadoPreparacionArchivoConstante.Fallido, archivo.IDEstadoPreparacionArchivo);
+        Assert.NotNull(archivo.ErrorPreparacion);
+        Assert.Contains(tipoContenidoReal, archivo.ErrorPreparacion, StringComparison.Ordinal);
+        Assert.Equal(EstadoPreparacionArchivoConstante.Fallido, archivoContexto.EstadoPreparacion);
+        Assert.Null(archivoContexto.Contenido);
+        Assert.Contains(
+            registroLogger.Entradas,
+            entrada => entrada.Nivel == LogLevel.Warning
+                && entrada.Mensaje.Contains(tipoContenidoReal, StringComparison.Ordinal));
+        registroLogger.AssertSinErrores();
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(MotoresYTiposConParametrosEnCatalogo))]
+    public async Task PrepararArchivos_TipoRealConParametrosEnCatalogo_DebeNormalizarYPreparar(
+        MotorBaseDatosPrueba motor,
+        string tipoContenidoReal,
+        string tipoEsperado)
+    {
+        await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
+        EscenarioArchivo escenario = await CrearEscenarioAsync(
+            baseDatos,
+            tipoContenido: "application/octet-stream",
+            estado: EstadoPreparacionArchivoConstante.Pendiente);
+        ObtencionArchivoCanalFalso obtencion = new(
+            "infobip",
+            new ContenidoArchivoCanal
+            {
+                Contenido = [10, 20],
+                TipoContenido = tipoContenidoReal
+            });
+        AlmacenamientoArchivosFalso almacenamiento = new();
+        RegistroLoggerPrueba registroLogger = new();
+        PrepararArchivosMensajeAplicacion aplicacion = CrearAplicacion(
+            baseDatos,
+            [obtencion],
+            [almacenamiento],
+            new TimeProviderInmediatoPrueba(),
+            registroLogger);
+
+        await aplicacion.EjecutarAsync([escenario.MensajeContexto], CancellationToken.None);
+
+        await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
+        DAOArchivoMensaje archivo = await contexto.ArchivosMensaje.SingleAsync();
+        ArchivoMensajeContexto archivoContexto = Assert.Single(escenario.MensajeContexto.Archivos);
+
+        Assert.Equal(EstadoPreparacionArchivoConstante.Preparado, archivo.IDEstadoPreparacionArchivo);
+        Assert.Equal(tipoEsperado, archivo.IDTipoContenidoArchivo);
+        Assert.Equal([tipoEsperado], almacenamiento.TiposContenidoGuardados);
+        Assert.Equal(EstadoPreparacionArchivoConstante.Preparado, archivoContexto.EstadoPreparacion);
+        Assert.Equal(tipoEsperado, archivoContexto.TipoContenido);
+        Assert.Equal(new byte[] { 10, 20 }, archivoContexto.Contenido);
         registroLogger.AssertSinErrores();
     }
 

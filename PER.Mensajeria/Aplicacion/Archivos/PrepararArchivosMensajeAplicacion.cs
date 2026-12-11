@@ -1,5 +1,6 @@
 namespace PER.Mensajeria.Aplicacion.Archivos;
 
+using System.Net.Http.Headers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using PER.Mensajeria.API.Canal;
@@ -288,6 +289,33 @@ public class PrepararArchivosMensajeAplicacion : IPrepararArchivosMensajeAplicac
             return;
         }
 
+        string? tipoContenido = await ResolverTipoContenidoAsync(
+            archivo.TipoContenido,
+            contenido.TipoContenido,
+            cancellationToken);
+
+        if (tipoContenido is null)
+        {
+            string errorTipoContenido =
+                $"El tipo de contenido real '{contenido.TipoContenido}' del archivo no esta permitido en el catalogo.";
+
+            await MarcarFallidoAsync(
+                idArchivoMensaje,
+                intentos,
+                errorTipoContenido,
+                timeProvider.GetLocalNow().DateTime,
+                cancellationToken);
+
+            archivo.EstadoPreparacion = EstadoPreparacionArchivoConstante.Fallido;
+            archivo.Contenido = null;
+            logger.LogWarning(
+                "El tipo de contenido real '{TipoReal}' del archivo {IDArchivoMensaje} no esta permitido en el catalogo.",
+                contenido.TipoContenido,
+                idArchivoMensaje);
+            return;
+        }
+
+        archivo.TipoContenido = tipoContenido;
         archivo.TamanoBytes = contenido.TamanoBytes;
         archivo.Contenido = contenido.Contenido;
     }
@@ -342,7 +370,13 @@ public class PrepararArchivosMensajeAplicacion : IPrepararArchivosMensajeAplicac
             return tipoDeducido;
         }
 
-        return await ObtenerTipoContenidoCatalogoAsync(tipoReal, cancellationToken);
+        if (!MediaTypeHeaderValue.TryParse(tipoReal.Trim(), out MediaTypeHeaderValue? mediaType)
+            || string.IsNullOrWhiteSpace(mediaType.MediaType))
+        {
+            return null;
+        }
+
+        return await ObtenerTipoContenidoCatalogoAsync(mediaType.MediaType, cancellationToken);
     }
 
     private async Task<string?> ObtenerTipoContenidoCatalogoAsync(
