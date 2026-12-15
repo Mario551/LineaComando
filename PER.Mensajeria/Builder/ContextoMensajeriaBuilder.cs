@@ -204,6 +204,12 @@ public class ContextoMensajeriaBuilder : IContextoMensajeriaBuilder
                 "OpenCode requiere un servidor HTTP o HTTPS absoluto.");
         }
 
+        if (!string.IsNullOrEmpty(configuracion.Servidor.UserInfo))
+        {
+            throw new InvalidOperationException(
+                "El servidor OpenCode no debe incluir credenciales embebidas en la URL; use AutenticacionBasica.");
+        }
+
         if (configuracion.AutenticacionBasica is null)
         {
             throw new InvalidOperationException(
