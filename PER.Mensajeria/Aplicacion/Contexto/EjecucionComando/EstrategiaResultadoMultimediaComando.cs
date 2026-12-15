@@ -22,6 +22,7 @@ public sealed class EstrategiaResultadoMultimediaComando : IEstrategiaResultadoC
 
     public Resultado<PlanProcesamientoResultadoComando> Procesar(IResultadoComandoContexto resultado)
     {
+        ArgumentNullException.ThrowIfNull(resultado);
         ResultadoMultimediaComando multimedia = (ResultadoMultimediaComando)resultado;
 
         try
@@ -40,10 +41,61 @@ public sealed class EstrategiaResultadoMultimediaComando : IEstrategiaResultadoC
         }
 
         List<ElementoMultimediaContexto> elementos = [];
+        HashSet<string> identificadoresNormalizados = new(StringComparer.OrdinalIgnoreCase);
 
         for (int indice = 0; indice < multimedia.Elementos.Count; indice++)
         {
             ElementoMultimedia elemento = multimedia.Elementos[indice];
+
+            string idNormalizado = elemento.Identificador.Trim();
+            if (!identificadoresNormalizados.Add(idNormalizado))
+            {
+                return Resultado<PlanProcesamientoResultadoComando>.Fallo(
+                    $"El identificador '{elemento.Identificador}' está repetido en el resultado multimedia al compararlo sin distinguir mayúsculas ni espacios extremos.");
+            }
+
+            if (elemento.Identificador.Length > 128)
+            {
+                return Resultado<PlanProcesamientoResultadoComando>.Fallo(
+                    $"El campo Identificador del elemento multimedia '{elemento.Identificador}' excede la longitud maxima de 128 caracteres.");
+            }
+
+            if (elemento.TipoContenido.TipoMensaje.Length > 32)
+            {
+                return Resultado<PlanProcesamientoResultadoComando>.Fallo(
+                    $"El campo TipoMensaje del elemento multimedia '{elemento.Identificador}' excede la longitud maxima de 32 caracteres.");
+            }
+
+            if (elemento.TipoContenido.Mime.Length > 128)
+            {
+                return Resultado<PlanProcesamientoResultadoComando>.Fallo(
+                    $"El campo Mime del elemento multimedia '{elemento.Identificador}' excede la longitud maxima de 128 caracteres.");
+            }
+
+            if (elemento.TipoContenido.Extension.Length > 32)
+            {
+                return Resultado<PlanProcesamientoResultadoComando>.Fallo(
+                    $"El campo Extension del elemento multimedia '{elemento.Identificador}' excede la longitud maxima de 32 caracteres.");
+            }
+
+            if (elemento.Referencia.Clave.Length > 1024)
+            {
+                return Resultado<PlanProcesamientoResultadoComando>.Fallo(
+                    $"El campo Clave del elemento multimedia '{elemento.Identificador}' excede la longitud maxima de 1024 caracteres.");
+            }
+
+            if (elemento.NombreArchivo?.Length > 512)
+            {
+                return Resultado<PlanProcesamientoResultadoComando>.Fallo(
+                    $"El campo NombreArchivo del elemento multimedia '{elemento.Identificador}' excede la longitud maxima de 512 caracteres.");
+            }
+
+            if (elemento.Pie?.Length > 1024)
+            {
+                return Resultado<PlanProcesamientoResultadoComando>.Fallo(
+                    $"El campo Pie del elemento multimedia '{elemento.Identificador}' excede la longitud maxima de 1024 caracteres.");
+            }
+
             string? proveedor = string.IsNullOrWhiteSpace(elemento.Referencia.Proveedor)
                 ? registroProveedores.Predeterminado
                 : elemento.Referencia.Proveedor;
@@ -51,13 +103,19 @@ public sealed class EstrategiaResultadoMultimediaComando : IEstrategiaResultadoC
             if (string.IsNullOrWhiteSpace(proveedor))
             {
                 return Resultado<PlanProcesamientoResultadoComando>.Fallo(
-                    $"La referencia multimedia '{elemento.Referencia.Clave}' no indica proveedor y no hay un proveedor de URL multimedia predeterminado.");
+                    $"El elemento multimedia '{elemento.Identificador}' no indica proveedor y no hay un proveedor de URL multimedia predeterminado.");
+            }
+
+            if (proveedor.Length > 64)
+            {
+                return Resultado<PlanProcesamientoResultadoComando>.Fallo(
+                    $"El campo Proveedor del elemento multimedia '{elemento.Identificador}' excede la longitud maxima de 64 caracteres.");
             }
 
             if (!registroProveedores.Existe(proveedor))
             {
                 return Resultado<PlanProcesamientoResultadoComando>.Fallo(
-                    $"El proveedor de URL multimedia '{proveedor}' de la referencia '{elemento.Referencia.Clave}' no esta registrado.");
+                    $"El proveedor de URL multimedia '{proveedor}' del elemento '{elemento.Identificador}' no esta registrado.");
             }
 
             elementos.Add(new ElementoMultimediaContexto

@@ -93,13 +93,16 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
                     }
             }).ToListAsync(cancellationToken);
 
-        if (entradas.Count > 0)
+        List<long> idsEntradasResultado = entradas
+            .Where(entrada => entrada.IDTipoEntradaContextoIA == "resultado_comando")
+            .Select(entrada => entrada.ID)
+            .ToList();
+        if (idsEntradasResultado.Count > 0)
         {
-            List<long> idsEntradas = entradas.Select(entrada => entrada.ID).ToList();
             List<DAOElementoMultimediaContexto> elementos = await unitOfWork
                 .ElementoMultimediaContextoRepositorio
                 .GetNoTracking()
-                .Where(elemento => idsEntradas.Contains(elemento.IDMetadataEntradaContextoIA))
+                .Where(elemento => idsEntradasResultado.Contains(elemento.IDMetadataEntradaContextoIA))
                 .OrderBy(elemento => elemento.Orden)
                 .ThenBy(elemento => elemento.ID)
                 .ToListAsync(cancellationToken);
@@ -202,14 +205,21 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
         await using IUnitOfWorkScope alcanceUnitOfWork = unitOfWorkFactory.Crear();
         IUnitOfWork unitOfWork = alcanceUnitOfWork.UnitOfWork;
 
-        DAOEjecucionComandoContexto ejecucion = await unitOfWork.EjecucionComandoContextoRepositorio.Get()
-            .SingleAsync(ejecucionActual => ejecucionActual.ID == idEjecucionComandoContexto, cancellationToken);
+        DAOEjecucionComandoContexto? ejecucion = null;
         DAOMetadataEntradaContextoIA? daoEntrada = null;
         List<DAOElementoMultimediaContexto> daoElementos = [];
 
         await unitOfWork.BeginTransactionAsync(cancellationToken);
         try
         {
+            ejecucion = await unitOfWork.EjecucionComandoContextoRepositorio.Get()
+                .SingleAsync(ejecucionActual => ejecucionActual.ID == idEjecucionComandoContexto, cancellationToken);
+            if (!ejecucion.Activa || ejecucion.IDMetadataEntradaResultadoContextoIA.HasValue)
+            {
+                throw new InvalidOperationException(
+                    $"La ejecucion de comando {idEjecucionComandoContexto} ya fue finalizada y no puede registrar otro resultado.");
+            }
+
             daoEntrada = await CrearMetadataEntradaAsync(
                 unitOfWork,
                 entrada,
@@ -296,7 +306,10 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
                 unitOfWork.ElementoMultimediaContextoRepositorio.LiberarRastreo(daoElemento);
             }
 
-            unitOfWork.EjecucionComandoContextoRepositorio.LiberarRastreo(ejecucion);
+            if (ejecucion is not null)
+            {
+                unitOfWork.EjecucionComandoContextoRepositorio.LiberarRastreo(ejecucion);
+            }
         }
     }
 
