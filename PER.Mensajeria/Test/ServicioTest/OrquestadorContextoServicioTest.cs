@@ -618,6 +618,70 @@ public class OrquestadorContextoServicioTest
     }
 
     [Fact]
+    public async Task EncolarAsync_RenovacionesConsecutivasSinFin_DebeMarcarLoteEnErrorAntesDeDetenerse()
+    {
+        await using EscenarioOrquestadorPrueba escenario = new();
+        TaskCompletionSource<bool> a2Finalizado = CrearFuente();
+        int intentosA1 = 0;
+        int renovaciones = 0;
+        ConcurrentQueue<(IReadOnlyList<long> IDs, string Error)> lotesMarcadosError = new();
+        ResultadoCompactacionIntencionContexto compactacion = CrearCompactacion();
+
+        escenario.Control.MarcarErroresLoteAsync = (idsProcesamientos, error, _) =>
+        {
+            lotesMarcadosError.Enqueue((idsProcesamientos, error));
+            return Task.CompletedTask;
+        };
+        escenario.Control.EjecutarOrquestacionAsync = (idProcesamiento, _) =>
+        {
+            if (idProcesamiento == 1)
+            {
+                if (Interlocked.Increment(ref intentosA1) <= 10)
+                {
+                    return Task.FromResult(ResultadoOrquestarMensajeContexto.RenovarLinea(
+                        compactacion,
+                        idMensaje: 10,
+                        idsMensajes: [10],
+                        idsProcesamientosInternosMensaje: [1],
+                        idConversacion: 10,
+                        idLineaConversacion: 100));
+                }
+
+                return Task.FromResult(ResultadoOrquestarMensajeContexto.Procesado());
+            }
+
+            if (idProcesamiento == 2)
+            {
+                a2Finalizado.TrySetResult(true);
+            }
+
+            return Task.FromResult(ResultadoOrquestarMensajeContexto.Procesado());
+        };
+        escenario.Control.EjecutarRenovacionAsync = (solicitud, _) =>
+        {
+            Interlocked.Increment(ref renovaciones);
+            return Task.FromResult(new ResultadoRenovarLineaContexto
+            {
+                IDCompactacionContexto = 50,
+                IDLineaConversacion = 60,
+                IDMensaje = solicitud.IDMensaje,
+                IDProcesamientoInternoMensaje = solicitud.IDProcesamientoInternoMensaje,
+                IDConversacion = solicitud.IDConversacion
+            });
+        };
+
+        await escenario.Servicio.EncolarAsync(CrearEvento(1, 10), CancellationToken.None);
+        await escenario.Servicio.EncolarAsync(CrearEvento(2, 10), CancellationToken.None);
+        await a2Finalizado.Task.WaitAsync(TiempoEspera);
+
+        Assert.Equal(3, renovaciones);
+        (IReadOnlyList<long> idsMarcados, string errorMarcado) =
+            Assert.Single(lotesMarcadosError);
+        Assert.Equal([1L], idsMarcados);
+        Assert.Contains("renovaciones consecutivas", errorMarcado, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task EncolarAsync_ProcesadorVaciaCola_DebeRetirarloYCrearOtroParaLaConversacion()
     {
         await using EscenarioOrquestadorPrueba escenario = new();
@@ -820,6 +884,8 @@ public class OrquestadorContextoServicioTest
 
         public Func<IReadOnlyList<long>, CancellationToken, Task<ResultadoOrquestarMensajeContexto>>? EjecutarLoteOrquestacionAsync { get; set; }
 
+        public Func<IReadOnlyList<long>, string, CancellationToken, Task>? MarcarErroresLoteAsync { get; set; }
+
         public Func<SolicitudRenovarLineaContexto, CancellationToken, Task<ResultadoRenovarLineaContexto>> EjecutarRenovacionAsync { get; set; }
             = (solicitud, _) => Task.FromResult(new ResultadoRenovarLineaContexto
             {
@@ -875,6 +941,22 @@ public class OrquestadorContextoServicioTest
             return control.EjecutarOrquestacionAsync(
                 Assert.Single(idsProcesamientosInternosMensaje),
                 cancellationToken);
+        }
+
+        public Task MarcarErroresLoteAsync(
+            IReadOnlyList<long> idsProcesamientosInternosMensaje,
+            string error,
+            CancellationToken cancellationToken)
+        {
+            if (control.MarcarErroresLoteAsync is not null)
+            {
+                return control.MarcarErroresLoteAsync(
+                    idsProcesamientosInternosMensaje,
+                    error,
+                    cancellationToken);
+            }
+
+            return Task.CompletedTask;
         }
 
         public ValueTask DisposeAsync()

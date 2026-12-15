@@ -9,4 +9,12 @@ public interface IOrquestarMensajeContextoAplicacion
     Task<ResultadoOrquestarMensajeContexto> EjecutarAsync(
         IReadOnlyList<long> idsProcesamientosInternosMensaje,
         CancellationToken cancellationToken);
+
+    Task MarcarErroresLoteAsync(
+        IReadOnlyList<long> idsProcesamientosInternosMensaje,
+        string error,
+        CancellationToken cancellationToken)
+    {
+        return Task.CompletedTask;
+    }
 }
