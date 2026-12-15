@@ -803,6 +803,90 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                     b.ToTable("per_ejecuciones_comando_contexto", (string)null);
                 });
 
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOElementoMultimediaContexto", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("ID"));
+
+                    b.Property<string>("Clave")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)")
+                        .HasColumnName("clave");
+
+                    b.Property<string>("Extension")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("extension");
+
+                    b.Property<long>("IDMetadataEntradaContextoIA")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_metadata_entrada_contexto_ia");
+
+                    b.Property<string>("Identificador")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("identificador");
+
+                    b.Property<string>("Mime")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("mime");
+
+                    b.Property<string>("NombreArchivo")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)")
+                        .HasColumnName("nombre_archivo");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("int")
+                        .HasColumnName("orden");
+
+                    b.Property<string>("Pie")
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)")
+                        .HasColumnName("pie");
+
+                    b.Property<string>("Proveedor")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("proveedor");
+
+                    b.Property<long?>("TamanoBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tamano_bytes");
+
+                    b.Property<string>("TipoMensaje")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("tipo_mensaje");
+
+                    b.Property<DateTime?>("VigenteHasta")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("vigente_hasta");
+
+                    b.HasKey("ID")
+                        .HasName("per_pk_elementos_multimedia_contexto");
+
+                    b.HasIndex("IDMetadataEntradaContextoIA", "Identificador")
+                        .IsUnique()
+                        .HasDatabaseName("per_uk_elementos_multimedia_contexto_entrada_identificador");
+
+                    b.HasIndex("IDMetadataEntradaContextoIA", "Orden")
+                        .HasDatabaseName("per_ix_elementos_multimedia_contexto_entrada_orden");
+
+                    b.ToTable("per_elementos_multimedia_contexto", (string)null);
+                });
+
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOEnvioMensaje", b =>
                 {
                     b.Property<long>("ID")
@@ -2524,6 +2608,16 @@ namespace PER.Mensajeria.Datos.Migraciones.SqlServer
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_ejecuciones_comando_contexto_procesamiento");
+                });
+
+            modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOElementoMultimediaContexto", b =>
+                {
+                    b.HasOne("PER.Mensajeria.Entidad.DAO.DAOMetadataEntradaContextoIA", null)
+                        .WithMany()
+                        .HasForeignKey("IDMetadataEntradaContextoIA")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("per_fk_elementos_multimedia_contexto_metadata_entrada");
                 });
 
             modelBuilder.Entity("PER.Mensajeria.Entidad.DAO.DAOEnvioMensaje", b =>

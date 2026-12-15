@@ -57,6 +57,7 @@ public class MensajeriaContextoDB : DbContext, IContextoConEsquema
     public DbSet<DAORolContextoIA> RolesContextoIA { get; set; }
     public DbSet<DAOTipoEntradaContextoIA> TiposEntradaContextoIA { get; set; }
     public DbSet<DAOMetadataEntradaContextoIA> MetadataEntradasContextoIA { get; set; }
+    public DbSet<DAOElementoMultimediaContexto> ElementosMultimediaContexto { get; set; }
     public DbSet<DAOInformacionTecnicaLlamadaIALineaConversacion> InformacionTecnicaLlamadasIALineaConversacion { get; set; }
     public DbSet<DAOEstadoEjecucionComandoContexto> EstadosEjecucionComandoContexto { get; set; }
     public DbSet<DAOEjecucionComandoContexto> EjecucionesComandoContexto { get; set; }
