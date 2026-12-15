@@ -2,6 +2,7 @@ using PER.Mensajeria.API.Comunicacion;
 using PER.Mensajeria.API.Infobip;
 using PER.Mensajeria.Aplicacion.Archivos;
 using PER.Mensajeria.Aplicacion.Contexto;
+using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 using PER.Mensajeria.Aplicacion.Contexto.Multimedia;
 using PER.Mensajeria.Aplicacion.Contexto.Salida;
 using PER.Mensajeria.Aplicacion.EnvioVentana;
@@ -54,6 +55,8 @@ public interface IMensajeriaBuilder
         string nombre,
         Func<IServiceProvider, IProveedorUrlMultimedia> factoria,
         bool predeterminado = false);
+    IMensajeriaBuilder AgregarEstrategiaResultadoComando<TImplementacion>()
+        where TImplementacion : class, IEstrategiaResultadoComando;
     IMensajeriaBuilder AgregarAlmacenamientoArchivos<TAlmacenamiento>()
         where TAlmacenamiento : class, IAlmacenamientoArchivosMensajeria;
     IMensajeriaBuilder AgregarAlmacenamientoArchivosDisco(string rutaBase);

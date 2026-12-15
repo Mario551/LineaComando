@@ -343,6 +343,9 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         return this;
     }
 
+    public IMensajeriaBuilder AgregarEstrategiaResultadoComando<TImplementacion>()
+        where TImplementacion : class, IEstrategiaResultadoComando => this;
+
     private void RegistrarNombreProveedorUrlMultimedia(string nombre, bool predeterminado)
     {
         registroProveedoresUrlMultimedia.Registrar(nombre, predeterminado);

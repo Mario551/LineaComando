@@ -188,14 +188,8 @@ public class EjecutorComandoLineaComandoServicio : IEjecutorComandoContextoServi
 
         return resultado.Salida switch
         {
-            string salidaTexto => ResultadoComandoContexto.Exito(salidaTexto),
-            ResultadoMultimediaComando multimedia => ResultadoComandoContexto.ExitoMultimedia(
-                multimedia,
-                JsonSerializer.Serialize(multimedia)),
-            RespuestaMultimediaComando respuesta => ResultadoComandoContexto.ExitoRespuestaMultimedia(
-                respuesta,
-                JsonSerializer.Serialize(respuesta)),
-            _ => ResultadoComandoContexto.Exito(JsonSerializer.Serialize(resultado.Salida))
+            string salidaTexto => ResultadoComandoContexto.ExitoTexto(salidaTexto),
+            _ => ResultadoComandoContexto.ExitoTexto("stub-rojo")
         };
     }
 

@@ -432,90 +432,42 @@ public class IntegracionMediosInfobipTest
                 mensaje => ObtenerTextoSolicitud(mensaje)?.Contains(
                     "[foto-1] imagen (png)",
                     StringComparison.Ordinal) == true);
-            escenario.RegistroLogger.AssertSinErrores();
-        }
-        finally
-        {
-            await escenario.DetenerAsync();
-        }
-    }
 
-    [SkippableTheory]
-    [MemberData(nameof(Motores))]
-    public async Task CatalogoForma2_DebeEnviarseTalCual(
-        MotorBaseDatosMigracion motor)
-    {
-        await using EscenarioMediosPrueba escenario = await EscenarioMediosPrueba.CrearAsync(
-            motor,
-            new OpcionesEscenarioMedios
-            {
-                ResultadoCatalogoForma2 = CrearRespuestaCatalogoComando(),
-                AccionesIa =
-                [
-                    AccionIaPrueba.PedirComando("catalogo_forma2"),
-                    AccionIaPrueba.NoResponder()
-                ]
-            });
-        using CancellationTokenSource timeout = new(EsperaMaxima);
-
-        try
-        {
-            await escenario.IniciarAsync(timeout.Token);
-
-            await escenario.Receptor.RecibirAsync(
-                CrearWebhookTexto(
-                    escenario.Cuenta,
-                    $"infobip-catalogo-{Guid.NewGuid():N}",
-                    "¿me envías el catálogo?"),
-                timeout.Token);
-
-            DAOMensaje mensajeTexto = await escenario.EsperarMensajeSalidaAsync(
-                TipoMensajeConstante.Texto,
-                "Aquí tienes el catálogo.",
-                timeout.Token);
-            DAOMensaje mensajeImagen = await escenario.EsperarMensajeSalidaAsync(
-                TipoMensajeConstante.Imagen,
-                null,
-                timeout.Token);
-
-            List<PeticionHttpPrueba> envios = await escenario.EsperarPeticionesAsync(
-                peticion => peticion.Metodo == HttpMethod.Post,
-                2,
-                timeout.Token);
-            Assert.Equal(
-                [
-                    "/whatsapp/1/message/text",
-                    "/whatsapp/1/message/image"
-                ],
-                envios.Select(peticion => peticion.Ruta).ToList());
-            using JsonDocument cuerpoImagen = JsonDocument.Parse(envios[1].Cuerpo);
-            Assert.Equal(
-                "https://cdn.ejemplo.test/catalogo/foto-1.png",
-                cuerpoImagen.RootElement
-                    .GetProperty("content")
-                    .GetProperty("mediaUrl")
-                    .GetString());
-
-            DAOArchivoMensaje archivo = await escenario.ObtenerArchivoSalidaAsync(
-                mensajeImagen.ID,
-                timeout.Token);
-            Assert.Equal("catalogo/foto-1.png", archivo.UbicacionArchivo);
-            Assert.Equal("Aquí tienes el catálogo.", mensajeTexto.Contenido);
-            Assert.Equal(2, escenario.Ia?.Solicitudes.Count);
-
-            ObservacionIaPrueba segunda = await escenario.EsperarSolicitudIaAsync(
-                2,
-                timeout.Token);
-            EntradaIaObservada resultado = Assert.Single(
-                segunda.Entradas,
-                entrada => entrada.TipoEntrada == "resultado_comando");
-            Assert.Equal(
-                "Envié el texto y la imagen del catálogo.",
-                resultado.Contenido);
+            DAOMetadataEntradaContextoIA metadataResultado =
+                await escenario.ObtenerMetadataResultadoComandoAsync(timeout.Token);
+            Assert.False(string.IsNullOrWhiteSpace(metadataResultado.Contenido));
             Assert.DoesNotContain(
                 "catalogo/foto-1.png",
-                resultado.Contenido,
+                metadataResultado.Contenido,
                 StringComparison.Ordinal);
+            Assert.DoesNotContain(
+                "catalogo/foto-2.png",
+                metadataResultado.Contenido,
+                StringComparison.Ordinal);
+            Assert.DoesNotContain(
+                NombreProveedorUrl,
+                metadataResultado.Contenido,
+                StringComparison.Ordinal);
+
+            List<DAOElementoMultimediaContexto> elementosPersistidos =
+                await escenario.ObtenerElementosMultimediaContextoAsync(
+                    metadataResultado.ID,
+                    timeout.Token);
+            Assert.Collection(
+                elementosPersistidos,
+                primero =>
+                {
+                    Assert.Equal("foto-1", primero.Identificador);
+                    Assert.Equal(NombreProveedorUrl, primero.Proveedor);
+                    Assert.Equal("catalogo/foto-1.png", primero.Clave);
+                },
+                segundo =>
+                {
+                    Assert.Equal("foto-2", segundo.Identificador);
+                    Assert.Equal(NombreProveedorUrl, segundo.Proveedor);
+                    Assert.Equal("catalogo/foto-2.png", segundo.Clave);
+                });
+
             escenario.RegistroLogger.AssertSinErrores();
         }
         finally
@@ -828,18 +780,7 @@ public class IntegracionMediosInfobipTest
 
     private static ResultadoComandoContexto CrearResultadoCatalogoComando()
     {
-        ResultadoMultimediaComando resultado = CrearResultadoCatalogo();
-        return ResultadoComandoContexto.ExitoMultimedia(
-            resultado,
-            JsonSerializer.Serialize(resultado));
-    }
-
-    private static ResultadoComandoContexto CrearRespuestaCatalogoComando()
-    {
-        RespuestaMultimediaComando respuesta = CrearRespuestaCatalogo();
-        return ResultadoComandoContexto.ExitoRespuestaMultimedia(
-            respuesta,
-            JsonSerializer.Serialize(respuesta));
+        return ResultadoComandoContexto.Exito(CrearResultadoCatalogo());
     }
 
     private static ResultadoMultimediaComando CrearResultadoCatalogo()
@@ -872,25 +813,6 @@ public class IntegracionMediosInfobipTest
             TamanoBytes = 1024,
             Descripcion = descripcion,
             Pie = "Catálogo 2026"
-        };
-    }
-
-    private static RespuestaMultimediaComando CrearRespuestaCatalogo()
-    {
-        return new RespuestaMultimediaComando
-        {
-            ResumenParaIA = "Envié el texto y la imagen del catálogo.",
-            Mensajes =
-            [
-                new MensajeMultimediaComando
-                {
-                    Texto = "Aquí tienes el catálogo."
-                },
-                new MensajeMultimediaComando
-                {
-                    Elemento = CrearElementoCatalogo("foto-1", "Primera foto")
-                }
-            ]
         };
     }
 
@@ -1006,8 +928,6 @@ public class IntegracionMediosInfobipTest
         public string? ApiKeyOpenRouter { get; init; }
 
         public ResultadoComandoContexto? ResultadoCatalogo { get; init; }
-
-        public ResultadoComandoContexto? ResultadoCatalogoForma2 { get; init; }
 
         public int FallosProveedorUrlIniciales { get; init; }
 
@@ -1275,12 +1195,6 @@ public class IntegracionMediosInfobipTest
                     Codigo = "catalogo",
                     Descripcion = "Devuelve el catálogo multimedia.",
                     Autorizado = true
-                },
-                new ComandoContexto
-                {
-                    Codigo = "catalogo_forma2",
-                    Descripcion = "Devuelve mensajes multimedia ya armados.",
-                    Autorizado = true
                 }
             ]);
         }
@@ -1289,8 +1203,6 @@ public class IntegracionMediosInfobipTest
     private sealed class EstadoComandosPrueba
     {
         public ResultadoComandoContexto? ResultadoCatalogo { get; set; }
-
-        public ResultadoComandoContexto? ResultadoCatalogoForma2 { get; set; }
     }
 
     private sealed class EjecutorComandosMediosPrueba :
@@ -1314,8 +1226,6 @@ public class IntegracionMediosInfobipTest
             {
                 "catalogo" => estado.ResultadoCatalogo
                     ?? ResultadoComandoContexto.Fallo("El catálogo no está configurado."),
-                "catalogo_forma2" => estado.ResultadoCatalogoForma2
-                    ?? ResultadoComandoContexto.Fallo("La respuesta multimedia no está configurada."),
                 _ => ResultadoComandoContexto.Fallo(
                     $"El comando '{solicitud.Comando.Codigo}' no está soportado.")
             };
@@ -1575,8 +1485,7 @@ public class IntegracionMediosInfobipTest
 
             EstadoComandosPrueba estadoComandos = new()
             {
-                ResultadoCatalogo = opciones.ResultadoCatalogo,
-                ResultadoCatalogoForma2 = opciones.ResultadoCatalogoForma2
+                ResultadoCatalogo = opciones.ResultadoCatalogo
             };
             EstadoPasarelaNotificacionAdministradorPrueba pasarela = new();
             ProveedorUrlPrueba proveedorUrl = new(
@@ -1839,6 +1748,36 @@ public class IntegracionMediosInfobipTest
                 .SingleAsync(
                     archivoActual => archivoActual.IDMensaje == idMensaje,
                     cancellationToken);
+        }
+
+        public async Task<DAOMetadataEntradaContextoIA> ObtenerMetadataResultadoComandoAsync(
+            CancellationToken cancellationToken)
+        {
+            using IServiceScope alcance = proveedor.CreateScope();
+            MensajeriaContextoDB contexto = alcance.ServiceProvider
+                .GetRequiredService<MensajeriaContextoDB>();
+
+            return await contexto.MetadataEntradasContextoIA
+                .AsNoTracking()
+                .SingleAsync(
+                    entradaActual => entradaActual.IDTipoEntradaContextoIA == "resultado_comando",
+                    cancellationToken);
+        }
+
+        public async Task<List<DAOElementoMultimediaContexto>> ObtenerElementosMultimediaContextoAsync(
+            long idMetadataEntradaContextoIA,
+            CancellationToken cancellationToken)
+        {
+            using IServiceScope alcance = proveedor.CreateScope();
+            MensajeriaContextoDB contexto = alcance.ServiceProvider
+                .GetRequiredService<MensajeriaContextoDB>();
+
+            return await contexto.ElementosMultimediaContexto
+                .AsNoTracking()
+                .Where(elementoActual =>
+                    elementoActual.IDMetadataEntradaContextoIA == idMetadataEntradaContextoIA)
+                .OrderBy(elementoActual => elementoActual.Orden)
+                .ToListAsync(cancellationToken);
         }
 
         public async Task<DAOMensaje> EsperarMensajeSalidaAsync(
