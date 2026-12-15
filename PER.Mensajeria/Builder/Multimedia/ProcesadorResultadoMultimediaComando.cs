@@ -1,5 +1,6 @@
 using System.Text.Json;
 using PER.Comandos.LineaComandos.Cola.Resultados;
+using PER.Mensajeria.Core.Comandos;
 using PER.Mensajeria.Core.Multimedia;
 
 namespace PER.Mensajeria.Builder.Multimedia;
@@ -15,7 +16,6 @@ public sealed class ProcesadorResultadoMultimediaComando : IProcesadorResultadoC
 
     private const string ClaseTexto = "texto";
     private const string ClaseResultado = "resultado";
-    private const string ClaseRespuesta = "respuesta";
 
     private static readonly JsonSerializerOptions Opciones = new(JsonSerializerDefaults.Web)
     {
@@ -44,16 +44,15 @@ public sealed class ProcesadorResultadoMultimediaComando : IProcesadorResultadoC
                 datos = texto;
                 break;
 
+            case ResultadoTextoComando resultadoTexto:
+                clase = ClaseTexto;
+                datos = resultadoTexto.Texto;
+                break;
+
             case ResultadoMultimediaComando resultado:
                 resultado.Validar();
                 clase = ClaseResultado;
                 datos = resultado;
-                break;
-
-            case RespuestaMultimediaComando respuesta:
-                respuesta.Validar();
-                clase = ClaseRespuesta;
-                datos = respuesta;
                 break;
 
             default:
@@ -108,7 +107,6 @@ public sealed class ProcesadorResultadoMultimediaComando : IProcesadorResultadoC
         {
             ClaseTexto => Task.FromResult<object?>(LeerTexto(sobre.Datos)),
             ClaseResultado => Task.FromResult<object?>(LeerResultado(sobre.Datos)),
-            ClaseRespuesta => Task.FromResult<object?>(LeerRespuesta(sobre.Datos)),
             _ => throw new InvalidOperationException(
                 $"La clase '{sobre.Clase}' del sobre multimedia no está admitida.")
         };
@@ -134,16 +132,6 @@ public sealed class ProcesadorResultadoMultimediaComando : IProcesadorResultadoC
 
         resultado.Validar();
         return resultado;
-    }
-
-    private static RespuestaMultimediaComando LeerRespuesta(object? datos)
-    {
-        RespuestaMultimediaComando respuesta = (datos as JsonElement?)?.Deserialize<RespuestaMultimediaComando>(Opciones)
-            ?? throw new InvalidOperationException(
-                "El sobre multimedia de clase 'respuesta' no contiene una respuesta válida.");
-
-        respuesta.Validar();
-        return respuesta;
     }
 
     private sealed class SobreResultadoMultimedia

@@ -344,7 +344,12 @@ public class MensajeriaBuilder : IMensajeriaBuilder
     }
 
     public IMensajeriaBuilder AgregarEstrategiaResultadoComando<TImplementacion>()
-        where TImplementacion : class, IEstrategiaResultadoComando => this;
+        where TImplementacion : class, IEstrategiaResultadoComando
+    {
+        servicios.TryAddEnumerable(
+            ServiceDescriptor.Scoped<IEstrategiaResultadoComando, TImplementacion>());
+        return this;
+    }
 
     private void RegistrarNombreProveedorUrlMultimedia(string nombre, bool predeterminado)
     {
@@ -560,6 +565,8 @@ public class MensajeriaBuilder : IMensajeriaBuilder
         AgregarSiNoExisteScoped<IVerArchivoContextoAplicacion, VerArchivoContextoAplicacion>();
         AgregarSiNoExisteScoped<IConsultaMensajesLineaConversacionAnteriorAplicacion, ConsultaMensajesLineaConversacionAnteriorAplicacion>();
         AgregarSiNoExisteScoped<IEjecucionComandoContextoAplicacion, EjecucionComandoContextoAplicacion>();
+        AgregarEstrategiaResultadoComando<EstrategiaResultadoTextoComando>();
+        AgregarEstrategiaResultadoComando<EstrategiaResultadoMultimediaComando>();
         AgregarSiNoExisteScoped<ICompactacionContextoConversacionAplicacion, CompactacionContextoConversacionAplicacion>();
         AgregarSiNoExisteScoped<IRenovarLineaContextoAplicacion, RenovarLineaContextoAplicacion>();
         AgregarEstrategiaRenderizado<EstrategiaRenderizadoContenidoMensajeContexto>();
