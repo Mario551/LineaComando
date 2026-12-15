@@ -10,6 +10,8 @@ public sealed class OpenCodeIntencionContextoServicio
     private const int MaximoLlamadasCompactacion = 32;
     private static readonly TimeSpan TiempoLimpiezaSesion =
         TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan TiempoAutodescubrimiento =
+        TimeSpan.FromSeconds(10);
 
     private readonly IOpenCodeCliente cliente;
     private readonly IOpenCodeAgenteAdaptador adaptador;
@@ -134,8 +136,11 @@ public sealed class OpenCodeIntencionContextoServicio
             return null;
         }
 
+        string servidorClave = configuracionActual.Servidor?.GetComponents(
+            UriComponents.SchemeAndServer | UriComponents.Path,
+            UriFormat.Unescaped).TrimEnd('/') ?? string.Empty;
         string claveCache =
-            $"{configuracionActual.Servidor?.AbsoluteUri?.TrimEnd('/') ?? string.Empty}|{configuracionActual.NombreAgente.Trim()}";
+            $"{servidorClave}|{configuracionActual.NombreAgente.Trim()}";
         int? limite = await cacheVentana.ObtenerLimiteVentanaTokensAsync(
             claveCache,
             DescubrirLimiteVentanaAgenteAsync,
@@ -160,9 +165,16 @@ public sealed class OpenCodeIntencionContextoServicio
         ConfiguracionIntencionOpenCode configuracionActual = configuracion;
         try
         {
+            using CancellationTokenSource cancelacionDescubrimiento =
+                CancellationTokenSource.CreateLinkedTokenSource(
+                    cancellationToken);
+            cancelacionDescubrimiento.CancelAfter(TiempoAutodescubrimiento);
+            CancellationToken tokenDescubrimiento =
+                cancelacionDescubrimiento.Token;
+
             ResultadoOpenCodeCliente<List<DTOOpenCodeAgenteInfo>>
                 resultadoAgentes =
-                    await cliente.ObtenerAgentesAsync(cancellationToken);
+                    await cliente.ObtenerAgentesAsync(tokenDescubrimiento);
             if (!resultadoAgentes.Exitoso
                 || resultadoAgentes.Respuesta is null)
             {
@@ -176,7 +188,7 @@ public sealed class OpenCodeIntencionContextoServicio
             ResultadoOpenCodeCliente<DTOOpenCodeProveedoresInfo>
                 resultadoProveedores =
                     await cliente.ObtenerProveedoresAsync(
-                        cancellationToken);
+                        tokenDescubrimiento);
             if (!resultadoProveedores.Exitoso
                 || resultadoProveedores.Respuesta is null)
             {
@@ -209,6 +221,14 @@ public sealed class OpenCodeIntencionContextoServicio
                 resultadoProveedores.Respuesta;
             if (string.IsNullOrWhiteSpace(modeloID))
             {
+                if (proveedores.Predeterminados is null)
+                {
+                    logger.LogWarning(
+                        "No se pudo autodescubrir la ventana del agente OpenCode {Agente}: la respuesta de proveedores contiene predeterminados nulos.",
+                        configuracionActual.NombreAgente);
+                    return null;
+                }
+
                 if (proveedores.Predeterminados.TryGetValue(
                     proveedorID,
                     out string? predeterminado))
@@ -239,6 +259,14 @@ public sealed class OpenCodeIntencionContextoServicio
                 return null;
             }
 
+            if (proveedores.Todos is null)
+            {
+                logger.LogWarning(
+                    "No se pudo autodescubrir la ventana del agente OpenCode {Agente}: la respuesta de proveedores contiene la lista de proveedores nula.",
+                    configuracionActual.NombreAgente);
+                return null;
+            }
+
             DTOOpenCodeProveedorInfo? proveedor =
                 proveedores.Todos.FirstOrDefault(elemento =>
                     string.Equals(
@@ -249,6 +277,15 @@ public sealed class OpenCodeIntencionContextoServicio
             {
                 logger.LogWarning(
                     "No se pudo autodescubrir la ventana del agente OpenCode {Agente}: no se encontro el proveedor {Proveedor}.",
+                    configuracionActual.NombreAgente,
+                    proveedorID);
+                return null;
+            }
+
+            if (proveedor.Modelos is null)
+            {
+                logger.LogWarning(
+                    "No se pudo autodescubrir la ventana del agente OpenCode {Agente}: el proveedor {Proveedor} contiene la lista de modelos nula.",
                     configuracionActual.NombreAgente,
                     proveedorID);
                 return null;

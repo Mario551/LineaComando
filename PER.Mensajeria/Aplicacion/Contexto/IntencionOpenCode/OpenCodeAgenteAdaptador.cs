@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -838,6 +839,23 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
                 && EsLimiteVentana(resultado.ErrorOpenCode)))
         {
             return true;
+        }
+
+        if (resultado.ErrorOpenCode is not null)
+        {
+            return false;
+        }
+
+        if (string.Equals(resultado.TipoError, "invalid_json", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (resultado.CodigoEstado is not (HttpStatusCode.BadRequest
+            or HttpStatusCode.RequestEntityTooLarge
+            or HttpStatusCode.UnprocessableEntity))
+        {
+            return false;
         }
 
         return ContienePatronLimiteVentanaEnJsonOTexto(resultado.RespuestaJson);

@@ -11,6 +11,7 @@ internal sealed class ProcesadorConversacionServicio
 {
     private const string EstadoPendiente = "pendiente";
     private const string EstadoEnProceso = "en_proceso";
+    private const int MaximoRenovacionesConsecutivasPorLote = 3;
 
     private readonly long idConversacion;
     private readonly IServiceScopeFactory serviceScopeFactory;
@@ -334,6 +335,7 @@ internal sealed class ProcesadorConversacionServicio
         CancellationToken cancellationToken)
     {
         LoteEventosMensajeriaEntrada loteActual = lote;
+        int renovacionesConsecutivas = 0;
 
         while (true)
         {
@@ -376,6 +378,19 @@ internal sealed class ProcesadorConversacionServicio
 
                 return;
             }
+
+            if (renovacionesConsecutivas >= MaximoRenovacionesConsecutivasPorLote)
+            {
+                logger.LogError(
+                    "Se alcanzo el limite maximo de renovaciones consecutivas ({MaximoRenovaciones}) para el lote de contexto. IDsProcesamientosInternosMensaje={IDsProcesamientosInternosMensaje}, IDConversacion={IDConversacion}, IDLineaConversacion={IDLineaConversacion}",
+                    MaximoRenovacionesConsecutivasPorLote,
+                    string.Join(",", idsProcesamientos),
+                    loteActual.IDConversacion,
+                    loteActual.IDLineaConversacion);
+                return;
+            }
+
+            renovacionesConsecutivas++;
 
             IReadOnlyList<long> idsProcesamientosRenovacion =
                 resultado.IDsProcesamientosInternosMensaje;

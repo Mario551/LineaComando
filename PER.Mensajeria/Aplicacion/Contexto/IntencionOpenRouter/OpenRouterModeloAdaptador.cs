@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
@@ -985,8 +986,7 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
     {
         if (ContienePatronLimiteVentana(resultado.TipoError)
             || ContienePatronLimiteVentana(resultado.Error)
-            || ContienePatronLimiteVentana(resultado.ErrorOpenRouter?.Mensaje)
-            || ContienePatronLimiteVentana(resultado.RespuestaJson))
+            || ContienePatronLimiteVentana(resultado.ErrorOpenRouter?.Mensaje))
         {
             return true;
         }
@@ -1006,9 +1006,23 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
             {
                 return true;
             }
+
+            return false;
         }
 
-        return false;
+        if (string.Equals(resultado.TipoError, "invalid_json", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (resultado.CodigoEstado is not (HttpStatusCode.BadRequest
+            or HttpStatusCode.RequestEntityTooLarge
+            or HttpStatusCode.UnprocessableEntity))
+        {
+            return false;
+        }
+
+        return ContienePatronLimiteVentana(resultado.RespuestaJson);
     }
 
     private static bool ContienePatronLimiteVentana(string? texto)
