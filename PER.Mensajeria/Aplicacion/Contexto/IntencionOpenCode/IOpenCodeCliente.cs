@@ -20,4 +20,28 @@ public interface IOpenCodeCliente
     Task<ResultadoOpenCodeCliente<bool>> EliminarSesionAsync(
         string idSesion,
         CancellationToken cancellationToken);
+
+    Task<ResultadoOpenCodeCliente<List<DTOOpenCodeAgenteInfo>>> ObtenerAgentesAsync(
+        CancellationToken cancellationToken)
+    {
+        return Task.FromResult(
+            ResultadoOpenCodeCliente<List<DTOOpenCodeAgenteInfo>>.Fallo(
+                null,
+                string.Empty,
+                string.Empty,
+                "El cliente OpenCode no implementa la consulta de agentes.",
+                "not_supported"));
+    }
+
+    Task<ResultadoOpenCodeCliente<DTOOpenCodeProveedoresInfo>> ObtenerProveedoresAsync(
+        CancellationToken cancellationToken)
+    {
+        return Task.FromResult(
+            ResultadoOpenCodeCliente<DTOOpenCodeProveedoresInfo>.Fallo(
+                null,
+                string.Empty,
+                string.Empty,
+                "El cliente OpenCode no implementa la consulta de proveedores.",
+                "not_supported"));
+    }
 }

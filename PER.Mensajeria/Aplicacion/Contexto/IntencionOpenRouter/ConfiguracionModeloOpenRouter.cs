@@ -23,6 +23,7 @@ public abstract class ConfiguracionModeloOpenRouter
     public string Modelo { get; set; }
     public string Proveedor { get; set; }
     public int LimiteVentanaTokens { get; set; }
+    public int? LimiteTokensCompactacion { get; set; }
     public int MaximoTokens { get; set; } = 30000;
     public decimal? Temperatura { get; set; }
     public bool? RazonamientoHabilitado { get; set; }
@@ -40,4 +41,8 @@ public abstract class ConfiguracionModeloOpenRouter
 
     /// <summary>Se desactiva en modelos que con json_object dejan de emitir tool_calls nativas.</summary>
     public bool EnviarFormatoRespuestaJsonConHerramientas { get; set; } = true;
+
+    public void ValidarLimitesVentana() { }
+
+    public int ObtenerUmbralCompactacionTokens() => 0;
 }

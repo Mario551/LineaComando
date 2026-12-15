@@ -18,7 +18,9 @@ public sealed class OpenCodeIntencionContextoServicio
     public OpenCodeIntencionContextoServicio(
         IOpenCodeCliente cliente,
         IOpenCodeAgenteAdaptador adaptador,
-        ILogger<OpenCodeIntencionContextoServicio> logger)
+        ILogger<OpenCodeIntencionContextoServicio> logger,
+        ConfiguracionIntencionOpenCode? configuracion = null,
+        ICacheVentanaAgenteOpenCode? cacheVentana = null)
     {
         this.cliente = cliente;
         this.adaptador = adaptador;

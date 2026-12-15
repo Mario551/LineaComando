@@ -20,8 +20,12 @@ public sealed class ConfiguracionIntencionOpenCode
     public Uri? Servidor { get; set; }
     public ConfiguracionAutenticacionBasicaOpenCode? AutenticacionBasica { get; set; }
     public TimeSpan Timeout { get; set; } = TimeSpan.FromMinutes(5);
+    public int? LimiteVentanaTokens { get; set; }
+    public int? LimiteTokensCompactacion { get; set; }
 
     public CapacidadesModeloIA Capacidades { get; } = new();
 
     public long TamanoMaximoBytesIA { get; set; } = SeleccionAdjuntosEntradaIA.TamanoMaximoBytesPorDefecto;
+
+    public void ValidarLimitesVentana() { }
 }
