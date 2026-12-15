@@ -164,6 +164,16 @@ public class OrquestarMensajeContextoAplicacion : IOrquestarMensajeContextoAplic
         }
     }
 
+    public Task MarcarErroresLoteAsync(
+        IReadOnlyList<long> idsProcesamientosInternosMensaje,
+        string error,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<long> idsValidos = ValidarIDsProcesamientos(idsProcesamientosInternosMensaje);
+        ArgumentException.ThrowIfNullOrWhiteSpace(error);
+        return MarcarErroresAsync(idsValidos, error, cancellationToken);
+    }
+
     private static SolicitudRegistrarMensajeSalida CrearSolicitudRegistrarSalida(
         MensajeSalienteContexto mensajeSaliente,
         long idConversacion,

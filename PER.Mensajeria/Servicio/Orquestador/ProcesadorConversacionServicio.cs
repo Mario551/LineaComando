@@ -381,12 +381,22 @@ internal sealed class ProcesadorConversacionServicio
 
             if (renovacionesConsecutivas >= MaximoRenovacionesConsecutivasPorLote)
             {
+                IReadOnlyList<long> idsProcesamientosError =
+                    resultado.IDsProcesamientosInternosMensaje.Count > 0
+                        ? resultado.IDsProcesamientosInternosMensaje
+                        : idsProcesamientos;
+                string errorLimiteRenovaciones =
+                    $"Se alcanzo el limite maximo de renovaciones consecutivas ({MaximoRenovacionesConsecutivasPorLote}) para el lote de contexto.";
                 logger.LogError(
-                    "Se alcanzo el limite maximo de renovaciones consecutivas ({MaximoRenovaciones}) para el lote de contexto. IDsProcesamientosInternosMensaje={IDsProcesamientosInternosMensaje}, IDConversacion={IDConversacion}, IDLineaConversacion={IDLineaConversacion}",
-                    MaximoRenovacionesConsecutivasPorLote,
-                    string.Join(",", idsProcesamientos),
+                    "{Error} IDsProcesamientosInternosMensaje={IDsProcesamientosInternosMensaje}, IDConversacion={IDConversacion}, IDLineaConversacion={IDLineaConversacion}",
+                    errorLimiteRenovaciones,
+                    string.Join(",", idsProcesamientosError),
                     loteActual.IDConversacion,
                     loteActual.IDLineaConversacion);
+                await orquestarMensajeContextoAplicacion.MarcarErroresLoteAsync(
+                    idsProcesamientosError,
+                    errorLimiteRenovaciones,
+                    cancellationToken);
                 return;
             }
 

@@ -1010,11 +1010,6 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
             return false;
         }
 
-        if (string.Equals(resultado.TipoError, "invalid_json", StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
         if (resultado.CodigoEstado is not (HttpStatusCode.BadRequest
             or HttpStatusCode.RequestEntityTooLarge
             or HttpStatusCode.UnprocessableEntity))

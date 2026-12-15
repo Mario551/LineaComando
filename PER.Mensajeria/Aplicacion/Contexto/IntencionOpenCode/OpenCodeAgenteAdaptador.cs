@@ -868,8 +868,14 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
             return true;
         }
 
-        return error.Datos.ValueKind != JsonValueKind.Undefined
-            && ContienePatronLimiteVentana(error.Datos);
+        if (error.Datos.ValueKind != JsonValueKind.Undefined
+            && ContienePatronLimiteVentana(error.Datos))
+        {
+            return true;
+        }
+
+        return error.DatosAdicionales is not null
+            && error.DatosAdicionales.Values.Any(ContienePatronLimiteVentana);
     }
 
     private static bool ContienePatronLimiteVentanaEnJsonOTexto(
