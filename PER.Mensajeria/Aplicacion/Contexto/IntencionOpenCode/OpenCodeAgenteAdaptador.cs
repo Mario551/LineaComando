@@ -430,7 +430,6 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
         [
             "{\"accion\":\"responder\",\"mensajes\":[{\"tipoMensaje\":\"texto\",\"contenido\":\"respuesta\"}]}",
             "{\"accion\":\"no_responder\",\"motivo\":\"motivo\"}",
-            "{\"accion\":\"limite_ventana\",\"motivo\":\"motivo\"}",
             "{\"accion\":\"error\",\"error\":\"descripcion\"}",
             string.Empty,
             GeneradorProtocoloTiposMensajeSalida.Crear(lectorMensajesSalientes)
@@ -565,11 +564,6 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
                         contenidoLimpio,
                         idMensajeAsistente,
                         informacionTecnica),
-                "limite_ventana" =>
-                    ResultadoIntencionContexto.LimiteVentanaAlcanzado(
-                        informacionTecnica,
-                        contenidoLimpio,
-                        DeteccionLimiteVentanaContextoTipo.Estimado),
                 "error" => CrearErrorDecision(
                     informacionTecnica,
                     LeerString(raiz, "error")),

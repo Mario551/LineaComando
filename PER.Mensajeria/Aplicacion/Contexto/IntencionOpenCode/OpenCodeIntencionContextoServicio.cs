@@ -372,12 +372,7 @@ public sealed class OpenCodeIntencionContextoServicio
                             entrada.IDTipoEntradaContextoIA,
                         entrada.Contenido,
                         entrada.ToolCallID,
-                        fecha = entrada.FechaEntrada,
-                        reasoning =
-                            entrada.InformacionTecnicaLlamadaIA?.Reasoning,
-                        reasoningDetails =
-                            entrada.InformacionTecnicaLlamadaIA
-                                ?.ReasoningDetailsJson
+                        fecha = entrada.FechaEntrada
                     })));
 
         return fragmentos;
