@@ -7,6 +7,8 @@ public sealed class CacheVentanaAgenteOpenCode : ICacheVentanaAgenteOpenCode
     private readonly ConcurrentDictionary<string, int> limites = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, SemaphoreSlim> semaforos = new(StringComparer.OrdinalIgnoreCase);
 
+    public static CacheVentanaAgenteOpenCode CrearConExpiracion(TimeProvider timeProvider, TimeSpan ttlPositivo, TimeSpan ttlNegativo) => new();
+
     public async Task<int?> ObtenerLimiteVentanaTokensAsync(
         string claveCache,
         Func<CancellationToken, Task<int?>> resolverAsync,
