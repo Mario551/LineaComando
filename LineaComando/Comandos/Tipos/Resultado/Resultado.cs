@@ -1,4 +1,4 @@
-﻿namespace PER.Comandos.Tipos.Resultado
+namespace PER.Comandos.Tipos.Resultado
 {
     public class Resultado<T>
     {
@@ -13,15 +13,23 @@
             Error = null;
         }
 
-        public Resultado(bool ok, T? res, Error? error) : this(false, default)
+        public Resultado(bool ok, T? res, Error? error)
         {
+            Res = res;
+            Ok = ok;
+            Error = error;
         }
 
-        public static Resultado<T> Exito(T res) => new(false);
+        public static Resultado<T> Exito(T res) => new(true, res);
 
-        public static Resultado<T> Fallo(string mensaje, int? codigo = null) => new(true);
+        public static Resultado<T> Fallo(string mensaje, int? codigo = null) =>
+            new(false, default, new Error(mensaje, codigo));
 
-        public static Resultado<T> Fallo(Error error) => new(true);
+        public static Resultado<T> Fallo(Error error)
+        {
+            ArgumentNullException.ThrowIfNull(error);
+            return new(false, default, error);
+        }
     }
 
     public class Resultado
@@ -35,10 +43,15 @@
             Error = error;
         }
 
-        public static Resultado Exito() => new(false);
+        public static Resultado Exito() => new(true);
 
-        public static Resultado Fallo(string mensaje, int? codigo = null) => new(true);
+        public static Resultado Fallo(string mensaje, int? codigo = null) =>
+            new(false, new Error(mensaje, codigo));
 
-        public static Resultado Fallo(Error error) => new(true);
+        public static Resultado Fallo(Error error)
+        {
+            ArgumentNullException.ThrowIfNull(error);
+            return new(false, error);
+        }
     }
 }
