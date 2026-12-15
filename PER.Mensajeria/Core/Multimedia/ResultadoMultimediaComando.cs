@@ -9,6 +9,22 @@ public sealed class ResultadoMultimediaComando
 
     public List<ElementoMultimedia> Elementos { get; set; } = [];
 
+    public static ResultadoMultimediaComando DesdeElemento(
+        ElementoMultimedia elemento,
+        string? texto = null,
+        DateTimeOffset? vigenteHasta = null)
+    {
+        return new ResultadoMultimediaComando();
+    }
+
+    public static ResultadoMultimediaComando DesdeElementos(
+        IEnumerable<ElementoMultimedia> elementos,
+        string? texto = null,
+        DateTimeOffset? vigenteHasta = null)
+    {
+        return new ResultadoMultimediaComando();
+    }
+
     public void Validar()
     {
         if (Elementos is null)
