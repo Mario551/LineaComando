@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using AplicacionTest.Infraestructura;
 using PER.Mensajeria.Aplicacion.Contexto;
+using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 using PER.Mensajeria.Aplicacion.Contexto.IntencionOpenCode;
 using PER.Mensajeria.Entidad.DTO.IntencionOpenCode;
 
@@ -903,6 +904,107 @@ public class IntencionOpenCodeTest
             resultado.Error,
             StringComparison.OrdinalIgnoreCase);
         Assert.Single(cliente.SolicitudesMensaje);
+        registroLogger.AssertSinErrores();
+    }
+
+    [Fact]
+    public async Task CompactarAsync_ConMultimediaYReasoning_NoDebeFiltrarClavesNiReasoning()
+    {
+        ClienteOpenCodeSecuenciaPrueba cliente = new();
+        cliente.AgregarRespuesta(CrearRespuestaCompactacion("resumen"));
+        RegistroLoggerPrueba registroLogger = new();
+        OpenCodeIntencionContextoServicio servicio = new(
+            cliente,
+            CrearAdaptador(),
+            new LoggerPrueba<OpenCodeIntencionContextoServicio>(
+                registroLogger));
+        MetadataEntradaContextoIA entradaMultimedia = CrearEntrada(
+            1,
+            "tool",
+            "resultado_comando",
+            "[doc-1] documento (pdf)");
+        entradaMultimedia.ToolCallID = "call-doc-1";
+        entradaMultimedia.ElementosMultimedia =
+        [
+            new ElementoMultimediaContexto
+            {
+                Orden = 1,
+                Identificador = "doc-1",
+                TipoMensaje = "documento",
+                Mime = "application/pdf",
+                Extension = "pdf",
+                Proveedor = "s3-privado",
+                Clave = "tenants/99/secreto.pdf"
+            }
+        ];
+        MetadataEntradaContextoIA entradaDecision = CrearEntrada(
+            2,
+            "assistant",
+            "decision_comando",
+            "decision");
+        entradaDecision.InformacionTecnicaLlamadaIA = new InformacionTecnicaLlamadaIAContexto
+        {
+            Reasoning = "cadena de pensamiento privada",
+            ReasoningDetailsJson = "[{\"signature\":\"sig-abc\"}]"
+        };
+        SolicitudCompactacionIntencionContexto solicitud = new()
+        {
+            Solicitud = CrearSolicitudContexto(),
+            Iteracion = 3,
+            MetadataEntradasContextoIA = [entradaMultimedia, entradaDecision]
+        };
+
+        ResultadoCompactacionIntencionContexto resultado =
+            await servicio.CompactarAsync(
+                solicitud,
+                CancellationToken.None);
+
+        Assert.True(resultado.Exitoso);
+        DTOOpenCodeMensajeSolicitud solicitudCapturada =
+            Assert.Single(cliente.SolicitudesMensaje);
+        string contenidoEnviado = solicitudCapturada.Partes[0].Texto;
+        Assert.Contains("[doc-1] documento (pdf)", contenidoEnviado);
+        Assert.DoesNotContain("tenants/99/secreto.pdf", contenidoEnviado);
+        Assert.DoesNotContain("s3-privado", contenidoEnviado);
+        Assert.DoesNotContain("cadena de pensamiento privada", contenidoEnviado);
+        Assert.DoesNotContain("sig-abc", contenidoEnviado);
+        Assert.DoesNotContain(
+            "reasoningDetails",
+            contenidoEnviado,
+            StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(
+            "\"reasoning\"",
+            contenidoEnviado,
+            StringComparison.OrdinalIgnoreCase);
+        registroLogger.AssertSinErrores();
+    }
+
+    [Fact]
+    public async Task Decision_LimiteVentanaManual_NoDebeOfrecerseEnPromptYDebeRechazarseComoError()
+    {
+        ClienteOpenCodeSecuenciaPrueba cliente = new();
+        cliente.AgregarRespuesta(
+            CrearRespuestaExitosa(
+                "{\"accion\":\"limite_ventana\",\"motivo\":\"usuario pidió reiniciar memoria\"}"));
+        RegistroLoggerPrueba registroLogger = new();
+        OpenCodeIntencionContextoServicio servicio = new(
+            cliente,
+            CrearAdaptador(),
+            new LoggerPrueba<OpenCodeIntencionContextoServicio>(
+                registroLogger));
+
+        ResultadoIntencionContexto resultado =
+            await servicio.DecidirAsync(
+                CrearSolicitudIntencion(),
+                CancellationToken.None);
+
+        DTOOpenCodeMensajeSolicitud solicitudCapturada =
+            Assert.Single(cliente.SolicitudesMensaje);
+        Assert.DoesNotContain("limite_ventana", solicitudCapturada.Sistema);
+        Assert.Equal(AccionContextoTipo.Error, resultado.TipoAccion);
+        Assert.NotEqual(
+            AccionContextoTipo.LimiteVentanaAlcanzado,
+            resultado.TipoAccion);
         registroLogger.AssertSinErrores();
     }
 
