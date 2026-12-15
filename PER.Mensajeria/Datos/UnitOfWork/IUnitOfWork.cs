@@ -9,6 +9,7 @@ using PER.Mensajeria.Datos.Repositorio.ConversacionParticipante;
 using PER.Mensajeria.Datos.Repositorio.CuentaCanal;
 using PER.Mensajeria.Datos.Repositorio.DatoContacto;
 using PER.Mensajeria.Datos.Repositorio.DireccionContacto;
+using PER.Mensajeria.Datos.Repositorio.ElementoMultimediaContexto;
 using PER.Mensajeria.Datos.Repositorio.EnvioMensaje;
 using PER.Mensajeria.Datos.Repositorio.Infobip;
 using PER.Mensajeria.Datos.Repositorio.LineaConversacion;
@@ -61,6 +62,7 @@ public interface IUnitOfWork
     IAutenticacionMensajeRepositorio AutenticacionMensajeRepositorio => throw new NotImplementedException();
     IMensajeInteractivoRepositorio MensajeInteractivoRepositorio => throw new NotImplementedException();
     IOpcionMensajeRepositorio OpcionMensajeRepositorio => throw new NotImplementedException();
+    IElementoMultimediaContextoRepositorio ElementoMultimediaContextoRepositorio => throw new NotImplementedException();
 
     Task<int> SaveChangesAsync();
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);

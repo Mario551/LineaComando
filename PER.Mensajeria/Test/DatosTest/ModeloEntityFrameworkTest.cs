@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using PER.Mensajeria.Datos.Contexto;
+using PER.Mensajeria.Datos.Repositorio.ElementoMultimediaContexto;
+using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.Infobip.DAO;
 
@@ -20,6 +22,7 @@ public class ModeloEntityFrameworkTest
         Assert.Equal("per_roles_contexto_ia", ObtenerEntidad(contexto, typeof(DAORolContextoIA)).GetTableName());
         Assert.Equal("per_tipos_entrada_contexto_ia", ObtenerEntidad(contexto, typeof(DAOTipoEntradaContextoIA)).GetTableName());
         Assert.Equal("per_metadata_entradas_contexto_ia", ObtenerEntidad(contexto, typeof(DAOMetadataEntradaContextoIA)).GetTableName());
+        Assert.Equal("per_elementos_multimedia_contexto", ObtenerEntidad(contexto, typeof(DAOElementoMultimediaContexto)).GetTableName());
         Assert.Equal("per_compactaciones_contexto_conversacion", ObtenerEntidad(contexto, typeof(DAOCompactacionContextoConversacion)).GetTableName());
         Assert.Equal("per_estados_ejecucion_comando_contexto", ObtenerEntidad(contexto, typeof(DAOEstadoEjecucionComandoContexto)).GetTableName());
         Assert.Equal("per_ejecuciones_comando_contexto", ObtenerEntidad(contexto, typeof(DAOEjecucionComandoContexto)).GetTableName());
@@ -75,6 +78,7 @@ public class ModeloEntityFrameworkTest
         IEntityType entidadInformacionTecnicaLlamadasIA = ObtenerEntidad(contexto, typeof(DAOInformacionTecnicaLlamadaIALineaConversacion));
         IEntityType entidadCompactacionContexto = ObtenerEntidad(contexto, typeof(DAOCompactacionContextoConversacion));
         IEntityType entidadEjecucionComando = ObtenerEntidad(contexto, typeof(DAOEjecucionComandoContexto));
+        IEntityType entidadElementoMultimedia = ObtenerEntidad(contexto, typeof(DAOElementoMultimediaContexto));
 
         Assert.Contains("SqlServer", contexto.Database.ProviderName, StringComparison.OrdinalIgnoreCase);
         Assert.Equal("mensajeria_sql_test", contexto.Model.GetDefaultSchema());
@@ -86,6 +90,7 @@ public class ModeloEntityFrameworkTest
         Assert.Equal("datetime2", entidadInformacionTecnicaLlamadasIA.FindProperty(nameof(DAOInformacionTecnicaLlamadaIALineaConversacion.FechaCreacion))?.GetColumnType());
         Assert.Equal("datetime2", entidadCompactacionContexto.FindProperty(nameof(DAOCompactacionContextoConversacion.FechaCreacion))?.GetColumnType());
         Assert.Equal("datetime2", entidadEjecucionComando.FindProperty(nameof(DAOEjecucionComandoContexto.FechaEncolado))?.GetColumnType());
+        Assert.Equal("datetime2", entidadElementoMultimedia.FindProperty(nameof(DAOElementoMultimediaContexto.VigenteHasta))?.GetColumnType());
         AssertModeloContextoIA(contexto);
         AssertModeloCompactacionContexto(contexto);
         AssertModeloEjecucionComando(contexto, true);
@@ -138,6 +143,34 @@ public class ModeloEntityFrameworkTest
             intento,
             nameof(DAOIntentoEnvioMensajeInfobip.IDEstado),
             nameof(DAOIntentoEnvioMensajeInfobip.FechaInicio));
+    }
+
+    [Fact]
+    public void ElementoMultimediaContexto_DebeConfigurarTablaLongitudesPotenciaDosRelacionEIndices()
+    {
+        using (MensajeriaContextoDB contextoPostgreSql = CrearContexto())
+        {
+            AssertModeloElementoMultimediaContexto(contextoPostgreSql, "timestamp without time zone");
+        }
+
+        using (MensajeriaContextoDB contextoSqlServer = CrearContextoSqlServer("mensajeria_sql_test"))
+        {
+            AssertModeloElementoMultimediaContexto(contextoSqlServer, "datetime2");
+        }
+    }
+
+    [Fact]
+    public void UnitOfWork_DebeExponerElementoMultimediaContextoRepositorio()
+    {
+        using MensajeriaContextoDB contexto = CrearContexto();
+        IUnitOfWork unitOfWork = new UnitOfWork(contexto);
+
+        IElementoMultimediaContextoRepositorio? repositorio = null;
+        Exception? error = Record.Exception(() => repositorio = unitOfWork.ElementoMultimediaContextoRepositorio);
+
+        Assert.Null(error);
+        Assert.NotNull(repositorio);
+        Assert.IsAssignableFrom<IElementoMultimediaContextoRepositorio>(repositorio);
     }
 
     private static MensajeriaContextoDB CrearContexto()
@@ -263,6 +296,95 @@ public class ModeloEntityFrameworkTest
             indice.Properties.Select(propiedad => propiedad.Name)
                 .SequenceEqual([nameof(DAOEjecucionComandoContexto.IDProcesamientoInternoMensaje)]));
         Assert.Equal(esSqlServer ? "[activa] = 1" : "\"activa\" = TRUE", indiceActivo.GetFilter());
+    }
+
+    private static void AssertModeloElementoMultimediaContexto(
+        MensajeriaContextoDB contexto,
+        string tipoFechaEsperado)
+    {
+        IEntityType entidad = ObtenerEntidad(contexto, typeof(DAOElementoMultimediaContexto));
+
+        Assert.Equal("per_elementos_multimedia_contexto", entidad.GetTableName());
+
+        IKey? clavePrimaria = entidad.FindPrimaryKey();
+        Assert.NotNull(clavePrimaria);
+        Assert.Equal("per_pk_elementos_multimedia_contexto", clavePrimaria.GetName());
+        Assert.Equal(
+            [nameof(DAOElementoMultimediaContexto.ID)],
+            clavePrimaria.Properties.Select(propiedad => propiedad.Name).ToArray());
+
+        IProperty id = ObtenerPropiedad(entidad, nameof(DAOElementoMultimediaContexto.ID));
+        Assert.Equal("id", id.GetColumnName());
+        Assert.Equal(ValueGenerated.OnAdd, id.ValueGenerated);
+        Assert.False(id.IsNullable);
+
+        AssertColumna(entidad, nameof(DAOElementoMultimediaContexto.IDMetadataEntradaContextoIA), "id_metadata_entrada_contexto_ia", false, null);
+        AssertColumna(entidad, nameof(DAOElementoMultimediaContexto.Orden), "orden", false, null);
+        AssertColumna(entidad, nameof(DAOElementoMultimediaContexto.Identificador), "identificador", false, 128);
+        AssertColumna(entidad, nameof(DAOElementoMultimediaContexto.TipoMensaje), "tipo_mensaje", false, 32);
+        AssertColumna(entidad, nameof(DAOElementoMultimediaContexto.Mime), "mime", false, 128);
+        AssertColumna(entidad, nameof(DAOElementoMultimediaContexto.Extension), "extension", false, 32);
+        AssertColumna(entidad, nameof(DAOElementoMultimediaContexto.Proveedor), "proveedor", false, 64);
+        AssertColumna(entidad, nameof(DAOElementoMultimediaContexto.Clave), "clave", false, 1024);
+        AssertColumna(entidad, nameof(DAOElementoMultimediaContexto.NombreArchivo), "nombre_archivo", true, 512);
+        AssertColumna(entidad, nameof(DAOElementoMultimediaContexto.TamanoBytes), "tamano_bytes", true, null);
+        AssertColumna(entidad, nameof(DAOElementoMultimediaContexto.Pie), "pie", true, 1024);
+
+        IProperty vigenteHasta = AssertColumna(entidad, nameof(DAOElementoMultimediaContexto.VigenteHasta), "vigente_hasta", true, null);
+        Assert.Equal(tipoFechaEsperado, vigenteHasta.GetColumnType());
+
+        IForeignKey llaveForanea = Assert.Single(entidad.GetForeignKeys());
+        Assert.Equal(typeof(DAOMetadataEntradaContextoIA), llaveForanea.PrincipalEntityType.ClrType);
+        Assert.Equal("per_fk_elementos_multimedia_contexto_metadata_entrada", llaveForanea.GetConstraintName());
+        Assert.Equal(DeleteBehavior.Restrict, llaveForanea.DeleteBehavior);
+        Assert.Equal(
+            [nameof(DAOElementoMultimediaContexto.IDMetadataEntradaContextoIA)],
+            llaveForanea.Properties.Select(propiedad => propiedad.Name).ToArray());
+
+        IIndex? indiceUnico = entidad.GetIndexes().SingleOrDefault(indice =>
+            indice.Properties.Select(propiedad => propiedad.Name).SequenceEqual(
+            [
+                nameof(DAOElementoMultimediaContexto.IDMetadataEntradaContextoIA),
+                nameof(DAOElementoMultimediaContexto.Identificador)
+            ]));
+        Assert.NotNull(indiceUnico);
+        Assert.True(indiceUnico.IsUnique);
+        Assert.Equal("per_uk_elementos_multimedia_contexto_entrada_identificador", indiceUnico.GetDatabaseName());
+
+        IIndex? indiceOrden = entidad.GetIndexes().SingleOrDefault(indice =>
+            indice.Properties.Select(propiedad => propiedad.Name).SequenceEqual(
+            [
+                nameof(DAOElementoMultimediaContexto.IDMetadataEntradaContextoIA),
+                nameof(DAOElementoMultimediaContexto.Orden)
+            ]));
+        Assert.NotNull(indiceOrden);
+        Assert.False(indiceOrden.IsUnique);
+        Assert.Equal("per_ix_elementos_multimedia_contexto_entrada_orden", indiceOrden.GetDatabaseName());
+    }
+
+    private static IProperty ObtenerPropiedad(IEntityType entidad, string nombrePropiedad)
+    {
+        IProperty? propiedad = entidad.FindProperty(nombrePropiedad);
+        Assert.NotNull(propiedad);
+        return propiedad;
+    }
+
+    private static IProperty AssertColumna(
+        IEntityType entidad,
+        string nombrePropiedad,
+        string nombreColumnaEsperado,
+        bool permiteNulos,
+        int? longitudMaximaEsperada)
+    {
+        IProperty propiedad = ObtenerPropiedad(entidad, nombrePropiedad);
+        Assert.Equal(nombreColumnaEsperado, propiedad.GetColumnName());
+        Assert.Equal(permiteNulos, propiedad.IsNullable);
+        if (longitudMaximaEsperada.HasValue)
+        {
+            Assert.Equal(longitudMaximaEsperada.Value, propiedad.GetMaxLength());
+        }
+
+        return propiedad;
     }
 
     private static void AssertIndice(IEntityType entidad, params string[] propiedades)
