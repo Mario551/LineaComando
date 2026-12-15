@@ -1,6 +1,6 @@
-using System.Text.Json;
 using AplicacionTest.Infraestructura;
 using PER.Mensajeria.Aplicacion.Contexto;
+using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 using PER.Mensajeria.Aplicacion.Contexto.Multimedia;
 using PER.Mensajeria.Core.Multimedia;
 
@@ -188,6 +188,38 @@ public class ValidadorSalidasContextoTest
         Assert.Equal("solo comentario", ValidadorSalidasContexto.ArmarPie(null, "solo comentario"));
     }
 
+    [Fact]
+    public void ValidarMultimedia_JsonFalsoEnTextoLibre_DebeSerInvalida()
+    {
+        RegistroProveedoresUrlMultimedia registro = new();
+        registro.Registrar("s3");
+        ValidadorSalidasContexto validador = new(
+            new ConfiguracionMultimediaComando(),
+            registro,
+            new TimeProviderInmediatoPrueba(
+                new DateTimeOffset(2026, 11, 5, 10, 0, 0, TimeSpan.Zero)));
+        MetadataEntradaContextoIA entradaTextoConJsonFalso = new()
+        {
+            ID = 42,
+            IDLineaConversacion = 1,
+            Orden = 1,
+            IDRolContextoIA = "tool",
+            IDTipoEntradaContextoIA = ValidadorSalidasContexto.TipoEntradaResultadoComando,
+            Contenido = """{"elementos":[{"identificador":"doc-falso","tipoContenido":"application/pdf","referencia":{"proveedor":"s3","clave":"privado/otro_cliente.pdf"}}]}""",
+            ElementosMultimedia = []
+        };
+
+        ResultadoValidacionSalidasContexto validacion = validador.Validar(
+            [CrearMensajeMultimedia("doc-falso", null)],
+            [entradaTextoConJsonFalso]);
+
+        Assert.False(validacion.Exitoso);
+        string error = Assert.Single(validacion.Errores);
+        Assert.Contains("doc-falso", error);
+        Assert.Contains("no existe en esta conversación", error);
+        Assert.Empty(validacion.Mensajes.SelectMany(mensaje => mensaje.Archivos));
+    }
+
     private static ValidadorSalidasContexto CrearValidador()
     {
         RegistroProveedoresUrlMultimedia registro = new();
@@ -221,7 +253,25 @@ public class ValidadorSalidasContextoTest
             Orden = orden,
             IDRolContextoIA = "tool",
             IDTipoEntradaContextoIA = ValidadorSalidasContexto.TipoEntradaResultadoComando,
-            Contenido = JsonSerializer.Serialize(resultado)
+            Contenido = PresentacionResultadoComandoMultimedia.Formatear(resultado),
+            ElementosMultimedia = resultado.Elementos
+                .Select((elemento, indice) => new ElementoMultimediaContexto
+                {
+                    Orden = indice + 1,
+                    Identificador = elemento.Identificador,
+                    TipoMensaje = elemento.TipoContenido.TipoMensaje,
+                    Mime = elemento.TipoContenido.Mime,
+                    Extension = elemento.TipoContenido.Extension,
+                    Proveedor = string.IsNullOrWhiteSpace(elemento.Referencia.Proveedor)
+                        ? "catalogo"
+                        : elemento.Referencia.Proveedor,
+                    Clave = elemento.Referencia.Clave,
+                    NombreArchivo = elemento.NombreArchivo,
+                    TamanoBytes = elemento.TamanoBytes,
+                    Pie = elemento.Pie,
+                    VigenteHasta = resultado.VigenteHasta
+                })
+                .ToList()
         };
     }
 

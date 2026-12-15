@@ -1,54 +1,27 @@
-using PER.Mensajeria.Core.Multimedia;
+using PER.Mensajeria.Core.Comandos;
 
 namespace PER.Mensajeria.Aplicacion.Contexto;
 
-public class ResultadoComandoContexto
+public sealed class ResultadoComandoContexto
 {
-    public bool Exitoso { get; set; }
-    public string? Resultado { get; set; }
-    public string? Error { get; set; }
+    public bool Exitoso { get; init; }
+    public IResultadoComandoContexto? Datos { get; init; }
+    public string? Error { get; init; }
 
-    /// <summary>Forma 1: la IA elige los elementos.</summary>
-    public ResultadoMultimediaComando? Multimedia { get; set; }
-
-    /// <summary>Forma 2: mensajes ya armados.</summary>
-    public RespuestaMultimediaComando? RespuestaMultimedia { get; set; }
-
-    public static ResultadoComandoContexto Exito(string resultado)
+    public static ResultadoComandoContexto Exito(IResultadoComandoContexto datos)
     {
+        ArgumentNullException.ThrowIfNull(datos);
+
         return new ResultadoComandoContexto
         {
             Exitoso = true,
-            Resultado = resultado
+            Datos = datos
         };
     }
 
-    public static ResultadoComandoContexto ExitoMultimedia(
-        ResultadoMultimediaComando multimedia,
-        string resultado)
+    public static ResultadoComandoContexto ExitoTexto(string texto)
     {
-        ArgumentNullException.ThrowIfNull(multimedia);
-
-        return new ResultadoComandoContexto
-        {
-            Exitoso = true,
-            Resultado = resultado,
-            Multimedia = multimedia
-        };
-    }
-
-    public static ResultadoComandoContexto ExitoRespuestaMultimedia(
-        RespuestaMultimediaComando respuesta,
-        string resultado)
-    {
-        ArgumentNullException.ThrowIfNull(respuesta);
-
-        return new ResultadoComandoContexto
-        {
-            Exitoso = true,
-            Resultado = resultado,
-            RespuestaMultimedia = respuesta
-        };
+        return Exito(new ResultadoTextoComando(texto));
     }
 
     public static ResultadoComandoContexto Fallo(string error)

@@ -10,7 +10,7 @@ namespace AplicacionTest.Multimedia;
 public class PresentacionMultimediaTest
 {
     [Fact]
-    public void PresentacionCompacta_SinReferencias()
+    public void Formatear_SinReferencias()
     {
         ResultadoMultimediaComando resultado = new()
         {
@@ -33,8 +33,7 @@ public class PresentacionMultimediaTest
             ]
         };
 
-        string compacto = PresentacionResultadoComandoMultimedia.Compactar(
-            JsonSerializer.Serialize(resultado));
+        string compacto = PresentacionResultadoComandoMultimedia.Formatear(resultado);
 
         Assert.Contains("Estos son los elementos disponibles.", compacto);
         Assert.Contains(
@@ -48,19 +47,17 @@ public class PresentacionMultimediaTest
     }
 
     [Fact]
-    public void PresentacionCompacta_TextoPlanoYForma2_SinCambios()
+    public void Formatear_ListaVaciaSinTexto_DebeDevolverMensajeLimpio()
     {
-        Assert.Equal(
-            "pedido encontrado",
-            PresentacionResultadoComandoMultimedia.Compactar("pedido encontrado"));
-
-        RespuestaMultimediaComando respuesta = new()
+        ResultadoMultimediaComando resultado = new()
         {
-            ResumenParaIA = "Se enviaron dos mensajes."
+            Texto = null,
+            Elementos = []
         };
-        string json = JsonSerializer.Serialize(respuesta);
 
-        Assert.Equal(json, PresentacionResultadoComandoMultimedia.Compactar(json));
+        Assert.Equal(
+            "Sin elementos multimedia disponibles.",
+            PresentacionResultadoComandoMultimedia.Formatear(resultado));
     }
 
     [Fact]

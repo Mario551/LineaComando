@@ -505,10 +505,6 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
         MetadataEntradaContextoIA entrada)
     {
         string contenido = entrada.Contenido ?? string.Empty;
-        if (entrada.IDTipoEntradaContextoIA == TipoResultadoComando)
-        {
-            contenido = PresentacionResultadoComandoMultimedia.Compactar(contenido);
-        }
 
         if (entrada.IDTipoEntradaContextoIA != TipoResultadoValidacionSalida
             || contenido.StartsWith(

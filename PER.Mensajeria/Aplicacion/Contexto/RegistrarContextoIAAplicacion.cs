@@ -1,30 +1,17 @@
 using Microsoft.EntityFrameworkCore;
-using PER.Mensajeria.Aplicacion.ColaMensajeria.Salida;
-using PER.Mensajeria.Core.Constante;
-using PER.Mensajeria.Core.Multimedia;
+using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DAO;
-using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 
 namespace PER.Mensajeria.Aplicacion.Contexto;
 
 public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
 {
-    private const string DireccionSalida = "salida";
-    private const string EstadoEnvioPendiente = "pendiente";
-
     private readonly IUnitOfWorkFactory unitOfWorkFactory;
-    private readonly IColaEventosMensajeriaSalidaServicio? colaEventosMensajeriaSalidaServicio;
-    private readonly IRegistroProveedoresUrlMultimedia? registroProveedoresUrlMultimedia;
 
-    public RegistrarContextoIAAplicacion(
-        IUnitOfWorkFactory unitOfWorkFactory,
-        IColaEventosMensajeriaSalidaServicio? colaEventosMensajeriaSalidaServicio = null,
-        IRegistroProveedoresUrlMultimedia? registroProveedoresUrlMultimedia = null)
+    public RegistrarContextoIAAplicacion(IUnitOfWorkFactory unitOfWorkFactory)
     {
         this.unitOfWorkFactory = unitOfWorkFactory;
-        this.colaEventosMensajeriaSalidaServicio = colaEventosMensajeriaSalidaServicio;
-        this.registroProveedoresUrlMultimedia = registroProveedoresUrlMultimedia;
     }
 
     public async Task<IReadOnlyList<MetadataEntradaContextoIA>> ObtenerMetadataEntradasAsync(
@@ -56,7 +43,7 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
         await using IUnitOfWorkScope alcanceUnitOfWork = unitOfWorkFactory.Crear();
         IUnitOfWork unitOfWork = alcanceUnitOfWork.UnitOfWork;
 
-        return await (
+        List<MetadataEntradaContextoIA> entradas = await (
             from entrada in unitOfWork.MetadataEntradaContextoIARepositorio.GetNoTracking()
             join info in unitOfWork.InformacionTecnicaLlamadaIALineaConversacionRepositorio.GetNoTracking()
                 on entrada.IDInformacionTecnicaLlamadaIA equals (long?)info.ID into informacionTecnicaEntrada
@@ -105,6 +92,29 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
                         Error = info.Error
                     }
             }).ToListAsync(cancellationToken);
+
+        if (entradas.Count > 0)
+        {
+            List<long> idsEntradas = entradas.Select(entrada => entrada.ID).ToList();
+            List<DAOElementoMultimediaContexto> elementos = await unitOfWork
+                .ElementoMultimediaContextoRepositorio
+                .GetNoTracking()
+                .Where(elemento => idsEntradas.Contains(elemento.IDMetadataEntradaContextoIA))
+                .OrderBy(elemento => elemento.Orden)
+                .ThenBy(elemento => elemento.ID)
+                .ToListAsync(cancellationToken);
+            ILookup<long, DAOElementoMultimediaContexto> elementosPorEntrada =
+                elementos.ToLookup(elemento => elemento.IDMetadataEntradaContextoIA);
+
+            foreach (MetadataEntradaContextoIA entrada in entradas)
+            {
+                entrada.ElementosMultimedia = elementosPorEntrada[entrada.ID]
+                    .Select(MapearElementoMultimedia)
+                    .ToList();
+            }
+        }
+
+        return entradas;
     }
 
     public async Task<ResultadoRegistrarDecisionContextoIA> RegistrarDecisionAsync(
@@ -186,6 +196,7 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
         long idEjecucionComandoContexto,
         SolicitudRegistrarMetadataEntradaContextoIA entrada,
         ResultadoComandoContexto resultadoComando,
+        PlanProcesamientoResultadoComando? plan,
         CancellationToken cancellationToken)
     {
         await using IUnitOfWorkScope alcanceUnitOfWork = unitOfWorkFactory.Crear();
@@ -194,8 +205,7 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
         DAOEjecucionComandoContexto ejecucion = await unitOfWork.EjecucionComandoContextoRepositorio.Get()
             .SingleAsync(ejecucionActual => ejecucionActual.ID == idEjecucionComandoContexto, cancellationToken);
         DAOMetadataEntradaContextoIA? daoEntrada = null;
-        List<DAOEnvioMensaje> envios = [];
-        DateTime fechaSalidas = DateTime.Now;
+        List<DAOElementoMultimediaContexto> daoElementos = [];
 
         await unitOfWork.BeginTransactionAsync(cancellationToken);
         try
@@ -208,16 +218,36 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
             await unitOfWork.MetadataEntradaContextoIARepositorio.AgregarAsync(daoEntrada, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
-            if (resultadoComando.Exitoso
-                && resultadoComando.RespuestaMultimedia is RespuestaMultimediaComando respuestaMultimedia)
+            if (resultadoComando.Exitoso && plan is not null && plan.ElementosMultimedia.Count > 0)
             {
-                envios = await RegistrarSalidasMultimediaAsync(
-                    unitOfWork,
-                    entrada,
-                    daoEntrada.ID,
-                    respuestaMultimedia,
-                    fechaSalidas,
-                    cancellationToken);
+                foreach (ElementoMultimediaContexto elemento in plan.ElementosMultimedia)
+                {
+                    DAOElementoMultimediaContexto daoElemento = new()
+                    {
+                        IDMetadataEntradaContextoIA = daoEntrada.ID,
+                        Orden = elemento.Orden,
+                        Identificador = elemento.Identificador,
+                        TipoMensaje = elemento.TipoMensaje,
+                        Mime = elemento.Mime,
+                        Extension = elemento.Extension,
+                        Proveedor = elemento.Proveedor,
+                        Clave = elemento.Clave,
+                        NombreArchivo = elemento.NombreArchivo,
+                        TamanoBytes = elemento.TamanoBytes,
+                        Pie = elemento.Pie,
+                        VigenteHasta = elemento.VigenteHasta.HasValue
+                            ? DateTime.SpecifyKind(
+                                elemento.VigenteHasta.Value.UtcDateTime,
+                                DateTimeKind.Unspecified)
+                            : (DateTime?)null
+                    };
+                    await unitOfWork.ElementoMultimediaContextoRepositorio.AgregarAsync(
+                        daoElemento,
+                        cancellationToken);
+                    daoElementos.Add(daoElemento);
+                }
+
+                await unitOfWork.SaveChangesAsync(cancellationToken);
             }
 
             ejecucion.IDMetadataEntradaResultadoContextoIA = daoEntrada.ID;
@@ -231,9 +261,16 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
             await unitOfWork.SaveChangesAsync(cancellationToken);
             await unitOfWork.CommitTransactionAsync(cancellationToken);
 
-            MetadataEntradaContextoIA metadata = MapearMetadataEntrada(daoEntrada);
-            PublicarSalidas(envios, fechaSalidas);
-            return metadata;
+            MetadataEntradaContextoIA resultado = MapearMetadataEntrada(daoEntrada);
+            if (daoElementos.Count > 0)
+            {
+                resultado.ElementosMultimedia = plan!
+                    .ElementosMultimedia
+                    .Select(MapearElementoMultimedia)
+                    .ToList();
+            }
+
+            return resultado;
         }
         catch
         {
@@ -252,6 +289,11 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
             if (daoEntrada is not null)
             {
                 unitOfWork.MetadataEntradaContextoIARepositorio.LiberarRastreo(daoEntrada);
+            }
+
+            foreach (DAOElementoMultimediaContexto daoElemento in daoElementos)
+            {
+                unitOfWork.ElementoMultimediaContextoRepositorio.LiberarRastreo(daoElemento);
             }
 
             unitOfWork.EjecucionComandoContextoRepositorio.LiberarRastreo(ejecucion);
@@ -280,122 +322,6 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
         finally
         {
             unitOfWork.MetadataEntradaContextoIARepositorio.LiberarRastreo(dao);
-        }
-    }
-
-    private async Task<List<DAOEnvioMensaje>> RegistrarSalidasMultimediaAsync(
-        IUnitOfWork unitOfWork,
-        SolicitudRegistrarMetadataEntradaContextoIA entrada,
-        long idEntradaContextoIA,
-        RespuestaMultimediaComando respuesta,
-        DateTime fecha,
-        CancellationToken cancellationToken)
-    {
-        DAOLineaConversacion? linea = await unitOfWork.LineaConversacionRepositorio.Get()
-            .SingleOrDefaultAsync(
-                lineaActual => lineaActual.ID == entrada.IDLineaConversacion,
-                cancellationToken);
-
-        string? telefonoOrigen = null;
-        string? telefonoDestino = null;
-        if (entrada.IDMensaje.HasValue)
-        {
-            DAOMensaje? mensajeOrigen = await unitOfWork.MensajeRepositorio.GetNoTracking()
-                .SingleOrDefaultAsync(
-                    mensajeActual => mensajeActual.ID == entrada.IDMensaje.Value,
-                    cancellationToken);
-            if (mensajeOrigen is not null)
-            {
-                telefonoOrigen = mensajeOrigen.TelefonoDestino;
-                telefonoDestino = mensajeOrigen.TelefonoOrigen;
-            }
-        }
-
-        List<DAOEnvioMensaje> envios = [];
-
-        foreach (MensajeMultimediaComando mensajeComando in respuesta.Mensajes)
-        {
-            ElementoMultimedia? elemento = mensajeComando.Elemento;
-            DAOMensaje mensaje = new()
-            {
-                IDLineaConversacion = entrada.IDLineaConversacion,
-                IDTipoMensaje = elemento is null
-                    ? TipoMensajeConstante.Texto
-                    : elemento.TipoContenido.TipoMensaje,
-                IDDireccionMensaje = DireccionSalida,
-                TelefonoOrigen = telefonoOrigen,
-                TelefonoDestino = telefonoDestino,
-                Contenido = elemento is null ? mensajeComando.Texto : elemento.Pie,
-                FechaMensaje = fecha,
-                FechaCreacion = fecha,
-                FechaActualizacion = fecha
-            };
-
-            await unitOfWork.MensajeRepositorio.AgregarAsync(mensaje, cancellationToken);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
-
-            if (elemento is not null)
-            {
-                string proveedor = elemento.Referencia.Proveedor
-                    ?? registroProveedoresUrlMultimedia?.Predeterminado
-                    ?? throw new InvalidOperationException(
-                        $"La referencia multimedia '{elemento.Identificador}' no tiene proveedor "
-                        + "y no hay un proveedor de URL multimedia predeterminado.");
-
-                await unitOfWork.ArchivoMensajeRepositorio.AgregarAsync(
-                    new DAOArchivoMensaje
-                    {
-                        IDMensaje = mensaje.ID,
-                        IDTipoContenidoArchivo = elemento.TipoContenido.Mime,
-                        NombreArchivo = elemento.NombreArchivo,
-                        TamanoBytes = elemento.TamanoBytes,
-                        UbicacionArchivo = elemento.Referencia.Clave,
-                        ProveedorAlmacenamiento = proveedor,
-                        IdentificadorExternoArchivo =
-                            $"{idEntradaContextoIA}:{elemento.Identificador}",
-                        IDEstadoPreparacionArchivo = EstadoPreparacionArchivoConstante.NoRequerido,
-                        FechaCreacion = fecha
-                    },
-                    cancellationToken);
-            }
-
-            DAOEnvioMensaje envio = new()
-            {
-                IDMensaje = mensaje.ID,
-                IDEstadoEnvioMensaje = EstadoEnvioPendiente,
-                Intentos = 0,
-                FechaCreacion = fecha
-            };
-
-            await unitOfWork.EnvioMensajeRepositorio.AgregarAsync(envio, cancellationToken);
-            envios.Add(envio);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
-        }
-
-        if (linea is not null)
-        {
-            linea.FechaUltimaActividad = fecha;
-            unitOfWork.LineaConversacionRepositorio.Actualizar(linea);
-        }
-
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        return envios;
-    }
-
-    private void PublicarSalidas(List<DAOEnvioMensaje> envios, DateTime fecha)
-    {
-        if (colaEventosMensajeriaSalidaServicio is null)
-        {
-            return;
-        }
-
-        foreach (DAOEnvioMensaje envio in envios)
-        {
-            colaEventosMensajeriaSalidaServicio.Publicar(new EventoMensajeriaSalida
-            {
-                IDEnvioMensaje = envio.ID,
-                FechaCreacion = fecha
-            });
         }
     }
 
@@ -520,6 +446,44 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
             ToolCallID = dao.ToolCallID,
             FechaEntrada = dao.FechaEntrada,
             FechaCreacion = dao.FechaCreacion
+        };
+    }
+
+    private static ElementoMultimediaContexto MapearElementoMultimedia(ElementoMultimediaContexto elemento)
+    {
+        return new ElementoMultimediaContexto
+        {
+            Orden = elemento.Orden,
+            Identificador = elemento.Identificador,
+            TipoMensaje = elemento.TipoMensaje,
+            Mime = elemento.Mime,
+            Extension = elemento.Extension,
+            Proveedor = elemento.Proveedor,
+            Clave = elemento.Clave,
+            NombreArchivo = elemento.NombreArchivo,
+            TamanoBytes = elemento.TamanoBytes,
+            Pie = elemento.Pie,
+            VigenteHasta = elemento.VigenteHasta?.ToUniversalTime()
+        };
+    }
+
+    private static ElementoMultimediaContexto MapearElementoMultimedia(DAOElementoMultimediaContexto dao)
+    {
+        return new ElementoMultimediaContexto
+        {
+            Orden = dao.Orden,
+            Identificador = dao.Identificador,
+            TipoMensaje = dao.TipoMensaje,
+            Mime = dao.Mime,
+            Extension = dao.Extension,
+            Proveedor = dao.Proveedor,
+            Clave = dao.Clave,
+            NombreArchivo = dao.NombreArchivo,
+            TamanoBytes = dao.TamanoBytes,
+            Pie = dao.Pie,
+            VigenteHasta = dao.VigenteHasta.HasValue
+                ? new DateTimeOffset(DateTime.SpecifyKind(dao.VigenteHasta.Value, DateTimeKind.Utc))
+                : (DateTimeOffset?)null
         };
     }
 }

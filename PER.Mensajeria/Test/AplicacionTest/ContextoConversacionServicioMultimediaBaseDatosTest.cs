@@ -57,6 +57,18 @@ public class ContextoConversacionServicioMultimediaBaseDatosTest
             .SingleAsync(entrada =>
                 entrada.IDLineaConversacion == solicitud.IDLineaConversacion
                 && entrada.IDTipoEntradaContextoIA == "resultado_comando");
+        Assert.DoesNotContain("catalogo/sku-1", entradaResultado.Contenido);
+        Assert.DoesNotContain("catalogo", entradaResultado.Contenido);
+
+        List<DAOElementoMultimediaContexto> elementosPersistidos = await contexto
+            .ElementosMultimediaContexto
+            .AsNoTracking()
+            .Where(elemento => elemento.IDMetadataEntradaContextoIA == entradaResultado.ID)
+            .ToListAsync();
+        DAOElementoMultimediaContexto elementoPersistido = Assert.Single(elementosPersistidos);
+        Assert.Equal("SKU-1", elementoPersistido.Identificador);
+        Assert.Equal("catalogo", elementoPersistido.Proveedor);
+        Assert.Equal("catalogo/sku-1", elementoPersistido.Clave);
 
         DAOMensaje salida = await contexto.Mensajes
             .AsNoTracking()
@@ -141,7 +153,30 @@ public class ContextoConversacionServicioMultimediaBaseDatosTest
         SolicitudContextoConversacion solicitud)
     {
         ResultadoMultimediaComando resultado = CrearResultadoMultimedia();
-        await registrar.RegistrarMetadataEntradaAsync(
+        PlanProcesamientoResultadoComando plan = CrearPlanMultimedia(resultado);
+        ResultadoRegistrarDecisionContextoIA decision = await registrar.RegistrarDecisionAsync(
+            solicitud,
+            CrearInformacionTecnica(AccionContextoTipo.Comando),
+            new SolicitudRegistrarMetadataEntradaContextoIA
+            {
+                IDLineaConversacion = solicitud.IDLineaConversacion,
+                IDMensaje = solicitud.IDMensaje,
+                IDProcesamientoInternoMensaje = solicitud.IDProcesamientoInternoMensaje,
+                IDRolContextoIA = "assistant",
+                IDTipoEntradaContextoIA = "decision_comando",
+                Contenido = "{\"accion\":\"comando\",\"codigoComando\":\"catalogo\"}",
+                FechaEntrada = DateTime.Now
+            },
+            new SolicitudPrepararEjecucionComandoContexto
+            {
+                ProveedorEjecucion = "fake",
+                CodigoComando = "catalogo",
+                ParametrosJson = "{}"
+            },
+            CancellationToken.None);
+
+        await registrar.RegistrarMetadataResultadoComandoAsync(
+            decision.EjecucionComando!.ID,
             new SolicitudRegistrarMetadataEntradaContextoIA
             {
                 IDLineaConversacion = solicitud.IDLineaConversacion,
@@ -149,10 +184,39 @@ public class ContextoConversacionServicioMultimediaBaseDatosTest
                 IDProcesamientoInternoMensaje = solicitud.IDProcesamientoInternoMensaje,
                 IDRolContextoIA = "tool",
                 IDTipoEntradaContextoIA = ValidadorSalidasContexto.TipoEntradaResultadoComando,
-                Contenido = JsonSerializer.Serialize(resultado),
+                Contenido = plan.ContenidoParaIA,
                 FechaEntrada = DateTime.Now
             },
+            ResultadoComandoContexto.Exito(resultado),
+            plan,
             CancellationToken.None);
+    }
+
+    private static PlanProcesamientoResultadoComando CrearPlanMultimedia(
+        ResultadoMultimediaComando resultado)
+    {
+        return new PlanProcesamientoResultadoComando
+        {
+            ContenidoParaIA = PresentacionResultadoComandoMultimedia.Formatear(resultado),
+            ElementosMultimedia = resultado.Elementos
+                .Select((elemento, indice) => new ElementoMultimediaContexto
+                {
+                    Orden = indice + 1,
+                    Identificador = elemento.Identificador,
+                    TipoMensaje = elemento.TipoContenido.TipoMensaje,
+                    Mime = elemento.TipoContenido.Mime,
+                    Extension = elemento.TipoContenido.Extension,
+                    Proveedor = string.IsNullOrWhiteSpace(elemento.Referencia.Proveedor)
+                        ? "catalogo"
+                        : elemento.Referencia.Proveedor,
+                    Clave = elemento.Referencia.Clave,
+                    NombreArchivo = elemento.NombreArchivo,
+                    TamanoBytes = elemento.TamanoBytes,
+                    Pie = elemento.Pie,
+                    VigenteHasta = resultado.VigenteHasta
+                })
+                .ToList()
+        };
     }
 
     private static OrquestarMensajeContextoAplicacion CrearOrquestador(
@@ -366,8 +430,10 @@ public class ContextoConversacionServicioMultimediaBaseDatosTest
             CancellationToken cancellationToken)
         {
             ResultadoMultimediaComando resultado = CrearResultadoMultimedia();
-            string contenido = JsonSerializer.Serialize(resultado);
-            MetadataEntradaContextoIA entrada = await registrar.RegistrarMetadataEntradaAsync(
+            PlanProcesamientoResultadoComando plan = CrearPlanMultimedia(resultado);
+            ResultadoComandoContexto resultadoComando = ResultadoComandoContexto.Exito(resultado);
+            MetadataEntradaContextoIA entrada = await registrar.RegistrarMetadataResultadoComandoAsync(
+                ejecucion.ID,
                 new SolicitudRegistrarMetadataEntradaContextoIA
                 {
                     IDLineaConversacion = solicitud.IDLineaConversacion,
@@ -375,15 +441,17 @@ public class ContextoConversacionServicioMultimediaBaseDatosTest
                     IDProcesamientoInternoMensaje = solicitud.IDProcesamientoInternoMensaje,
                     IDRolContextoIA = "tool",
                     IDTipoEntradaContextoIA = ValidadorSalidasContexto.TipoEntradaResultadoComando,
-                    Contenido = contenido,
+                    Contenido = plan.ContenidoParaIA,
                     ToolCallID = ejecucion.ToolCallID,
                     FechaEntrada = DateTime.Now
                 },
+                resultadoComando,
+                plan,
                 cancellationToken);
 
             return new ResultadoEjecucionComandoContexto
             {
-                Resultado = ResultadoComandoContexto.ExitoMultimedia(resultado, contenido),
+                Resultado = resultadoComando,
                 MetadataEntradaResultado = entrada
             };
         }

@@ -24,6 +24,7 @@ public interface IRegistrarContextoIAAplicacion
         long idEjecucionComandoContexto,
         SolicitudRegistrarMetadataEntradaContextoIA entrada,
         ResultadoComandoContexto resultadoComando,
+        PlanProcesamientoResultadoComando? plan,
         CancellationToken cancellationToken);
 
     Task<MetadataEntradaContextoIA> RegistrarMetadataEntradaAsync(

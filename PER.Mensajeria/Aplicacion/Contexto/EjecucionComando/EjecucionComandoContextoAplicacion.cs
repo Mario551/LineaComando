@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using PER.Mensajeria.Aplicacion.Contexto.Multimedia;
-using PER.Mensajeria.Core.Multimedia;
+using PER.Comandos.Tipos.Resultado;
 using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.DTO;
@@ -16,23 +15,27 @@ public class EjecucionComandoContextoAplicacion : IEjecucionComandoContextoAplic
     private readonly IUnitOfWorkFactory unitOfWorkFactory;
     private readonly IEjecutorComandoContextoServicio ejecutorComandoContextoServicio;
     private readonly IRegistrarContextoIAAplicacion registrarContextoIAAplicacion;
-    private readonly IRegistroProveedoresUrlMultimedia registroProveedoresUrlMultimedia;
-    private readonly ConfiguracionMultimediaComando configuracionMultimediaComando;
+    private readonly IReadOnlyDictionary<Type, IEstrategiaResultadoComando> estrategiasPorTipo;
 
     public EjecucionComandoContextoAplicacion(
         IUnitOfWorkFactory unitOfWorkFactory,
         IEjecutorComandoContextoServicio ejecutorComandoContextoServicio,
         IRegistrarContextoIAAplicacion registrarContextoIAAplicacion,
-        IRegistroProveedoresUrlMultimedia? registroProveedoresUrlMultimedia = null,
-        ConfiguracionMultimediaComando? configuracionMultimediaComando = null)
+        IEnumerable<IEstrategiaResultadoComando>? estrategias = null)
     {
         this.unitOfWorkFactory = unitOfWorkFactory;
         this.ejecutorComandoContextoServicio = ejecutorComandoContextoServicio;
         this.registrarContextoIAAplicacion = registrarContextoIAAplicacion;
-        this.registroProveedoresUrlMultimedia =
-            registroProveedoresUrlMultimedia ?? new RegistroProveedoresUrlMultimedia();
-        this.configuracionMultimediaComando =
-            configuracionMultimediaComando ?? new ConfiguracionMultimediaComando();
+
+        IEnumerable<IEstrategiaResultadoComando> estrategiasRegistradas = estrategias
+            ?? [new EstrategiaResultadoTextoComando(), new EstrategiaResultadoMultimediaComando()];
+        Dictionary<Type, IEstrategiaResultadoComando> indice = [];
+        foreach (IEstrategiaResultadoComando estrategia in estrategiasRegistradas)
+        {
+            indice.Add(estrategia.TipoResultado, estrategia);
+        }
+
+        this.estrategiasPorTipo = indice;
     }
 
     public string Proveedor => ejecutorComandoContextoServicio.Proveedor;
@@ -198,15 +201,12 @@ public class EjecucionComandoContextoAplicacion : IEjecucionComandoContextoAplic
         ResultadoComandoContexto resultado,
         CancellationToken cancellationToken)
     {
-        resultado = ValidarMultimedia(resultado);
-
-        string contenido = resultado.Exitoso
-            ? resultado.RespuestaMultimedia?.ResumenParaIA
-                ?? resultado.Resultado
-                ?? string.Empty
-            : JsonSerializer.Serialize(new Dictionary<string, string?>
+        (ResultadoComandoContexto resultadoProcesado, PlanProcesamientoResultadoComando? plan) =
+            ProcesarConEstrategia(resultado);
+        string contenido = plan?.ContenidoParaIA
+            ?? JsonSerializer.Serialize(new Dictionary<string, string?>
             {
-                ["error"] = resultado.Error ?? "El comando fallo sin detalle."
+                ["error"] = resultadoProcesado.Error ?? "El comando fallo sin detalle."
             });
 
         MetadataEntradaContextoIA entrada = await registrarContextoIAAplicacion.RegistrarMetadataResultadoComandoAsync(
@@ -222,97 +222,48 @@ public class EjecucionComandoContextoAplicacion : IEjecucionComandoContextoAplic
                 ToolCallID = ejecucion.ToolCallID,
                 FechaEntrada = DateTime.Now
             },
-            resultado,
+            resultadoProcesado,
+            plan,
             cancellationToken);
 
         return new ResultadoEjecucionComandoContexto
         {
-            Resultado = resultado,
+            Resultado = resultadoProcesado,
             MetadataEntradaResultado = entrada
         };
     }
 
-    private ResultadoComandoContexto ValidarMultimedia(ResultadoComandoContexto resultado)
+    private (ResultadoComandoContexto Resultado, PlanProcesamientoResultadoComando? Plan) ProcesarConEstrategia(
+        ResultadoComandoContexto resultado)
     {
         if (!resultado.Exitoso)
         {
-            return resultado;
+            return (resultado, null);
         }
 
-        try
+        if (resultado.Datos is null)
         {
-            if (resultado.Multimedia is ResultadoMultimediaComando multimedia)
-            {
-                multimedia.Validar();
-
-                if (multimedia.Elementos.Count > configuracionMultimediaComando.MaximoElementosPorResultado)
-                {
-                    return ResultadoComandoContexto.Fallo(
-                        $"El resultado multimedia '{multimedia.Texto ?? "sin texto"}' tiene "
-                        + $"{multimedia.Elementos.Count} elementos y el maximo es "
-                        + $"{configuracionMultimediaComando.MaximoElementosPorResultado}.");
-                }
-
-                string? errorProveedor = ResolverProveedores(
-                    multimedia.Elementos.Select(elemento => elemento.Referencia));
-                if (errorProveedor is not null)
-                {
-                    return ResultadoComandoContexto.Fallo(errorProveedor);
-                }
-            }
-            else if (resultado.RespuestaMultimedia is RespuestaMultimediaComando respuesta)
-            {
-                respuesta.Validar();
-
-                if (respuesta.Mensajes.Count > configuracionMultimediaComando.MaximoMediosPorRespuesta)
-                {
-                    return ResultadoComandoContexto.Fallo(
-                        $"La respuesta multimedia tiene {respuesta.Mensajes.Count} mensajes y el maximo es "
-                        + $"{configuracionMultimediaComando.MaximoMediosPorRespuesta}.");
-                }
-
-                string? errorProveedor = ResolverProveedores(
-                    respuesta.Mensajes
-                        .Where(mensaje => mensaje.Elemento is not null)
-                        .Select(mensaje => mensaje.Elemento!.Referencia));
-                if (errorProveedor is not null)
-                {
-                    return ResultadoComandoContexto.Fallo(errorProveedor);
-                }
-            }
+            return (ResultadoComandoContexto.Fallo("El resultado exitoso del comando no contiene datos."), null);
         }
-        catch (ArgumentException excepcion)
+
+        if (!estrategiasPorTipo.TryGetValue(resultado.Datos.GetType(), out IEstrategiaResultadoComando? estrategia))
         {
-            return ResultadoComandoContexto.Fallo(excepcion.Message);
+            return (
+                ResultadoComandoContexto.Fallo(
+                    $"No existe una estrategia registrada para procesar el tipo de resultado '{resultado.Datos.GetType().Name}'."),
+                null);
         }
 
-        return resultado;
-    }
-
-    private string? ResolverProveedores(IEnumerable<ReferenciaMultimedia> referencias)
-    {
-        foreach (ReferenciaMultimedia referencia in referencias)
+        Resultado<PlanProcesamientoResultadoComando> procesado = estrategia.Procesar(resultado.Datos);
+        if (!procesado.Ok || procesado.Res is null)
         {
-            string? proveedor = string.IsNullOrWhiteSpace(referencia.Proveedor)
-                ? registroProveedoresUrlMultimedia.Predeterminado
-                : referencia.Proveedor;
-
-            if (string.IsNullOrWhiteSpace(proveedor))
-            {
-                return $"La referencia multimedia '{referencia.Clave}' no indica proveedor y "
-                    + "no hay un proveedor de URL multimedia predeterminado.";
-            }
-
-            if (!registroProveedoresUrlMultimedia.Existe(proveedor))
-            {
-                return $"El proveedor de URL multimedia '{proveedor}' de la referencia "
-                    + $"'{referencia.Clave}' no esta registrado.";
-            }
-
-            referencia.Proveedor = proveedor;
+            return (
+                ResultadoComandoContexto.Fallo(
+                    procesado.Error?.Mensaje ?? "Error al procesar el resultado del comando."),
+                null);
         }
 
-        return null;
+        return (resultado, procesado.Res);
     }
 
     private async Task<EjecucionComandoContexto?> ObtenerActivaAsync(

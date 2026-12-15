@@ -3,7 +3,9 @@ using AplicacionTest.Infraestructura;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 using PER.Mensajeria.Aplicacion.Contexto.IntencionOpenRouter;
+using PER.Mensajeria.Core.Comandos;
 using PER.Mensajeria.Core.Constante;
+using PER.Mensajeria.Core.Multimedia;
 using PER.Mensajeria.Entidad.DTO.IntencionOpenRouter;
 
 namespace AplicacionTest;
@@ -209,6 +211,47 @@ public class ContextoConversacionServicioTest
             entrada => entrada.IDTipoEntradaContextoIA == "resultado_comando");
         Assert.Equal("call-comando-1", decisionComando.ToolCallID);
         Assert.Equal(decisionComando.ToolCallID, resultadoComando.ToolCallID);
+    }
+
+    [Fact]
+    public async Task EjecutarAsync_ComandoMultimedia_DebeGuardarContenidoLimpioEnDatosIntermedios()
+    {
+        ResultadoMultimediaComando multimedia = ResultadoMultimediaComando.DesdeElemento(
+            new ElementoMultimedia
+            {
+                Identificador = "doc-1",
+                TipoContenido = TipoContenidoMultimedia.DocumentoPdf,
+                Referencia = new ReferenciaMultimedia
+                {
+                    Proveedor = "s3-privado",
+                    Clave = "tenants/99/factura.pdf"
+                },
+                NombreArchivo = "factura.pdf"
+            });
+        IntencionContextoFake intencion = new(
+            PedirComando("consultar_factura", toolCallID: "call-factura-1"),
+            Responder(CrearMensajeSaliente()));
+        EjecutorComandoContextoFake ejecutor = EjecutorComandoContextoFake.ExitosoMultimedia(
+            multimedia,
+            "[doc-1] documento (pdf)");
+        RegistrarContextoIAAplicacionFake registrar = new();
+        ContextoConversacionServicio servicio = CrearServicio(
+            [new FiltroContextoFake("filtro", [])],
+            intencion,
+            catalogo: [CrearComando("consultar_factura")],
+            ejecutor: ejecutor,
+            registrarContextoIA: registrar);
+
+        ResultadoContextoConversacion resultado = await servicio.ResolverAsync(
+            CrearSolicitud(),
+            CancellationToken.None);
+
+        Assert.Equal(ResultadoContextoConversacionTipo.ConSalidas, resultado.TipoResultado);
+        Assert.Equal(2, intencion.Llamadas.Count);
+        DatoIntermedioContexto dato = Assert.Single(intencion.Llamadas[1].DatosIntermedios);
+        Assert.Equal("comando", dato.Tipo);
+        Assert.Equal("[doc-1] documento (pdf)", dato.Contenido);
+        Assert.DoesNotContain("tenants/99/factura.pdf", dato.Contenido);
     }
 
     [Fact]
@@ -898,7 +941,7 @@ public class ContextoConversacionServicioTest
 
         recuperacion.SetResult(new ResultadoEjecucionComandoContexto
         {
-            Resultado = ResultadoComandoContexto.Exito("resultado recuperado"),
+            Resultado = ResultadoComandoContexto.ExitoTexto("resultado recuperado"),
             MetadataEntradaResultado = new MetadataEntradaContextoIA
             {
                 ID = 90,
@@ -1440,6 +1483,7 @@ public class ContextoConversacionServicioTest
             long idEjecucionComandoContexto,
             SolicitudRegistrarMetadataEntradaContextoIA entrada,
             ResultadoComandoContexto resultadoComando,
+            PlanProcesamientoResultadoComando? plan,
             CancellationToken cancellationToken)
         {
             return RegistrarMetadataEntradaAsync(entrada, cancellationToken);
@@ -1507,17 +1551,33 @@ public class ContextoConversacionServicioTest
     private sealed class EjecutorComandoContextoFake
     {
         private readonly ResultadoComandoContexto resultado;
+        private readonly string? contenidoParaIA;
 
-        private EjecutorComandoContextoFake(ResultadoComandoContexto resultado)
+        private EjecutorComandoContextoFake(
+            ResultadoComandoContexto resultado,
+            string? contenidoParaIA = null)
         {
             this.resultado = resultado;
+            this.contenidoParaIA = contenidoParaIA;
         }
 
         public int Llamadas { get; private set; }
+        public string? ContenidoParaIA => contenidoParaIA;
 
         public static EjecutorComandoContextoFake Exitoso(string resultado)
         {
-            return new EjecutorComandoContextoFake(ResultadoComandoContexto.Exito(resultado));
+            return new EjecutorComandoContextoFake(
+                ResultadoComandoContexto.ExitoTexto(resultado),
+                resultado);
+        }
+
+        public static EjecutorComandoContextoFake ExitosoMultimedia(
+            ResultadoMultimediaComando multimedia,
+            string contenidoParaIA)
+        {
+            return new EjecutorComandoContextoFake(
+                ResultadoComandoContexto.Exito(multimedia),
+                contenidoParaIA);
         }
 
         public static EjecutorComandoContextoFake Fallido(string error)
@@ -1577,7 +1637,9 @@ public class ContextoConversacionServicioTest
                 },
                 cancellationToken);
             string contenido = resultado.Exitoso
-                ? resultado.Resultado ?? string.Empty
+                ? ejecutor.ContenidoParaIA
+                    ?? (resultado.Datos as ResultadoTextoComando)?.Texto
+                    ?? string.Empty
                 : resultado.Error ?? "error";
             MetadataEntradaContextoIA entrada = await registrar.RegistrarMetadataResultadoComandoAsync(
                 ejecucion.ID,
@@ -1593,6 +1655,7 @@ public class ContextoConversacionServicioTest
                     FechaEntrada = DateTime.Now
                 },
                 resultado,
+                plan: null,
                 cancellationToken);
 
             return new ResultadoEjecucionComandoContexto

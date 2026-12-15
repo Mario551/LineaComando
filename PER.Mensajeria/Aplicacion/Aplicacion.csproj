@@ -4,6 +4,7 @@
     <ProjectReference Include="..\Core\Core.csproj" />
     <ProjectReference Include="..\Datos\Datos.csproj" />
     <ProjectReference Include="..\API\API.csproj" />
+    <ProjectReference Include="..\..\LineaComando\Comandos\Comandos.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
