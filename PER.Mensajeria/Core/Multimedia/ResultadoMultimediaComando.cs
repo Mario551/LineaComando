@@ -1,7 +1,9 @@
+using PER.Mensajeria.Core.Comandos;
+
 namespace PER.Mensajeria.Core.Multimedia;
 
 /// <summary>Forma 1: la IA recibe los elementos y decide cuáles enviar.</summary>
-public sealed class ResultadoMultimediaComando
+public sealed class ResultadoMultimediaComando : IResultadoComandoContexto
 {
     public string? Texto { get; set; }
 
@@ -14,7 +16,13 @@ public sealed class ResultadoMultimediaComando
         string? texto = null,
         DateTimeOffset? vigenteHasta = null)
     {
-        return new ResultadoMultimediaComando();
+        ArgumentNullException.ThrowIfNull(elemento);
+        return new ResultadoMultimediaComando
+        {
+            Texto = texto,
+            VigenteHasta = vigenteHasta,
+            Elementos = [elemento]
+        };
     }
 
     public static ResultadoMultimediaComando DesdeElementos(
@@ -22,7 +30,13 @@ public sealed class ResultadoMultimediaComando
         string? texto = null,
         DateTimeOffset? vigenteHasta = null)
     {
-        return new ResultadoMultimediaComando();
+        ArgumentNullException.ThrowIfNull(elementos);
+        return new ResultadoMultimediaComando
+        {
+            Texto = texto,
+            VigenteHasta = vigenteHasta,
+            Elementos = [.. elementos]
+        };
     }
 
     public void Validar()

@@ -4,7 +4,7 @@ public sealed class ResultadoTextoComando : IResultadoComandoContexto
 {
     public ResultadoTextoComando(string texto)
     {
-        Texto = string.Empty;
+        Texto = texto ?? string.Empty;
     }
 
     public string Texto { get; }
