@@ -561,7 +561,7 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
                 || !idsProcesamientosActuales.Contains(entrada.IDProcesamientoInternoMensaje.Value))
             .ToList();
 
-        if (compactacionContextoInicial is null && entradasCompactables.Count == 0)
+        if (entradasCompactables.Count == 0)
         {
             return ResultadoPasoContexto.Terminar(
                 CrearError("No existe contexto anterior reducible para renovar la linea."));

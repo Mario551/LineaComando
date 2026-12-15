@@ -26,6 +26,7 @@ public sealed class OpenCodeIntencionContextoServicio
         ConfiguracionIntencionOpenCode? configuracion = null,
         ICacheVentanaAgenteOpenCode? cacheVentana = null)
     {
+        configuracion?.ValidarLimitesVentana();
         this.cliente = cliente;
         this.adaptador = adaptador;
         this.logger = logger;
