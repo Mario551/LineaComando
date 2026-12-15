@@ -9,6 +9,7 @@ public sealed class EstrategiaResultadoTextoComando : IEstrategiaResultadoComand
 
     public Resultado<PlanProcesamientoResultadoComando> Procesar(IResultadoComandoContexto resultado)
     {
+        ArgumentNullException.ThrowIfNull(resultado);
         ResultadoTextoComando texto = (ResultadoTextoComando)resultado;
         return Resultado<PlanProcesamientoResultadoComando>.Exito(
             new PlanProcesamientoResultadoComando

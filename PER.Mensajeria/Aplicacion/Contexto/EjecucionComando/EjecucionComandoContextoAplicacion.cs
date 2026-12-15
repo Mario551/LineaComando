@@ -27,12 +27,34 @@ public class EjecucionComandoContextoAplicacion : IEjecucionComandoContextoAplic
         this.ejecutorComandoContextoServicio = ejecutorComandoContextoServicio;
         this.registrarContextoIAAplicacion = registrarContextoIAAplicacion;
 
-        IEnumerable<IEstrategiaResultadoComando> estrategiasRegistradas = estrategias
-            ?? [new EstrategiaResultadoTextoComando(), new EstrategiaResultadoMultimediaComando()];
         Dictionary<Type, IEstrategiaResultadoComando> indice = [];
-        foreach (IEstrategiaResultadoComando estrategia in estrategiasRegistradas)
+        if (estrategias is null)
         {
-            indice.Add(estrategia.TipoResultado, estrategia);
+            IEstrategiaResultadoComando estrategiaTexto = new EstrategiaResultadoTextoComando();
+            IEstrategiaResultadoComando estrategiaMultimedia = new EstrategiaResultadoMultimediaComando();
+            indice.Add(estrategiaTexto.TipoResultado, estrategiaTexto);
+            indice.Add(estrategiaMultimedia.TipoResultado, estrategiaMultimedia);
+        }
+        else
+        {
+            foreach (IEstrategiaResultadoComando? estrategia in estrategias)
+            {
+                if (estrategia is null || estrategia.TipoResultado is null)
+                {
+                    throw new ArgumentException(
+                        "La coleccion de estrategias de resultado de comando no puede contener elementos nulos.",
+                        nameof(estrategias));
+                }
+
+                indice.Add(estrategia.TipoResultado, estrategia);
+            }
+
+            if (indice.Count == 0)
+            {
+                throw new ArgumentException(
+                    "Debe registrarse al menos una estrategia de resultado de comando.",
+                    nameof(estrategias));
+            }
         }
 
         this.estrategiasPorTipo = indice;
