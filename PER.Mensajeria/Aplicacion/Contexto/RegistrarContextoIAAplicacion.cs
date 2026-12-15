@@ -43,7 +43,7 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
         await using IUnitOfWorkScope alcanceUnitOfWork = unitOfWorkFactory.Crear();
         IUnitOfWork unitOfWork = alcanceUnitOfWork.UnitOfWork;
 
-        return await (
+        List<MetadataEntradaContextoIA> entradas = await (
             from entrada in unitOfWork.MetadataEntradaContextoIARepositorio.GetNoTracking()
             join info in unitOfWork.InformacionTecnicaLlamadaIALineaConversacionRepositorio.GetNoTracking()
                 on entrada.IDInformacionTecnicaLlamadaIA equals (long?)info.ID into informacionTecnicaEntrada
@@ -92,6 +92,29 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
                         Error = info.Error
                     }
             }).ToListAsync(cancellationToken);
+
+        if (entradas.Count > 0)
+        {
+            List<long> idsEntradas = entradas.Select(entrada => entrada.ID).ToList();
+            List<DAOElementoMultimediaContexto> elementos = await unitOfWork
+                .ElementoMultimediaContextoRepositorio
+                .GetNoTracking()
+                .Where(elemento => idsEntradas.Contains(elemento.IDMetadataEntradaContextoIA))
+                .OrderBy(elemento => elemento.Orden)
+                .ThenBy(elemento => elemento.ID)
+                .ToListAsync(cancellationToken);
+            ILookup<long, DAOElementoMultimediaContexto> elementosPorEntrada =
+                elementos.ToLookup(elemento => elemento.IDMetadataEntradaContextoIA);
+
+            foreach (MetadataEntradaContextoIA entrada in entradas)
+            {
+                entrada.ElementosMultimedia = elementosPorEntrada[entrada.ID]
+                    .Select(MapearElementoMultimedia)
+                    .ToList();
+            }
+        }
+
+        return entradas;
     }
 
     public async Task<ResultadoRegistrarDecisionContextoIA> RegistrarDecisionAsync(
@@ -182,6 +205,7 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
         DAOEjecucionComandoContexto ejecucion = await unitOfWork.EjecucionComandoContextoRepositorio.Get()
             .SingleAsync(ejecucionActual => ejecucionActual.ID == idEjecucionComandoContexto, cancellationToken);
         DAOMetadataEntradaContextoIA? daoEntrada = null;
+        List<DAOElementoMultimediaContexto> daoElementos = [];
 
         await unitOfWork.BeginTransactionAsync(cancellationToken);
         try
@@ -194,6 +218,38 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
             await unitOfWork.MetadataEntradaContextoIARepositorio.AgregarAsync(daoEntrada, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
+            if (resultadoComando.Exitoso && plan is not null && plan.ElementosMultimedia.Count > 0)
+            {
+                foreach (ElementoMultimediaContexto elemento in plan.ElementosMultimedia)
+                {
+                    DAOElementoMultimediaContexto daoElemento = new()
+                    {
+                        IDMetadataEntradaContextoIA = daoEntrada.ID,
+                        Orden = elemento.Orden,
+                        Identificador = elemento.Identificador,
+                        TipoMensaje = elemento.TipoMensaje,
+                        Mime = elemento.Mime,
+                        Extension = elemento.Extension,
+                        Proveedor = elemento.Proveedor,
+                        Clave = elemento.Clave,
+                        NombreArchivo = elemento.NombreArchivo,
+                        TamanoBytes = elemento.TamanoBytes,
+                        Pie = elemento.Pie,
+                        VigenteHasta = elemento.VigenteHasta.HasValue
+                            ? DateTime.SpecifyKind(
+                                elemento.VigenteHasta.Value.UtcDateTime,
+                                DateTimeKind.Unspecified)
+                            : (DateTime?)null
+                    };
+                    await unitOfWork.ElementoMultimediaContextoRepositorio.AgregarAsync(
+                        daoElemento,
+                        cancellationToken);
+                    daoElementos.Add(daoElemento);
+                }
+
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+
             ejecucion.IDMetadataEntradaResultadoContextoIA = daoEntrada.ID;
             ejecucion.IDEstadoEjecucionComandoContexto = resultadoComando.Exitoso
                 ? EstadosEjecucionComandoContexto.Completada
@@ -205,7 +261,16 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
             await unitOfWork.SaveChangesAsync(cancellationToken);
             await unitOfWork.CommitTransactionAsync(cancellationToken);
 
-            return MapearMetadataEntrada(daoEntrada);
+            MetadataEntradaContextoIA resultado = MapearMetadataEntrada(daoEntrada);
+            if (daoElementos.Count > 0)
+            {
+                resultado.ElementosMultimedia = plan!
+                    .ElementosMultimedia
+                    .Select(MapearElementoMultimedia)
+                    .ToList();
+            }
+
+            return resultado;
         }
         catch
         {
@@ -224,6 +289,11 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
             if (daoEntrada is not null)
             {
                 unitOfWork.MetadataEntradaContextoIARepositorio.LiberarRastreo(daoEntrada);
+            }
+
+            foreach (DAOElementoMultimediaContexto daoElemento in daoElementos)
+            {
+                unitOfWork.ElementoMultimediaContextoRepositorio.LiberarRastreo(daoElemento);
             }
 
             unitOfWork.EjecucionComandoContextoRepositorio.LiberarRastreo(ejecucion);
@@ -376,6 +446,44 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
             ToolCallID = dao.ToolCallID,
             FechaEntrada = dao.FechaEntrada,
             FechaCreacion = dao.FechaCreacion
+        };
+    }
+
+    private static ElementoMultimediaContexto MapearElementoMultimedia(ElementoMultimediaContexto elemento)
+    {
+        return new ElementoMultimediaContexto
+        {
+            Orden = elemento.Orden,
+            Identificador = elemento.Identificador,
+            TipoMensaje = elemento.TipoMensaje,
+            Mime = elemento.Mime,
+            Extension = elemento.Extension,
+            Proveedor = elemento.Proveedor,
+            Clave = elemento.Clave,
+            NombreArchivo = elemento.NombreArchivo,
+            TamanoBytes = elemento.TamanoBytes,
+            Pie = elemento.Pie,
+            VigenteHasta = elemento.VigenteHasta?.ToUniversalTime()
+        };
+    }
+
+    private static ElementoMultimediaContexto MapearElementoMultimedia(DAOElementoMultimediaContexto dao)
+    {
+        return new ElementoMultimediaContexto
+        {
+            Orden = dao.Orden,
+            Identificador = dao.Identificador,
+            TipoMensaje = dao.TipoMensaje,
+            Mime = dao.Mime,
+            Extension = dao.Extension,
+            Proveedor = dao.Proveedor,
+            Clave = dao.Clave,
+            NombreArchivo = dao.NombreArchivo,
+            TamanoBytes = dao.TamanoBytes,
+            Pie = dao.Pie,
+            VigenteHasta = dao.VigenteHasta.HasValue
+                ? new DateTimeOffset(DateTime.SpecifyKind(dao.VigenteHasta.Value, DateTimeKind.Utc))
+                : (DateTimeOffset?)null
         };
     }
 }

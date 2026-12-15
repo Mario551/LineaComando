@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using PER.Comandos.Tipos.Resultado;
 using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.DTO;
@@ -14,6 +15,7 @@ public class EjecucionComandoContextoAplicacion : IEjecucionComandoContextoAplic
     private readonly IUnitOfWorkFactory unitOfWorkFactory;
     private readonly IEjecutorComandoContextoServicio ejecutorComandoContextoServicio;
     private readonly IRegistrarContextoIAAplicacion registrarContextoIAAplicacion;
+    private readonly IReadOnlyDictionary<Type, IEstrategiaResultadoComando> estrategiasPorTipo;
 
     public EjecucionComandoContextoAplicacion(
         IUnitOfWorkFactory unitOfWorkFactory,
@@ -24,6 +26,16 @@ public class EjecucionComandoContextoAplicacion : IEjecucionComandoContextoAplic
         this.unitOfWorkFactory = unitOfWorkFactory;
         this.ejecutorComandoContextoServicio = ejecutorComandoContextoServicio;
         this.registrarContextoIAAplicacion = registrarContextoIAAplicacion;
+
+        IEnumerable<IEstrategiaResultadoComando> estrategiasRegistradas = estrategias
+            ?? [new EstrategiaResultadoTextoComando(), new EstrategiaResultadoMultimediaComando()];
+        Dictionary<Type, IEstrategiaResultadoComando> indice = [];
+        foreach (IEstrategiaResultadoComando estrategia in estrategiasRegistradas)
+        {
+            indice.Add(estrategia.TipoResultado, estrategia);
+        }
+
+        this.estrategiasPorTipo = indice;
     }
 
     public string Proveedor => ejecutorComandoContextoServicio.Proveedor;
@@ -189,11 +201,12 @@ public class EjecucionComandoContextoAplicacion : IEjecucionComandoContextoAplic
         ResultadoComandoContexto resultado,
         CancellationToken cancellationToken)
     {
-        string contenido = resultado.Exitoso
-            ? string.Empty
-            : JsonSerializer.Serialize(new Dictionary<string, string?>
+        (ResultadoComandoContexto resultadoProcesado, PlanProcesamientoResultadoComando? plan) =
+            ProcesarConEstrategia(resultado);
+        string contenido = plan?.ContenidoParaIA
+            ?? JsonSerializer.Serialize(new Dictionary<string, string?>
             {
-                ["error"] = resultado.Error ?? "El comando fallo sin detalle."
+                ["error"] = resultadoProcesado.Error ?? "El comando fallo sin detalle."
             });
 
         MetadataEntradaContextoIA entrada = await registrarContextoIAAplicacion.RegistrarMetadataResultadoComandoAsync(
@@ -209,15 +222,48 @@ public class EjecucionComandoContextoAplicacion : IEjecucionComandoContextoAplic
                 ToolCallID = ejecucion.ToolCallID,
                 FechaEntrada = DateTime.Now
             },
-            resultado,
-            plan: null,
+            resultadoProcesado,
+            plan,
             cancellationToken);
 
         return new ResultadoEjecucionComandoContexto
         {
-            Resultado = resultado,
+            Resultado = resultadoProcesado,
             MetadataEntradaResultado = entrada
         };
+    }
+
+    private (ResultadoComandoContexto Resultado, PlanProcesamientoResultadoComando? Plan) ProcesarConEstrategia(
+        ResultadoComandoContexto resultado)
+    {
+        if (!resultado.Exitoso)
+        {
+            return (resultado, null);
+        }
+
+        if (resultado.Datos is null)
+        {
+            return (ResultadoComandoContexto.Fallo("El resultado exitoso del comando no contiene datos."), null);
+        }
+
+        if (!estrategiasPorTipo.TryGetValue(resultado.Datos.GetType(), out IEstrategiaResultadoComando? estrategia))
+        {
+            return (
+                ResultadoComandoContexto.Fallo(
+                    $"No existe una estrategia registrada para procesar el tipo de resultado '{resultado.Datos.GetType().Name}'."),
+                null);
+        }
+
+        Resultado<PlanProcesamientoResultadoComando> procesado = estrategia.Procesar(resultado.Datos);
+        if (!procesado.Ok || procesado.Res is null)
+        {
+            return (
+                ResultadoComandoContexto.Fallo(
+                    procesado.Error?.Mensaje ?? "Error al procesar el resultado del comando."),
+                null);
+        }
+
+        return (resultado, procesado.Res);
     }
 
     private async Task<EjecucionComandoContexto?> ObtenerActivaAsync(

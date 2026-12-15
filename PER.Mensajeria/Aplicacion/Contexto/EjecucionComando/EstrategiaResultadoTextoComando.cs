@@ -9,6 +9,11 @@ public sealed class EstrategiaResultadoTextoComando : IEstrategiaResultadoComand
 
     public Resultado<PlanProcesamientoResultadoComando> Procesar(IResultadoComandoContexto resultado)
     {
-        return Resultado<PlanProcesamientoResultadoComando>.Fallo("stub rojo");
+        ResultadoTextoComando texto = (ResultadoTextoComando)resultado;
+        return Resultado<PlanProcesamientoResultadoComando>.Exito(
+            new PlanProcesamientoResultadoComando
+            {
+                ContenidoParaIA = texto.Texto
+            });
     }
 }

@@ -1,4 +1,4 @@
-using System.Text.Json;
+using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 using PER.Mensajeria.Aplicacion.Contexto.Salida.Estrategias;
 using PER.Mensajeria.Core.Multimedia;
 
@@ -13,11 +13,6 @@ public sealed class ValidadorSalidasContexto : IValidadorSalidasContexto
 
     private const string TipoMensajeMultimedia =
         EstrategiaLecturaMultimediaMensajeSaliente.TipoMensajeMultimedia;
-
-    private static readonly JsonSerializerOptions Opciones = new(JsonSerializerDefaults.Web)
-    {
-        PropertyNameCaseInsensitive = true
-    };
 
     private readonly ConfiguracionMultimediaComando configuracion;
     private readonly IRegistroProveedoresUrlMultimedia registroProveedores;
@@ -73,7 +68,7 @@ public sealed class ValidadorSalidasContexto : IValidadorSalidasContexto
                 continue;
             }
 
-            if (YaNoVigente(encontrado.VigenteHasta))
+            if (YaNoVigente(encontrado.Elemento.VigenteHasta))
             {
                 errores.Add(
                     $"mensajes[{indice}]: el multimedia '{identificador}' ya no está vigente");
@@ -130,21 +125,21 @@ public sealed class ValidadorSalidasContexto : IValidadorSalidasContexto
     private bool YaNoVigente(DateTimeOffset? vigenteHasta)
     {
         return vigenteHasta.HasValue
-            && vigenteHasta.Value <= timeProvider.GetLocalNow();
+            && vigenteHasta.Value <= timeProvider.GetUtcNow();
     }
 
     private MensajeSalienteContexto Transformar(
         MensajeSalienteContexto mensaje,
         ElementoEncontrado encontrado)
     {
-        ElementoMultimedia elemento = encontrado.Elemento;
-        string proveedor = string.IsNullOrWhiteSpace(elemento.Referencia.Proveedor)
+        ElementoMultimediaContexto elemento = encontrado.Elemento;
+        string proveedor = string.IsNullOrWhiteSpace(elemento.Proveedor)
             ? registroProveedores.Predeterminado ?? string.Empty
-            : elemento.Referencia.Proveedor;
+            : elemento.Proveedor;
 
         return new MensajeSalienteContexto
         {
-            TipoMensaje = elemento.TipoContenido.TipoMensaje,
+            TipoMensaje = elemento.TipoMensaje,
             TelefonoOrigen = mensaje.TelefonoOrigen,
             TelefonoDestino = mensaje.TelefonoDestino,
             Contenido = ArmarPie(elemento.Pie, mensaje.ComentarioMultimedia),
@@ -154,9 +149,9 @@ public sealed class ValidadorSalidasContexto : IValidadorSalidasContexto
                 new ArchivoMensajeContexto
                 {
                     NombreArchivo = elemento.NombreArchivo,
-                    TipoContenido = elemento.TipoContenido.Mime,
+                    TipoContenido = elemento.Mime,
                     TamanoBytes = elemento.TamanoBytes,
-                    UbicacionArchivo = elemento.Referencia.Clave,
+                    UbicacionArchivo = elemento.Clave,
                     ProveedorAlmacenamiento = proveedor,
                     IdentificadorExternoArchivo =
                         $"{encontrado.IDEntrada}:{elemento.Identificador}"
@@ -176,16 +171,16 @@ public sealed class ValidadorSalidasContexto : IValidadorSalidasContexto
                      .OrderBy(entrada => entrada.Orden)
                      .ThenBy(entrada => entrada.ID))
         {
-            if (!TryLeerResultado(entrada.Contenido, out ResultadoMultimediaComando? resultado))
+            if (entrada.ElementosMultimedia is null || entrada.ElementosMultimedia.Count == 0)
             {
                 continue;
             }
 
-            foreach (ElementoMultimedia elemento in resultado.Elementos)
+            foreach (ElementoMultimediaContexto elemento in entrada.ElementosMultimedia
+                         .OrderBy(elemento => elemento.Orden))
             {
                 indice[elemento.Identificador] = new ElementoEncontrado(
                     elemento,
-                    resultado.VigenteHasta,
                     entrada.ID);
             }
         }
@@ -193,59 +188,7 @@ public sealed class ValidadorSalidasContexto : IValidadorSalidasContexto
         return indice;
     }
 
-    private static bool TryLeerResultado(
-        string? contenido,
-        out ResultadoMultimediaComando resultado)
-    {
-        resultado = null!;
-        if (string.IsNullOrWhiteSpace(contenido))
-        {
-            return false;
-        }
-
-        try
-        {
-            using JsonDocument documento = JsonDocument.Parse(contenido);
-            JsonElement raiz = documento.RootElement;
-            if (raiz.ValueKind != JsonValueKind.Object
-                || !TieneArregloElementos(raiz))
-            {
-                return false;
-            }
-
-            ResultadoMultimediaComando? leido =
-                raiz.Deserialize<ResultadoMultimediaComando>(Opciones);
-            if (leido is null)
-            {
-                return false;
-            }
-
-            leido.Validar();
-            resultado = leido;
-            return true;
-        }
-        catch (Exception excepcion) when (excepcion is JsonException or ArgumentException)
-        {
-            return false;
-        }
-    }
-
-    private static bool TieneArregloElementos(JsonElement raiz)
-    {
-        foreach (JsonProperty propiedad in raiz.EnumerateObject())
-        {
-            if (string.Equals(propiedad.Name, "elementos", StringComparison.OrdinalIgnoreCase)
-                && propiedad.Value.ValueKind == JsonValueKind.Array)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     private sealed record ElementoEncontrado(
-        ElementoMultimedia Elemento,
-        DateTimeOffset? VigenteHasta,
+        ElementoMultimediaContexto Elemento,
         long IDEntrada);
 }
