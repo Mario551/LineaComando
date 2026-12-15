@@ -14,15 +14,21 @@ public sealed class OpenCodeIntencionContextoServicio
     private readonly IOpenCodeCliente cliente;
     private readonly IOpenCodeAgenteAdaptador adaptador;
     private readonly ILogger<OpenCodeIntencionContextoServicio> logger;
+    private readonly ConfiguracionIntencionOpenCode? configuracion;
+    private readonly ICacheVentanaAgenteOpenCode? cacheVentana;
 
     public OpenCodeIntencionContextoServicio(
         IOpenCodeCliente cliente,
         IOpenCodeAgenteAdaptador adaptador,
-        ILogger<OpenCodeIntencionContextoServicio> logger)
+        ILogger<OpenCodeIntencionContextoServicio> logger,
+        ConfiguracionIntencionOpenCode? configuracion = null,
+        ICacheVentanaAgenteOpenCode? cacheVentana = null)
     {
         this.cliente = cliente;
         this.adaptador = adaptador;
         this.logger = logger;
+        this.configuracion = configuracion;
+        this.cacheVentana = cacheVentana;
     }
 
     public async Task<ResultadoIntencionContexto> DecidirAsync(
@@ -33,6 +39,37 @@ public sealed class OpenCodeIntencionContextoServicio
 
         try
         {
+            int? umbralTokens =
+                await ResolverUmbralCompactacionTokensAsync(
+                    cancellationToken);
+            if (CalculadorUmbralVentanaContexto.DebeCompactarAntesDeDecidir(
+                solicitud,
+                umbralTokens,
+                out int tokensEstimados))
+            {
+                string motivo =
+                    $"El contexto estimado ({tokensEstimados} tokens) alcanzo el umbral preventivo ({umbralTokens} tokens).";
+                InformacionTecnicaLlamadaIAContexto informacionTecnica =
+                    adaptador.CrearInformacionTecnicaError(
+                        solicitud.Iteracion,
+                        "LimiteVentana",
+                        motivo);
+                informacionTecnica.Error = null;
+                string contenido = JsonSerializer.Serialize(
+                    new
+                    {
+                        accion = "limite_ventana",
+                        motivo,
+                        tokensEstimados,
+                        umbralTokens
+                    });
+                informacionTecnica.Content = contenido;
+                return ResultadoIntencionContexto.LimiteVentanaAlcanzado(
+                    informacionTecnica,
+                    contenido,
+                    DeteccionLimiteVentanaContextoTipo.Estimado);
+            }
+
             ResultadoOpenCodeCliente<DTOOpenCodeRespuestaMensaje> resultado =
                 await EjecutarEnSesionAsync(
                     $"PER.Mensajeria decision {solicitud.Solicitud.IDProcesamientoInternoMensaje} iteracion {solicitud.Iteracion}",
@@ -69,6 +106,203 @@ public sealed class OpenCodeIntencionContextoServicio
                 informacionTecnica,
                 contenido,
                 excepcion.Message);
+        }
+    }
+
+    private async Task<int?> ResolverUmbralCompactacionTokensAsync(
+        CancellationToken cancellationToken)
+    {
+        ConfiguracionIntencionOpenCode? configuracionActual = configuracion;
+        if (configuracionActual is null)
+        {
+            return null;
+        }
+
+        if (configuracionActual.LimiteTokensCompactacion.HasValue)
+        {
+            return configuracionActual.LimiteTokensCompactacion.Value;
+        }
+
+        if (configuracionActual.LimiteVentanaTokens.HasValue)
+        {
+            return CalculadorUmbralVentanaContexto.CalcularUmbralPorDefecto(
+                configuracionActual.LimiteVentanaTokens.Value);
+        }
+
+        if (cacheVentana is null)
+        {
+            return null;
+        }
+
+        string claveCache =
+            $"{configuracionActual.Servidor?.AbsoluteUri?.TrimEnd('/') ?? string.Empty}|{configuracionActual.NombreAgente.Trim()}";
+        int? limite = await cacheVentana.ObtenerLimiteVentanaTokensAsync(
+            claveCache,
+            DescubrirLimiteVentanaAgenteAsync,
+            cancellationToken);
+        if (limite is > 0)
+        {
+            return CalculadorUmbralVentanaContexto.CalcularUmbralPorDefecto(
+                limite.Value);
+        }
+
+        return null;
+    }
+
+    private async Task<int?> DescubrirLimiteVentanaAgenteAsync(
+        CancellationToken cancellationToken)
+    {
+        if (configuracion is null)
+        {
+            return null;
+        }
+
+        ConfiguracionIntencionOpenCode configuracionActual = configuracion;
+        try
+        {
+            ResultadoOpenCodeCliente<List<DTOOpenCodeAgenteInfo>>
+                resultadoAgentes =
+                    await cliente.ObtenerAgentesAsync(cancellationToken);
+            if (!resultadoAgentes.Exitoso
+                || resultadoAgentes.Respuesta is null)
+            {
+                logger.LogWarning(
+                    "No se pudo autodescubrir la ventana del agente OpenCode {Agente}: fallo al consultar agentes. Error={Error}",
+                    configuracionActual.NombreAgente,
+                    resultadoAgentes.Error);
+                return null;
+            }
+
+            ResultadoOpenCodeCliente<DTOOpenCodeProveedoresInfo>
+                resultadoProveedores =
+                    await cliente.ObtenerProveedoresAsync(
+                        cancellationToken);
+            if (!resultadoProveedores.Exitoso
+                || resultadoProveedores.Respuesta is null)
+            {
+                logger.LogWarning(
+                    "No se pudo autodescubrir la ventana del agente OpenCode {Agente}: fallo al consultar proveedores. Error={Error}",
+                    configuracionActual.NombreAgente,
+                    resultadoProveedores.Error);
+                return null;
+            }
+
+            DTOOpenCodeAgenteInfo? agente =
+                resultadoAgentes.Respuesta.FirstOrDefault(elemento =>
+                    string.Equals(
+                        elemento.Nombre?.Trim(),
+                        configuracionActual.NombreAgente.Trim(),
+                        StringComparison.OrdinalIgnoreCase));
+            if (agente?.Modelo is null
+                || string.IsNullOrWhiteSpace(
+                    agente.Modelo.ProveedorID))
+            {
+                logger.LogWarning(
+                    "No se pudo autodescubrir la ventana del agente OpenCode {Agente}: el agente o su proveedor no estan configurados.",
+                    configuracionActual.NombreAgente);
+                return null;
+            }
+
+            string proveedorID = agente.Modelo.ProveedorID;
+            string modeloID = agente.Modelo.ModeloID;
+            DTOOpenCodeProveedoresInfo proveedores =
+                resultadoProveedores.Respuesta;
+            if (string.IsNullOrWhiteSpace(modeloID))
+            {
+                if (proveedores.Predeterminados.TryGetValue(
+                    proveedorID,
+                    out string? predeterminado))
+                {
+                    modeloID = predeterminado ?? string.Empty;
+                }
+                else
+                {
+                    KeyValuePair<string, string> coincidencia =
+                        proveedores.Predeterminados.FirstOrDefault(
+                            par => string.Equals(
+                                par.Key,
+                                proveedorID,
+                                StringComparison.OrdinalIgnoreCase));
+                    if (!string.IsNullOrWhiteSpace(coincidencia.Key))
+                    {
+                        modeloID = coincidencia.Value;
+                    }
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(modeloID))
+            {
+                logger.LogWarning(
+                    "No se pudo autodescubrir la ventana del agente OpenCode {Agente}: no se pudo resolver el modelo del proveedor {Proveedor}.",
+                    configuracionActual.NombreAgente,
+                    proveedorID);
+                return null;
+            }
+
+            DTOOpenCodeProveedorInfo? proveedor =
+                proveedores.Todos.FirstOrDefault(elemento =>
+                    string.Equals(
+                        elemento.ID,
+                        proveedorID,
+                        StringComparison.OrdinalIgnoreCase));
+            if (proveedor is null)
+            {
+                logger.LogWarning(
+                    "No se pudo autodescubrir la ventana del agente OpenCode {Agente}: no se encontro el proveedor {Proveedor}.",
+                    configuracionActual.NombreAgente,
+                    proveedorID);
+                return null;
+            }
+
+            if (!proveedor.Modelos.TryGetValue(
+                modeloID,
+                out DTOOpenCodeModeloProveedorInfo? modelo))
+            {
+                KeyValuePair<string, DTOOpenCodeModeloProveedorInfo>
+                    coincidenciaModelo =
+                        proveedor.Modelos.FirstOrDefault(par =>
+                            string.Equals(
+                                par.Key,
+                                modeloID,
+                                StringComparison.OrdinalIgnoreCase));
+                if (string.IsNullOrWhiteSpace(coincidenciaModelo.Key))
+                {
+                    logger.LogWarning(
+                        "No se pudo autodescubrir la ventana del agente OpenCode {Agente}: no se encontro el modelo {Modelo} del proveedor {Proveedor}.",
+                        configuracionActual.NombreAgente,
+                        modeloID,
+                        proveedorID);
+                    return null;
+                }
+
+                modelo = coincidenciaModelo.Value;
+            }
+
+            int? contexto = modelo?.Limite?.Contexto;
+            if (contexto is not > 0)
+            {
+                logger.LogWarning(
+                    "No se pudo autodescubrir la ventana del agente OpenCode {Agente}: el modelo {Modelo} del proveedor {Proveedor} no declara un limite de contexto valido.",
+                    configuracionActual.NombreAgente,
+                    modeloID,
+                    proveedorID);
+                return null;
+            }
+
+            return contexto;
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception excepcion)
+        {
+            logger.LogWarning(
+                excepcion,
+                "No se pudo autodescubrir la ventana del agente OpenCode {Agente}; se continua sin umbral preventivo.",
+                configuracionActual.NombreAgente);
+            return null;
         }
     }
 

@@ -26,6 +26,14 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
     private const string ErrorRespuestaVacia = "La respuesta llegó vacía. Responde con una acción válida en JSON (responder, no_responder o una herramienta).";
     // La API no admite mensajes assistant con contenido vacio en el historial; se registra un marcador.
     private const string MarcadorRespuestaVacia = "(respuesta vacía)";
+    private static readonly string[] PatronesLimiteVentana =
+    [
+        "context_length_exceeded",
+        "ContextOverflowError",
+        "maximum context length",
+        "prompt is too long",
+        "context window"
+    ];
 
     private readonly ConfiguracionModeloOpenRouter configuracion;
     private readonly ILectorMensajesSalientes lectorMensajesSalientes;
@@ -57,6 +65,7 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
             || configuracion.Capacidades.Video);
 
     public int MaximoLlamadasCompactacion => configuracion.MaximoLlamadasCompactacion;
+    public int UmbralCompactacionTokens => configuracion.ObtenerUmbralCompactacionTokens();
 
     public DTOOpenRouterSolicitudChat CrearSolicitudDecision(SolicitudIntencionContexto solicitud)
     {
@@ -974,10 +983,59 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
 
     private static bool EsLimiteVentana(ResultadoOpenRouterCliente resultado)
     {
-        return string.Equals(
-            resultado.TipoError,
-            "context_length_exceeded",
-            StringComparison.OrdinalIgnoreCase);
+        if (ContienePatronLimiteVentana(resultado.TipoError)
+            || ContienePatronLimiteVentana(resultado.Error)
+            || ContienePatronLimiteVentana(resultado.ErrorOpenRouter?.Mensaje)
+            || ContienePatronLimiteVentana(resultado.RespuestaJson))
+        {
+            return true;
+        }
+
+        if (resultado.ErrorOpenRouter is not null)
+        {
+            JsonElement? codigo = resultado.ErrorOpenRouter.Codigo;
+            if (codigo.HasValue
+                && codigo.Value.ValueKind == JsonValueKind.String
+                && ContienePatronLimiteVentana(codigo.Value.GetString()))
+            {
+                return true;
+            }
+
+            JsonElement? metadata = resultado.ErrorOpenRouter.Metadata;
+            if (metadata.HasValue && ContienePatronLimiteVentana(metadata.Value))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ContienePatronLimiteVentana(string? texto)
+    {
+        if (string.IsNullOrEmpty(texto))
+        {
+            return false;
+        }
+
+        return PatronesLimiteVentana.Any(patron =>
+            texto.Contains(patron, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool ContienePatronLimiteVentana(JsonElement elemento)
+    {
+        switch (elemento.ValueKind)
+        {
+            case JsonValueKind.String:
+                return ContienePatronLimiteVentana(elemento.GetString());
+            case JsonValueKind.Object:
+                return elemento.EnumerateObject().Any(propiedad =>
+                    ContienePatronLimiteVentana(propiedad.Value));
+            case JsonValueKind.Array:
+                return elemento.EnumerateArray().Any(ContienePatronLimiteVentana);
+            default:
+                return false;
+        }
     }
 
     private static string CrearNombreHerramienta(string codigoComando)

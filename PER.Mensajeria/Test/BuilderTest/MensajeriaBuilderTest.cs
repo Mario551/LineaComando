@@ -1439,6 +1439,115 @@ public class MensajeriaBuilderTest
         Assert.Contains(estrategias, estrategia => estrategia is EstrategiaResultadoComandoPrueba);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-10)]
+    [InlineData(1_500_000)]
+    public void UsarIntencionOpenRouter_LimiteTokensCompactacionInvalido_DebeLanzarArgumentOutOfRange(
+        int limiteTokensCompactacion)
+    {
+        ServiceCollection servicios = new();
+        servicios.AddLogging();
+        ContextoMensajeriaBuilder builder = new(servicios);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            builder.UsarIntencionOpenRouter(
+                "api-key-prueba",
+                openRouter => openRouter.UsarMiniMax(
+                    PromptAgentePrueba,
+                    configuracion =>
+                        configuracion.LimiteTokensCompactacion = limiteTokensCompactacion)));
+
+        ServiceCollection serviciosConLimiteExplicito = new();
+        serviciosConLimiteExplicito.AddLogging();
+        ContextoMensajeriaBuilder builderConLimiteExplicito = new(
+            serviciosConLimiteExplicito);
+        builderConLimiteExplicito.UsarIntencionOpenRouter(
+            "api-key-prueba",
+            openRouter => openRouter.UsarMiniMax(
+                PromptAgentePrueba,
+                configuracion => configuracion.LimiteTokensCompactacion = 120_000));
+        using ServiceProvider proveedorExplicito =
+            serviciosConLimiteExplicito.BuildServiceProvider();
+        ConfiguracionMiniMaxOpenRouter configuracionExplicita =
+            proveedorExplicito.GetRequiredService<ConfiguracionMiniMaxOpenRouter>();
+
+        Assert.Equal(
+            120_000,
+            configuracionExplicita.ObtenerUmbralCompactacionTokens());
+
+        ServiceCollection serviciosPorDefecto = new();
+        serviciosPorDefecto.AddLogging();
+        ContextoMensajeriaBuilder builderPorDefecto = new(serviciosPorDefecto);
+        builderPorDefecto.UsarIntencionOpenRouter(
+            "api-key-prueba",
+            openRouter => openRouter.UsarMiniMax(PromptAgentePrueba));
+        using ServiceProvider proveedorPorDefecto =
+            serviciosPorDefecto.BuildServiceProvider();
+        ConfiguracionMiniMaxOpenRouter configuracionPorDefecto =
+            proveedorPorDefecto.GetRequiredService<ConfiguracionMiniMaxOpenRouter>();
+
+        Assert.Equal(
+            800_000,
+            configuracionPorDefecto.ObtenerUmbralCompactacionTokens());
+    }
+
+    [Fact]
+    public void UsarIntencionOpenCode_LimitesVentanaInvalidos_DebeLanzarArgumentOutOfRange()
+    {
+        (int? LimiteVentana, int? LimiteCompactacion)[] casos =
+        [
+            (0, null),
+            (-5, null),
+            (null, 0),
+            (null, -1),
+            (100_000, 150_000)
+        ];
+
+        foreach ((int? limiteVentana, int? limiteCompactacion) in casos)
+        {
+            ServiceCollection servicios = new();
+            servicios.AddLogging();
+            ContextoMensajeriaBuilder builder = new(servicios);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                builder.UsarIntencionOpenCode(
+                    PromptAgentePrueba,
+                    "mensajeria-contexto",
+                    configuracion =>
+                    {
+                        configuracion.Servidor =
+                            new Uri("http://opencode:4096");
+                        configuracion.AutenticacionBasica =
+                            new ConfiguracionAutenticacionBasicaOpenCode(
+                                "opencode",
+                                "clave-secreta");
+                        configuracion.LimiteVentanaTokens = limiteVentana;
+                        configuracion.LimiteTokensCompactacion =
+                            limiteCompactacion;
+                    }));
+        }
+    }
+
+    [Fact]
+    public void UsarIntencionOpenCode_DebeRegistrarCacheVentanaAgenteComoSingleton()
+    {
+        ServiceCollection servicios = new();
+        servicios.AddLogging();
+        ContextoMensajeriaBuilder builder = new(servicios);
+
+        ConfigurarOpenCode(builder);
+
+        ServiceDescriptor descriptor = ObtenerDescriptor(
+            servicios,
+            typeof(ICacheVentanaAgenteOpenCode));
+
+        Assert.Equal(ServiceLifetime.Singleton, descriptor.Lifetime);
+        Assert.Equal(
+            typeof(CacheVentanaAgenteOpenCode),
+            descriptor.ImplementationType);
+    }
+
     private sealed class RegistroComandosFake : IRegistroComandos<string, ResultadoComando>
     {
         private readonly IList<string> ejecuciones;

@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using AplicacionTest.Infraestructura;
+using Microsoft.Extensions.Logging;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 using PER.Mensajeria.Aplicacion.Contexto.IntencionOpenCode;
@@ -1008,6 +1009,215 @@ public class IntencionOpenCodeTest
         registroLogger.AssertSinErrores();
     }
 
+    [Fact]
+    public async Task DecidirAsync_SinLimitesEnBuilder_DebeAutodescubrirAl80PorCientoConCacheSingleton()
+    {
+        ConfiguracionIntencionOpenCode configuracion = new(
+            PromptAgentePrueba,
+            "ventas");
+        OpenCodeAgenteAdaptador adaptador = CrearAdaptador(configuracion);
+        ClienteOpenCodeAutodescubrimientoPrueba cliente = new();
+        cliente.ConfigurarDatos(
+            "ventas",
+            "anthropic",
+            "claude-sonnet",
+            200_000);
+        cliente.AgregarRespuesta(CrearRespuestaExitosa(
+            "{\"accion\":\"no_responder\",\"motivo\":\"turno uno\"}"));
+        cliente.AgregarRespuesta(CrearRespuestaExitosa(
+            "{\"accion\":\"no_responder\",\"motivo\":\"turno dos\"}"));
+        CacheVentanaAgenteOpenCode cacheVentana = new();
+        RegistroLoggerPrueba registroLogger = new();
+        OpenCodeIntencionContextoServicio servicioTurnoUno = new(
+            cliente,
+            adaptador,
+            new LoggerPrueba<OpenCodeIntencionContextoServicio>(registroLogger),
+            configuracion,
+            cacheVentana);
+        OpenCodeIntencionContextoServicio servicioTurnoDos = new(
+            cliente,
+            adaptador,
+            new LoggerPrueba<OpenCodeIntencionContextoServicio>(registroLogger),
+            configuracion,
+            cacheVentana);
+
+        ResultadoIntencionContexto resultadoTurnoUno =
+            await servicioTurnoUno.DecidirAsync(
+                CrearSolicitudConHistorialPrevio(150_000),
+                CancellationToken.None);
+
+        Assert.Equal(AccionContextoTipo.NoResponder, resultadoTurnoUno.TipoAccion);
+        Assert.Equal(1, cliente.MensajesEnviados);
+
+        ResultadoIntencionContexto resultadoTurnoDos =
+            await servicioTurnoDos.DecidirAsync(
+                CrearSolicitudConHistorialPrevio(160_000),
+                CancellationToken.None);
+
+        Assert.Equal(
+            AccionContextoTipo.LimiteVentanaAlcanzado,
+            resultadoTurnoDos.TipoAccion);
+        Assert.Equal(
+            DeteccionLimiteVentanaContextoTipo.Estimado,
+            resultadoTurnoDos.DeteccionLimiteVentana);
+        Assert.Equal(1, cliente.MensajesEnviados);
+        Assert.Equal(1, cliente.SesionesCreadas);
+        Assert.Equal(1, cliente.LlamadasObtenerAgentes);
+        Assert.Equal(1, cliente.LlamadasObtenerProveedores);
+    }
+
+    [Fact]
+    public async Task DecidirAsync_FalloHttpEnAutodescubrimiento_DebeLoguearWarningYDegradarConSeguridad()
+    {
+        ConfiguracionIntencionOpenCode configuracion = new(
+            PromptAgentePrueba,
+            "ventas");
+        ClienteOpenCodeAutodescubrimientoPrueba cliente = new();
+        cliente.ConfigurarDatos(
+            "ventas",
+            "anthropic",
+            "claude-sonnet",
+            200_000);
+        cliente.FallarProveedores = true;
+        cliente.AgregarRespuesta(CrearRespuestaExitosa(
+            "{\"accion\":\"no_responder\",\"motivo\":\"degradado\"}"));
+        CacheVentanaAgenteOpenCode cacheVentana = new();
+        RegistroLoggerPrueba registroLogger = new();
+        OpenCodeIntencionContextoServicio servicio = new(
+            cliente,
+            CrearAdaptador(configuracion),
+            new LoggerPrueba<OpenCodeIntencionContextoServicio>(registroLogger),
+            configuracion,
+            cacheVentana);
+
+        ResultadoIntencionContexto resultado = await servicio.DecidirAsync(
+            CrearSolicitudConHistorialPrevio(150_000),
+            CancellationToken.None);
+
+        Assert.Equal(AccionContextoTipo.NoResponder, resultado.TipoAccion);
+        Assert.Contains(
+            registroLogger.Entradas,
+            entrada => entrada.Nivel == LogLevel.Warning);
+        registroLogger.AssertSinErrores();
+    }
+
+    [Fact]
+    public async Task DecidirAsync_PrioridadBuilderSobreAutodescubrimiento_DebeRespetarLimiteExplicitoSinConsultarRed()
+    {
+        ConfiguracionIntencionOpenCode configuracionCompactacion = new(
+            PromptAgentePrueba,
+            "ventas")
+        {
+            LimiteTokensCompactacion = 10_000
+        };
+        ClienteOpenCodeAutodescubrimientoPrueba clienteCompactacion = new();
+        clienteCompactacion.ConfigurarDatos(
+            "ventas",
+            "anthropic",
+            "claude-sonnet",
+            200_000);
+        clienteCompactacion.AgregarRespuesta(CrearRespuestaExitosa(
+            "{\"accion\":\"no_responder\",\"motivo\":\"no deberia llamar\"}"));
+        RegistroLoggerPrueba registroCompactacion = new();
+        OpenCodeIntencionContextoServicio servicioCompactacion = new(
+            clienteCompactacion,
+            CrearAdaptador(configuracionCompactacion),
+            new LoggerPrueba<OpenCodeIntencionContextoServicio>(registroCompactacion),
+            configuracionCompactacion,
+            new CacheVentanaAgenteOpenCode());
+
+        ResultadoIntencionContexto resultadoCompactacion =
+            await servicioCompactacion.DecidirAsync(
+                CrearSolicitudConHistorialPrevio(10_000),
+                CancellationToken.None);
+
+        Assert.Equal(
+            AccionContextoTipo.LimiteVentanaAlcanzado,
+            resultadoCompactacion.TipoAccion);
+        Assert.Equal(
+            DeteccionLimiteVentanaContextoTipo.Estimado,
+            resultadoCompactacion.DeteccionLimiteVentana);
+        Assert.Equal(0, clienteCompactacion.LlamadasObtenerAgentes);
+        Assert.Equal(0, clienteCompactacion.LlamadasObtenerProveedores);
+
+        ConfiguracionIntencionOpenCode configuracionVentana = new(
+            PromptAgentePrueba,
+            "ventas")
+        {
+            LimiteVentanaTokens = 100_000
+        };
+        ClienteOpenCodeAutodescubrimientoPrueba clienteVentana = new();
+        clienteVentana.ConfigurarDatos(
+            "ventas",
+            "anthropic",
+            "claude-sonnet",
+            200_000);
+        clienteVentana.AgregarRespuesta(CrearRespuestaExitosa(
+            "{\"accion\":\"no_responder\",\"motivo\":\"no deberia llamar\"}"));
+        RegistroLoggerPrueba registroVentana = new();
+        OpenCodeIntencionContextoServicio servicioVentana = new(
+            clienteVentana,
+            CrearAdaptador(configuracionVentana),
+            new LoggerPrueba<OpenCodeIntencionContextoServicio>(registroVentana),
+            configuracionVentana,
+            new CacheVentanaAgenteOpenCode());
+
+        ResultadoIntencionContexto resultadoVentana =
+            await servicioVentana.DecidirAsync(
+                CrearSolicitudConHistorialPrevio(80_000),
+                CancellationToken.None);
+
+        Assert.Equal(
+            AccionContextoTipo.LimiteVentanaAlcanzado,
+            resultadoVentana.TipoAccion);
+        Assert.Equal(
+            DeteccionLimiteVentanaContextoTipo.Estimado,
+            resultadoVentana.DeteccionLimiteVentana);
+        Assert.Equal(0, clienteVentana.LlamadasObtenerAgentes);
+        Assert.Equal(0, clienteVentana.LlamadasObtenerProveedores);
+    }
+
+    [Theory]
+    [InlineData("ContextOverflowError", """{"message":"context overflow"}""")]
+    [InlineData("ProviderError", """{"message":"prompt is too long"}""")]
+    [InlineData("ProviderError", """{"responseBody":"maximum context length exceeded"}""")]
+    [InlineData("ProviderError", """{"message":"exceeds the context window"}""")]
+    public void InterpretarDecision_ErrorProveedorContextOverflowOPromptTooLong_DebeRetornarRechazoProveedor(
+        string nombreError,
+        string datosJson)
+    {
+        OpenCodeAgenteAdaptador adaptador = CrearAdaptador();
+        DTOOpenCodeError errorOpenCode = new()
+        {
+            Nombre = nombreError,
+            Datos = JsonSerializer.Deserialize<JsonElement>(datosJson)
+        };
+        string respuestaJson = JsonSerializer.Serialize(new
+        {
+            name = nombreError,
+            data = JsonSerializer.Deserialize<JsonElement>(datosJson)
+        });
+        ResultadoOpenCodeCliente<DTOOpenCodeRespuestaMensaje> respuesta =
+            ResultadoOpenCodeCliente<DTOOpenCodeRespuestaMensaje>.Fallo(
+                HttpStatusCode.BadRequest,
+                "{}",
+                respuestaJson,
+                "error del proveedor",
+                nombreError,
+                errorOpenCode);
+
+        ResultadoIntencionContexto resultado = adaptador.InterpretarDecision(
+            CrearSolicitudIntencion(),
+            respuesta);
+
+        Assert.Equal(
+            AccionContextoTipo.LimiteVentanaAlcanzado,
+            resultado.TipoAccion);
+        Assert.Equal(
+            DeteccionLimiteVentanaContextoTipo.RechazoProveedor,
+            resultado.DeteccionLimiteVentana);
+    }
+
     private static OpenCodeAgenteAdaptador CrearAdaptador()
     {
         return new OpenCodeAgenteAdaptador(
@@ -1022,6 +1232,42 @@ public class IntencionOpenCodeTest
                         "clave-secreta")
             },
             LectorMensajesSalientesPrueba.Crear());
+    }
+
+    private static OpenCodeAgenteAdaptador CrearAdaptador(
+        ConfiguracionIntencionOpenCode configuracion)
+    {
+        return new OpenCodeAgenteAdaptador(
+            configuracion,
+            LectorMensajesSalientesPrueba.Crear());
+    }
+
+    private static SolicitudIntencionContexto CrearSolicitudConHistorialPrevio(
+        int totalTokens)
+    {
+        SolicitudIntencionContexto solicitud = CrearSolicitudIntencion();
+        MetadataEntradaContextoIA entradaPrevia = CrearEntrada(
+            1,
+            "assistant",
+            "respuesta_final",
+            "respuesta previa");
+        entradaPrevia.IDProcesamientoInternoMensaje = 999;
+        entradaPrevia.InformacionTecnicaLlamadaIA =
+            new InformacionTecnicaLlamadaIAContexto
+            {
+                TotalTokens = totalTokens
+            };
+        MetadataEntradaContextoIA entradaActual = CrearEntrada(
+            2,
+            "user",
+            "mensaje_entrada",
+            "turno actual");
+        solicitud.MetadataEntradasContextoIA =
+        [
+            entradaPrevia,
+            entradaActual
+        ];
+        return solicitud;
     }
 
     private static SolicitudIntencionContexto CrearSolicitudIntencion()
@@ -1430,6 +1676,172 @@ public class IntencionOpenCodeTest
                     true,
                     string.Empty,
                     "true"));
+        }
+    }
+
+    private sealed class ClienteOpenCodeAutodescubrimientoPrueba
+        : IOpenCodeCliente
+    {
+        private readonly Queue<
+            ResultadoOpenCodeCliente<DTOOpenCodeRespuestaMensaje>>
+            respuestas = new();
+        private int secuenciaSesion;
+
+        public List<DTOOpenCodeAgenteInfo> Agentes { get; set; } = [];
+        public DTOOpenCodeProveedoresInfo Proveedores { get; set; } = new();
+        public bool FallarProveedores { get; set; }
+        public int LlamadasObtenerAgentes { get; private set; }
+        public int LlamadasObtenerProveedores { get; private set; }
+        public int SesionesCreadas { get; private set; }
+        public int MensajesEnviados { get; private set; }
+        public int SesionesAbortadas { get; private set; }
+        public int SesionesEliminadas { get; private set; }
+
+        public void ConfigurarDatos(
+            string nombreAgente,
+            string proveedorID,
+            string modeloID,
+            int contexto)
+        {
+            Agentes =
+            [
+                new DTOOpenCodeAgenteInfo
+                {
+                    Nombre = nombreAgente,
+                    Modelo = new DTOOpenCodeModeloAgenteInfo
+                    {
+                        ProveedorID = proveedorID,
+                        ModeloID = modeloID
+                    }
+                }
+            ];
+            Proveedores = new DTOOpenCodeProveedoresInfo
+            {
+                Todos =
+                [
+                    new DTOOpenCodeProveedorInfo
+                    {
+                        ID = proveedorID,
+                        Modelos = new Dictionary<string, DTOOpenCodeModeloProveedorInfo>
+                        {
+                            [modeloID] = new DTOOpenCodeModeloProveedorInfo
+                            {
+                                Limite = new DTOOpenCodeLimiteModeloInfo
+                                {
+                                    Contexto = contexto
+                                }
+                            }
+                        }
+                    }
+                ],
+                Predeterminados = new Dictionary<string, string>
+                {
+                    [proveedorID] = modeloID
+                }
+            };
+        }
+
+        public void AgregarRespuesta(
+            ResultadoOpenCodeCliente<DTOOpenCodeRespuestaMensaje>
+                respuesta)
+        {
+            respuestas.Enqueue(respuesta);
+        }
+
+        public Task<ResultadoOpenCodeCliente<DTOOpenCodeSesion>>
+            CrearSesionAsync(
+                DTOOpenCodeCrearSesionSolicitud solicitud,
+                CancellationToken cancellationToken)
+        {
+            SesionesCreadas++;
+            secuenciaSesion++;
+            DTOOpenCodeSesion sesion = new()
+            {
+                ID = $"sesion-{secuenciaSesion}",
+                Titulo = solicitud.Titulo
+            };
+            return Task.FromResult(
+                ResultadoOpenCodeCliente<DTOOpenCodeSesion>.Exito(
+                    HttpStatusCode.OK,
+                    sesion,
+                    JsonSerializer.Serialize(solicitud),
+                    JsonSerializer.Serialize(sesion)));
+        }
+
+        public Task<
+            ResultadoOpenCodeCliente<DTOOpenCodeRespuestaMensaje>>
+            EnviarMensajeAsync(
+                string idSesion,
+                DTOOpenCodeMensajeSolicitud solicitud,
+                CancellationToken cancellationToken)
+        {
+            MensajesEnviados++;
+            return Task.FromResult(respuestas.Dequeue());
+        }
+
+        public Task<ResultadoOpenCodeCliente<bool>>
+            AbortarSesionAsync(
+                string idSesion,
+                CancellationToken cancellationToken)
+        {
+            SesionesAbortadas++;
+            return Task.FromResult(
+                ResultadoOpenCodeCliente<bool>.Exito(
+                    HttpStatusCode.OK,
+                    true,
+                    string.Empty,
+                    "true"));
+        }
+
+        public Task<ResultadoOpenCodeCliente<bool>>
+            EliminarSesionAsync(
+                string idSesion,
+                CancellationToken cancellationToken)
+        {
+            SesionesEliminadas++;
+            return Task.FromResult(
+                ResultadoOpenCodeCliente<bool>.Exito(
+                    HttpStatusCode.OK,
+                    true,
+                    string.Empty,
+                    "true"));
+        }
+
+        public Task<
+            ResultadoOpenCodeCliente<List<DTOOpenCodeAgenteInfo>>>
+            ObtenerAgentesAsync(CancellationToken cancellationToken)
+        {
+            LlamadasObtenerAgentes++;
+            return Task.FromResult(
+                ResultadoOpenCodeCliente<List<DTOOpenCodeAgenteInfo>>.Exito(
+                    HttpStatusCode.OK,
+                    Agentes,
+                    string.Empty,
+                    string.Empty));
+        }
+
+        public Task<
+            ResultadoOpenCodeCliente<DTOOpenCodeProveedoresInfo>>
+            ObtenerProveedoresAsync(CancellationToken cancellationToken)
+        {
+            LlamadasObtenerProveedores++;
+            if (FallarProveedores)
+            {
+                return Task.FromResult(
+                    ResultadoOpenCodeCliente<DTOOpenCodeProveedoresInfo>.Fallo(
+                        HttpStatusCode.InternalServerError,
+                        string.Empty,
+                        "{\"error\":\"fallo proveedores\"}",
+                        "fallo proveedores",
+                        "server_error"));
+            }
+
+            return Task.FromResult(
+                ResultadoOpenCodeCliente<DTOOpenCodeProveedoresInfo>.Exito(
+                    HttpStatusCode.OK,
+                    Proveedores,
+                    string.Empty,
+                    string.Empty));
         }
     }
 }

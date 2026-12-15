@@ -17,6 +17,14 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
     private const string PrefijoResultadoValidacionSalida = "RESULTADO_VALIDACION_SALIDA";
     private const string ErrorRespuestaVacia = "La respuesta llegó vacía. Responde con una acción válida en JSON (responder, no_responder o una herramienta).";
     private const string MarcadorRespuestaVacia = "(respuesta vacía)";
+    private static readonly string[] PatronesLimiteVentana =
+    [
+        "context_length_exceeded",
+        "ContextOverflowError",
+        "maximum context length",
+        "prompt is too long",
+        "context window"
+    ];
 
     private readonly ConfiguracionIntencionOpenCode configuracion;
     private readonly ILectorMensajesSalientes lectorMensajesSalientes;
@@ -824,93 +832,72 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
     private static bool EsLimiteVentana(
         ResultadoOpenCodeCliente<DTOOpenCodeRespuestaMensaje> resultado)
     {
-        if (string.Equals(
-            resultado.TipoError,
-            "context_length_exceeded",
-            StringComparison.OrdinalIgnoreCase))
+        if (ContienePatronLimiteVentana(resultado.TipoError)
+            || ContienePatronLimiteVentana(resultado.Error)
+            || (resultado.ErrorOpenCode is not null
+                && EsLimiteVentana(resultado.ErrorOpenCode)))
         {
             return true;
         }
 
-        if (resultado.ErrorOpenCode is not null
-            && EsLimiteVentana(resultado.ErrorOpenCode))
-        {
-            return true;
-        }
-
-        return ContieneValorExacto(
-            resultado.RespuestaJson,
-            "context_length_exceeded");
+        return ContienePatronLimiteVentanaEnJsonOTexto(resultado.RespuestaJson);
     }
 
     private static bool EsLimiteVentana(DTOOpenCodeError error)
     {
-        if (string.Equals(
-            error.Nombre,
-            "context_length_exceeded",
-            StringComparison.OrdinalIgnoreCase))
+        if (ContienePatronLimiteVentana(error.Nombre))
         {
             return true;
         }
 
-        return ContieneValorExacto(
-            JsonSerializer.Serialize(
-                error,
-                OpenCodeSerializacion.Opciones),
-            "context_length_exceeded");
+        return error.Datos.ValueKind != JsonValueKind.Undefined
+            && ContienePatronLimiteVentana(error.Datos);
     }
 
-    private static bool ContieneValorExacto(
-        string json,
-        string valorEsperado)
+    private static bool ContienePatronLimiteVentanaEnJsonOTexto(
+        string? contenido)
     {
-        if (string.IsNullOrWhiteSpace(json))
+        if (string.IsNullOrWhiteSpace(contenido))
         {
             return false;
         }
 
         try
         {
-            using JsonDocument documento = JsonDocument.Parse(json);
-            return ContieneValorExacto(
-                documento.RootElement,
-                valorEsperado);
+            using JsonDocument documento = JsonDocument.Parse(contenido);
+            return ContienePatronLimiteVentana(documento.RootElement);
         }
         catch (JsonException)
         {
-            return false;
+            return ContienePatronLimiteVentana(contenido);
         }
     }
 
-    private static bool ContieneValorExacto(
-        JsonElement elemento,
-        string valorEsperado)
+    private static bool ContienePatronLimiteVentana(string? texto)
     {
-        if (elemento.ValueKind == JsonValueKind.String)
+        if (string.IsNullOrEmpty(texto))
         {
-            return string.Equals(
-                elemento.GetString(),
-                valorEsperado,
-                StringComparison.OrdinalIgnoreCase);
+            return false;
         }
 
-        if (elemento.ValueKind == JsonValueKind.Object)
-        {
-            return elemento.EnumerateObject().Any(
-                propiedad => ContieneValorExacto(
-                    propiedad.Value,
-                    valorEsperado));
-        }
+        return PatronesLimiteVentana.Any(patron =>
+            texto.Contains(patron, StringComparison.OrdinalIgnoreCase));
+    }
 
-        if (elemento.ValueKind == JsonValueKind.Array)
+    private static bool ContienePatronLimiteVentana(JsonElement elemento)
+    {
+        switch (elemento.ValueKind)
         {
-            return elemento.EnumerateArray().Any(
-                valor => ContieneValorExacto(
-                    valor,
-                    valorEsperado));
+            case JsonValueKind.String:
+                return ContienePatronLimiteVentana(elemento.GetString());
+            case JsonValueKind.Object:
+                return elemento.EnumerateObject().Any(propiedad =>
+                    ContienePatronLimiteVentana(propiedad.Value));
+            case JsonValueKind.Array:
+                return elemento.EnumerateArray().Any(ContienePatronLimiteVentana);
+            default:
+                return false;
         }
-
-        return false;
     }
 
     private static string ObtenerContenido(

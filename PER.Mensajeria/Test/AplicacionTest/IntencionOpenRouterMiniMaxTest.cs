@@ -949,6 +949,153 @@ public class IntencionOpenRouterMiniMaxTest
         registroLogger.AssertSinErrores();
     }
 
+    [Fact]
+    public async Task DecidirAsync_UmbralDefecto80PorCientoAlcanzado_DebeCompactarSinLlamarLlm()
+    {
+        ConfiguracionMiniMaxOpenRouter configuracion = new(PromptAgentePrueba)
+        {
+            LimiteVentanaTokens = 1_000_000,
+            LimiteTokensCompactacion = null
+        };
+        ClienteOpenRouterSecuenciaPrueba cliente = new();
+        cliente.AgregarDecisionNoResponder();
+        RegistroLoggerPrueba registroLogger = new();
+        OpenRouterIntencionContextoServicio servicio = new(
+            cliente,
+            CrearAdaptador(configuracion),
+            new LoggerPrueba<OpenRouterIntencionContextoServicio>(registroLogger));
+        SolicitudIntencionContexto solicitud =
+            CrearSolicitudConHistorialPrevio(798_500, 8_000);
+
+        ResultadoIntencionContexto resultado = await servicio.DecidirAsync(
+            solicitud,
+            CancellationToken.None);
+
+        Assert.Equal(AccionContextoTipo.LimiteVentanaAlcanzado, resultado.TipoAccion);
+        Assert.Equal(DeteccionLimiteVentanaContextoTipo.Estimado, resultado.DeteccionLimiteVentana);
+        Assert.Empty(cliente.Solicitudes);
+    }
+
+    [Fact]
+    public async Task DecidirAsync_ConLimiteTokensCompactacionExplicito_DebeRespetarUmbralBuilder()
+    {
+        ConfiguracionMiniMaxOpenRouter configuracion = new(PromptAgentePrueba)
+        {
+            LimiteTokensCompactacion = 50_000
+        };
+
+        ClienteOpenRouterSecuenciaPrueba clienteDebajoDelUmbral = new();
+        clienteDebajoDelUmbral.AgregarDecisionNoResponder();
+        RegistroLoggerPrueba registroDebajoDelUmbral = new();
+        OpenRouterIntencionContextoServicio servicioDebajoDelUmbral = new(
+            clienteDebajoDelUmbral,
+            CrearAdaptador(configuracion),
+            new LoggerPrueba<OpenRouterIntencionContextoServicio>(registroDebajoDelUmbral));
+        ResultadoIntencionContexto resultadoDebajoDelUmbral =
+            await servicioDebajoDelUmbral.DecidirAsync(
+                CrearSolicitudConHistorialPrevio(49_000),
+                CancellationToken.None);
+
+        Assert.NotEqual(
+            AccionContextoTipo.LimiteVentanaAlcanzado,
+            resultadoDebajoDelUmbral.TipoAccion);
+        Assert.Equal(
+            AccionContextoTipo.NoResponder,
+            resultadoDebajoDelUmbral.TipoAccion);
+        Assert.Single(clienteDebajoDelUmbral.Solicitudes);
+
+        ClienteOpenRouterSecuenciaPrueba clienteAlcanzandoUmbral = new();
+        clienteAlcanzandoUmbral.AgregarDecisionNoResponder();
+        RegistroLoggerPrueba registroAlcanzandoUmbral = new();
+        OpenRouterIntencionContextoServicio servicioAlcanzandoUmbral = new(
+            clienteAlcanzandoUmbral,
+            CrearAdaptador(configuracion),
+            new LoggerPrueba<OpenRouterIntencionContextoServicio>(registroAlcanzandoUmbral));
+        ResultadoIntencionContexto resultadoAlcanzandoUmbral =
+            await servicioAlcanzandoUmbral.DecidirAsync(
+                CrearSolicitudConHistorialPrevio(50_000),
+                CancellationToken.None);
+
+        Assert.Equal(
+            AccionContextoTipo.LimiteVentanaAlcanzado,
+            resultadoAlcanzandoUmbral.TipoAccion);
+        Assert.Equal(
+            DeteccionLimiteVentanaContextoTipo.Estimado,
+            resultadoAlcanzandoUmbral.DeteccionLimiteVentana);
+        Assert.Empty(clienteAlcanzandoUmbral.Solicitudes);
+    }
+
+    [Fact]
+    public async Task DecidirAsync_PrimerTurnoSinContextoPrevioCompactable_NoDebeDispararCompactacionVacia()
+    {
+        ConfiguracionMiniMaxOpenRouter configuracion = new(PromptAgentePrueba)
+        {
+            LimiteTokensCompactacion = 100
+        };
+        ClienteOpenRouterSecuenciaPrueba cliente = new();
+        cliente.AgregarDecisionNoResponder();
+        RegistroLoggerPrueba registroLogger = new();
+        OpenRouterIntencionContextoServicio servicio = new(
+            cliente,
+            CrearAdaptador(configuracion),
+            new LoggerPrueba<OpenRouterIntencionContextoServicio>(registroLogger));
+        SolicitudIntencionContexto solicitud = CrearSolicitudIntencion();
+        solicitud.Solicitud.IDsProcesamientosInternosMensaje =
+            [solicitud.Solicitud.IDProcesamientoInternoMensaje];
+        solicitud.CompactacionContextoInicial = null;
+        MetadataEntradaContextoIA entradaActual = solicitud.MetadataEntradasContextoIA[0];
+        entradaActual.IDProcesamientoInternoMensaje =
+            solicitud.Solicitud.IDProcesamientoInternoMensaje;
+        entradaActual.Contenido = new string('x', 400);
+        entradaActual.InformacionTecnicaLlamadaIA =
+            new InformacionTecnicaLlamadaIAContexto
+            {
+                TotalTokens = 500
+            };
+
+        ResultadoIntencionContexto resultado = await servicio.DecidirAsync(
+            solicitud,
+            CancellationToken.None);
+
+        Assert.NotEqual(AccionContextoTipo.LimiteVentanaAlcanzado, resultado.TipoAccion);
+        Assert.Equal(AccionContextoTipo.NoResponder, resultado.TipoAccion);
+        Assert.Single(cliente.Solicitudes);
+    }
+
+    [Theory]
+    [InlineData("""{"error":{"message":"maximum context length exceeded"}}""")]
+    [InlineData("""{"error":{"code":"context_length_exceeded"}}""")]
+    [InlineData("""{"error":{"metadata":{"raw":"{\"error\":{\"message\":\"prompt is too long\"}}"}}}""")]
+    public async Task InterpretarDecision_RechazoProveedorPorMensajeOCodigoORaw_DebeRetornarLimiteVentana(
+        string cuerpoRespuesta)
+    {
+        ManejadorHttpPrueba manejador = new(_ => new HttpResponseMessage(HttpStatusCode.BadRequest)
+        {
+            Content = new StringContent(cuerpoRespuesta, Encoding.UTF8, "application/json")
+        });
+        using HttpClient httpClient = new(manejador)
+        {
+            BaseAddress = new Uri("https://openrouter.ai/api/v1/")
+        };
+        RegistroLoggerPrueba registroLogger = new();
+        OpenRouterCliente cliente = new(
+            httpClient,
+            new LoggerPrueba<OpenRouterCliente>(registroLogger));
+        MiniMaxOpenRouterAdaptador adaptador = CrearAdaptador();
+        ResultadoOpenRouterCliente respuesta = await cliente.CompletarChatAsync(
+            adaptador.CrearSolicitudDecision(CrearSolicitudIntencion()),
+            CancellationToken.None);
+
+        ResultadoIntencionContexto resultado = adaptador.InterpretarDecision(
+            CrearSolicitudIntencion(),
+            respuesta);
+
+        Assert.Equal(AccionContextoTipo.LimiteVentanaAlcanzado, resultado.TipoAccion);
+        Assert.Equal(
+            DeteccionLimiteVentanaContextoTipo.RechazoProveedor,
+            resultado.DeteccionLimiteVentana);
+    }
+
     private static MiniMaxOpenRouterAdaptador CrearAdaptador()
     {
         return new MiniMaxOpenRouterAdaptador(
@@ -958,6 +1105,45 @@ public class IntencionOpenRouterMiniMaxTest
                 MaximoLlamadasCompactacion = 10
             },
             LectorMensajesSalientesPrueba.Crear());
+    }
+
+    private static MiniMaxOpenRouterAdaptador CrearAdaptador(
+        ConfiguracionMiniMaxOpenRouter configuracion)
+    {
+        return new MiniMaxOpenRouterAdaptador(
+            configuracion,
+            LectorMensajesSalientesPrueba.Crear());
+    }
+
+    private static SolicitudIntencionContexto CrearSolicitudConHistorialPrevio(
+        int totalTokens,
+        int caracteresEntradaActual = 12)
+    {
+        SolicitudIntencionContexto solicitud = CrearSolicitudIntencion();
+        solicitud.Solicitud.IDsProcesamientosInternosMensaje =
+            [solicitud.Solicitud.IDProcesamientoInternoMensaje];
+        MetadataEntradaContextoIA entradaPrevia = CrearEntrada(
+            1,
+            "assistant",
+            "respuesta_final",
+            "respuesta previa");
+        entradaPrevia.IDProcesamientoInternoMensaje = 999;
+        entradaPrevia.InformacionTecnicaLlamadaIA =
+            new InformacionTecnicaLlamadaIAContexto
+            {
+                TotalTokens = totalTokens
+            };
+        MetadataEntradaContextoIA entradaActual = CrearEntrada(
+            2,
+            "user",
+            "mensaje_entrada",
+            new string('x', caracteresEntradaActual));
+        solicitud.MetadataEntradasContextoIA =
+        [
+            entradaPrevia,
+            entradaActual
+        ];
+        return solicitud;
     }
 
     private static SolicitudIntencionContexto CrearSolicitudIntencion()
@@ -1246,6 +1432,35 @@ public class IntencionOpenRouterMiniMaxTest
                             {
                                 Rol = "assistant",
                                 Contenido = JsonSerializer.Serialize(new { contenido })
+                            }
+                        }
+                    ]
+                };
+                return ResultadoOpenRouterCliente.Exito(
+                    HttpStatusCode.OK,
+                    respuesta,
+                    JsonSerializer.Serialize(solicitud),
+                    JsonSerializer.Serialize(respuesta));
+            });
+        }
+
+        public void AgregarDecisionNoResponder()
+        {
+            resultados.Enqueue(solicitud =>
+            {
+                DTOOpenRouterRespuestaChat respuesta = new()
+                {
+                    Modelo = "minimax/minimax-m3",
+                    Proveedor = "MiniMax",
+                    Elecciones =
+                    [
+                        new DTOOpenRouterEleccion
+                        {
+                            RazonFinalizacion = "stop",
+                            Mensaje = new DTOOpenRouterMensaje
+                            {
+                                Rol = "assistant",
+                                Contenido = "{\"accion\":\"no_responder\",\"motivo\":\"prueba\"}"
                             }
                         }
                     ]

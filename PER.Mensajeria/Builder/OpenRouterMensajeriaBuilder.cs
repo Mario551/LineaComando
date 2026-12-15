@@ -46,6 +46,8 @@ public class OpenRouterMensajeriaBuilder : IOpenRouterMensajeriaBuilder
         where TConfiguracion : ConfiguracionModeloOpenRouter
         where TAdaptador : class, IOpenRouterModeloAdaptador
     {
+        configuracion.ValidarLimitesVentana();
+
         RemoverServicios<ConfiguracionMiniMaxOpenRouter>();
         RemoverServicios<ConfiguracionMiMoOpenRouter>();
         RemoverServicios<ICapacidadesModeloIA>();

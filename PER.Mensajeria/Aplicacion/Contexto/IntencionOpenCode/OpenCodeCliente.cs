@@ -81,6 +81,24 @@ public sealed class OpenCodeCliente : IOpenCodeCliente
             cancellationToken);
     }
 
+    public Task<ResultadoOpenCodeCliente<List<DTOOpenCodeAgenteInfo>>> ObtenerAgentesAsync(
+        CancellationToken cancellationToken)
+    {
+        return EnviarGetAsync<List<DTOOpenCodeAgenteInfo>>(
+            "agent",
+            true,
+            cancellationToken);
+    }
+
+    public Task<ResultadoOpenCodeCliente<DTOOpenCodeProveedoresInfo>> ObtenerProveedoresAsync(
+        CancellationToken cancellationToken)
+    {
+        return EnviarGetAsync<DTOOpenCodeProveedoresInfo>(
+            "provider",
+            true,
+            cancellationToken);
+    }
+
     private async Task<ResultadoOpenCodeCliente<TRespuesta>> EnviarAsync<TSolicitud, TRespuesta>(
         HttpMethod metodo,
         string ruta,
@@ -181,6 +199,107 @@ public sealed class OpenCodeCliente : IOpenCodeCliente
             return ResultadoOpenCodeCliente<TRespuesta>.Fallo(
                 excepcion.StatusCode,
                 solicitudJson,
+                string.Empty,
+                excepcion.Message,
+                "http_request_error");
+        }
+    }
+
+    private async Task<ResultadoOpenCodeCliente<TRespuesta>> EnviarGetAsync<TRespuesta>(
+        string ruta,
+        bool falloEsAdvertencia,
+        CancellationToken cancellationToken)
+    {
+        using HttpRequestMessage peticion = CrearPeticion(
+            HttpMethod.Get,
+            ruta,
+            null);
+
+        try
+        {
+            using HttpResponseMessage respuestaHttp =
+                await httpClient.SendAsync(peticion, cancellationToken);
+            string respuestaJson =
+                await respuestaHttp.Content.ReadAsStringAsync(cancellationToken);
+
+            if (!respuestaHttp.IsSuccessStatusCode)
+            {
+                return CrearFallo<TRespuesta>(
+                    respuestaHttp.StatusCode,
+                    string.Empty,
+                    respuestaJson,
+                    falloEsAdvertencia);
+            }
+
+            TRespuesta? respuesta;
+            try
+            {
+                respuesta = JsonSerializer.Deserialize<TRespuesta>(
+                    respuestaJson,
+                    OpenCodeSerializacion.Opciones);
+            }
+            catch (JsonException excepcion)
+            {
+                RegistrarFallo(
+                    excepcion,
+                    falloEsAdvertencia,
+                    "OpenCode devolvio JSON invalido. StatusCode={StatusCode}",
+                    (int)respuestaHttp.StatusCode);
+                return ResultadoOpenCodeCliente<TRespuesta>.Fallo(
+                    respuestaHttp.StatusCode,
+                    string.Empty,
+                    respuestaJson,
+                    "OpenCode devolvio JSON invalido.",
+                    "invalid_json");
+            }
+
+            if (respuesta is null)
+            {
+                RegistrarFallo(
+                    null,
+                    falloEsAdvertencia,
+                    "OpenCode devolvio una respuesta vacia. StatusCode={StatusCode}",
+                    (int)respuestaHttp.StatusCode);
+                return ResultadoOpenCodeCliente<TRespuesta>.Fallo(
+                    respuestaHttp.StatusCode,
+                    string.Empty,
+                    respuestaJson,
+                    "OpenCode devolvio una respuesta vacia.",
+                    "empty_response");
+            }
+
+            return ResultadoOpenCodeCliente<TRespuesta>.Exito(
+                respuestaHttp.StatusCode,
+                respuesta,
+                string.Empty,
+                respuestaJson);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException excepcion)
+        {
+            RegistrarFallo(
+                excepcion,
+                falloEsAdvertencia,
+                "La solicitud a OpenCode supero el timeout configurado.");
+            return ResultadoOpenCodeCliente<TRespuesta>.Fallo(
+                null,
+                string.Empty,
+                string.Empty,
+                "La solicitud a OpenCode supero el timeout configurado.",
+                "timeout");
+        }
+        catch (HttpRequestException excepcion)
+        {
+            RegistrarFallo(
+                excepcion,
+                falloEsAdvertencia,
+                "Fallo la comunicacion HTTP con OpenCode.");
+            return ResultadoOpenCodeCliente<TRespuesta>.Fallo(
+                excepcion.StatusCode,
+                string.Empty,
                 string.Empty,
                 excepcion.Message,
                 "http_request_error");

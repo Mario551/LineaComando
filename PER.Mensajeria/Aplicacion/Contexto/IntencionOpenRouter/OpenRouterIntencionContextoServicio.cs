@@ -27,6 +27,33 @@ public class OpenRouterIntencionContextoServicio : IIntencionContextoConversacio
 
         try
         {
+            int umbralTokens = adaptador.UmbralCompactacionTokens;
+            if (CalculadorUmbralVentanaContexto.DebeCompactarAntesDeDecidir(
+                solicitud,
+                umbralTokens,
+                out int tokensEstimados))
+            {
+                string motivo =
+                    $"El contexto estimado ({tokensEstimados} tokens) alcanzo el umbral preventivo ({umbralTokens} tokens).";
+                InformacionTecnicaLlamadaIAContexto metadata = adaptador.CrearInformacionTecnicaError(
+                    solicitud.Iteracion,
+                    "LimiteVentana",
+                    motivo);
+                metadata.Error = null;
+                string contenido = JsonSerializer.Serialize(new
+                {
+                    accion = "limite_ventana",
+                    motivo,
+                    tokensEstimados,
+                    umbralTokens
+                });
+                metadata.Content = contenido;
+                return ResultadoIntencionContexto.LimiteVentanaAlcanzado(
+                    metadata,
+                    contenido,
+                    DeteccionLimiteVentanaContextoTipo.Estimado);
+            }
+
             ResultadoOpenRouterCliente resultado = await cliente.CompletarChatAsync(
                 adaptador.CrearSolicitudDecision(solicitud),
                 cancellationToken);
