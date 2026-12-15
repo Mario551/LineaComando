@@ -438,7 +438,7 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
         datosIntermedios.Add(new DatoIntermedioContexto
         {
             Tipo = "comando",
-            Contenido = resultadoComando.Resultado
+            Contenido = string.Empty
         });
 
         return ResultadoPasoContexto.Continuar();

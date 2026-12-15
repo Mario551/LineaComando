@@ -1,7 +1,5 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using PER.Mensajeria.Aplicacion.Contexto.Multimedia;
-using PER.Mensajeria.Core.Multimedia;
 using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.DTO;
@@ -16,23 +14,16 @@ public class EjecucionComandoContextoAplicacion : IEjecucionComandoContextoAplic
     private readonly IUnitOfWorkFactory unitOfWorkFactory;
     private readonly IEjecutorComandoContextoServicio ejecutorComandoContextoServicio;
     private readonly IRegistrarContextoIAAplicacion registrarContextoIAAplicacion;
-    private readonly IRegistroProveedoresUrlMultimedia registroProveedoresUrlMultimedia;
-    private readonly ConfiguracionMultimediaComando configuracionMultimediaComando;
 
     public EjecucionComandoContextoAplicacion(
         IUnitOfWorkFactory unitOfWorkFactory,
         IEjecutorComandoContextoServicio ejecutorComandoContextoServicio,
         IRegistrarContextoIAAplicacion registrarContextoIAAplicacion,
-        IRegistroProveedoresUrlMultimedia? registroProveedoresUrlMultimedia = null,
-        ConfiguracionMultimediaComando? configuracionMultimediaComando = null)
+        IEnumerable<IEstrategiaResultadoComando>? estrategias = null)
     {
         this.unitOfWorkFactory = unitOfWorkFactory;
         this.ejecutorComandoContextoServicio = ejecutorComandoContextoServicio;
         this.registrarContextoIAAplicacion = registrarContextoIAAplicacion;
-        this.registroProveedoresUrlMultimedia =
-            registroProveedoresUrlMultimedia ?? new RegistroProveedoresUrlMultimedia();
-        this.configuracionMultimediaComando =
-            configuracionMultimediaComando ?? new ConfiguracionMultimediaComando();
     }
 
     public string Proveedor => ejecutorComandoContextoServicio.Proveedor;
@@ -198,12 +189,8 @@ public class EjecucionComandoContextoAplicacion : IEjecucionComandoContextoAplic
         ResultadoComandoContexto resultado,
         CancellationToken cancellationToken)
     {
-        resultado = ValidarMultimedia(resultado);
-
         string contenido = resultado.Exitoso
-            ? resultado.RespuestaMultimedia?.ResumenParaIA
-                ?? resultado.Resultado
-                ?? string.Empty
+            ? string.Empty
             : JsonSerializer.Serialize(new Dictionary<string, string?>
             {
                 ["error"] = resultado.Error ?? "El comando fallo sin detalle."
@@ -223,6 +210,7 @@ public class EjecucionComandoContextoAplicacion : IEjecucionComandoContextoAplic
                 FechaEntrada = DateTime.Now
             },
             resultado,
+            plan: null,
             cancellationToken);
 
         return new ResultadoEjecucionComandoContexto
@@ -230,89 +218,6 @@ public class EjecucionComandoContextoAplicacion : IEjecucionComandoContextoAplic
             Resultado = resultado,
             MetadataEntradaResultado = entrada
         };
-    }
-
-    private ResultadoComandoContexto ValidarMultimedia(ResultadoComandoContexto resultado)
-    {
-        if (!resultado.Exitoso)
-        {
-            return resultado;
-        }
-
-        try
-        {
-            if (resultado.Multimedia is ResultadoMultimediaComando multimedia)
-            {
-                multimedia.Validar();
-
-                if (multimedia.Elementos.Count > configuracionMultimediaComando.MaximoElementosPorResultado)
-                {
-                    return ResultadoComandoContexto.Fallo(
-                        $"El resultado multimedia '{multimedia.Texto ?? "sin texto"}' tiene "
-                        + $"{multimedia.Elementos.Count} elementos y el maximo es "
-                        + $"{configuracionMultimediaComando.MaximoElementosPorResultado}.");
-                }
-
-                string? errorProveedor = ResolverProveedores(
-                    multimedia.Elementos.Select(elemento => elemento.Referencia));
-                if (errorProveedor is not null)
-                {
-                    return ResultadoComandoContexto.Fallo(errorProveedor);
-                }
-            }
-            else if (resultado.RespuestaMultimedia is RespuestaMultimediaComando respuesta)
-            {
-                respuesta.Validar();
-
-                if (respuesta.Mensajes.Count > configuracionMultimediaComando.MaximoMediosPorRespuesta)
-                {
-                    return ResultadoComandoContexto.Fallo(
-                        $"La respuesta multimedia tiene {respuesta.Mensajes.Count} mensajes y el maximo es "
-                        + $"{configuracionMultimediaComando.MaximoMediosPorRespuesta}.");
-                }
-
-                string? errorProveedor = ResolverProveedores(
-                    respuesta.Mensajes
-                        .Where(mensaje => mensaje.Elemento is not null)
-                        .Select(mensaje => mensaje.Elemento!.Referencia));
-                if (errorProveedor is not null)
-                {
-                    return ResultadoComandoContexto.Fallo(errorProveedor);
-                }
-            }
-        }
-        catch (ArgumentException excepcion)
-        {
-            return ResultadoComandoContexto.Fallo(excepcion.Message);
-        }
-
-        return resultado;
-    }
-
-    private string? ResolverProveedores(IEnumerable<ReferenciaMultimedia> referencias)
-    {
-        foreach (ReferenciaMultimedia referencia in referencias)
-        {
-            string? proveedor = string.IsNullOrWhiteSpace(referencia.Proveedor)
-                ? registroProveedoresUrlMultimedia.Predeterminado
-                : referencia.Proveedor;
-
-            if (string.IsNullOrWhiteSpace(proveedor))
-            {
-                return $"La referencia multimedia '{referencia.Clave}' no indica proveedor y "
-                    + "no hay un proveedor de URL multimedia predeterminado.";
-            }
-
-            if (!registroProveedoresUrlMultimedia.Existe(proveedor))
-            {
-                return $"El proveedor de URL multimedia '{proveedor}' de la referencia "
-                    + $"'{referencia.Clave}' no esta registrado.";
-            }
-
-            referencia.Proveedor = proveedor;
-        }
-
-        return null;
     }
 
     private async Task<EjecucionComandoContexto?> ObtenerActivaAsync(

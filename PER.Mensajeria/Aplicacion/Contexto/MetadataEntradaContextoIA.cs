@@ -1,3 +1,5 @@
+using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
+
 namespace PER.Mensajeria.Aplicacion.Contexto;
 
 public class MetadataEntradaContextoIA
@@ -20,4 +22,6 @@ public class MetadataEntradaContextoIA
 
     /// <summary>Solo en el turno actual; después la entrada conserva IDArchivoMensaje.</summary>
     public ArchivoMensajeContexto? Archivo { get; set; }
+
+    public IReadOnlyList<ElementoMultimediaContexto> ElementosMultimedia { get; set; } = [];
 }

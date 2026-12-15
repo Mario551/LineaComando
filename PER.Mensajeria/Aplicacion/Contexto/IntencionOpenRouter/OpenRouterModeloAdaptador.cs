@@ -1037,10 +1037,6 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
     private static string CrearContenidoContexto(MetadataEntradaContextoIA entrada)
     {
         string contenido = entrada.Contenido ?? string.Empty;
-        if (entrada.IDTipoEntradaContextoIA == TipoResultadoComando)
-        {
-            contenido = PresentacionResultadoComandoMultimedia.Compactar(contenido);
-        }
 
         if (entrada.IDTipoEntradaContextoIA == TipoResultadoValidacionSalida)
         {
