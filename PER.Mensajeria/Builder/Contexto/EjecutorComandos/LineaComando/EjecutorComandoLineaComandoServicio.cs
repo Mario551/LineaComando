@@ -1,12 +1,11 @@
 using System.Globalization;
-using System.Text.Json;
 using PER.Comandos.LineaComandos;
 using PER.Comandos.LineaComandos.Atributo;
 using PER.Comandos.LineaComandos.Cola.Almacen;
 using PER.Comandos.LineaComandos.Cola.Colas;
 using PER.Comandos.LineaComandos.Cola.Resultados;
 using PER.Mensajeria.Aplicacion.Contexto;
-using PER.Mensajeria.Core.Multimedia;
+using PER.Mensajeria.Core.Comandos;
 
 namespace PER.Mensajeria.Builder.Contexto.EjecutorComandos.LineaComando;
 
@@ -188,14 +187,12 @@ public class EjecutorComandoLineaComandoServicio : IEjecutorComandoContextoServi
 
         return resultado.Salida switch
         {
-            string salidaTexto => ResultadoComandoContexto.Exito(salidaTexto),
-            ResultadoMultimediaComando multimedia => ResultadoComandoContexto.ExitoMultimedia(
-                multimedia,
-                JsonSerializer.Serialize(multimedia)),
-            RespuestaMultimediaComando respuesta => ResultadoComandoContexto.ExitoRespuestaMultimedia(
-                respuesta,
-                JsonSerializer.Serialize(respuesta)),
-            _ => ResultadoComandoContexto.Exito(JsonSerializer.Serialize(resultado.Salida))
+            null => ResultadoComandoContexto.Fallo(
+                $"El comando {comandoId} finalizó sin salida recuperable."),
+            string salidaTexto => ResultadoComandoContexto.ExitoTexto(salidaTexto),
+            IResultadoComandoContexto resultadoTipado => ResultadoComandoContexto.Exito(resultadoTipado),
+            _ => ResultadoComandoContexto.Fallo(
+                $"La salida de tipo '{resultado.Salida.GetType().Name}' no implementa IResultadoComandoContexto.")
         };
     }
 

@@ -11,6 +11,7 @@ using PER.Comandos.LineaComandos.Comando;
 using PER.Comandos.LineaComandos.FactoriaComandos;
 using PER.Comandos.LineaComandos.Registro;
 using PER.Comandos.LineaComandos.Cola.Almacen;
+using PER.Comandos.Tipos.Resultado;
 using PER.Mensajeria.API.Comunicacion;
 using PER.Mensajeria.API.Infobip;
 using PER.Mensajeria.Builder;
@@ -36,6 +37,7 @@ using PER.Mensajeria.Aplicacion.RegistrarResultadoEnvioMensaje;
 using PER.Mensajeria.Aplicacion.RenovarLineaContexto;
 using PER.Mensajeria.Builder.Contexto.EjecutorComandos.LineaComando;
 using PER.Mensajeria.Builder.Worker;
+using PER.Mensajeria.Core.Comandos;
 using PER.Mensajeria.Core.Constante;
 using PER.Mensajeria.Core.Notificacion;
 using PER.Mensajeria.Datos.Contexto;
@@ -1365,6 +1367,78 @@ public class MensajeriaBuilderTest
         Assert.Equal(["externo", "configuracion", "factoria"], ejecuciones);
     }
 
+    [Fact]
+    public void Constructor_DebeRegistrarEstrategiasResultadoComandoBaseSinDuplicados()
+    {
+        ServiceCollection servicios = new();
+        MensajeriaBuilder builder = new(servicios);
+
+        List<ServiceDescriptor> descriptoresIniciales = servicios
+            .Where(descriptor => descriptor.ServiceType == typeof(IEstrategiaResultadoComando))
+            .ToList();
+
+        Assert.Equal(2, descriptoresIniciales.Count);
+        Assert.Contains(
+            descriptoresIniciales,
+            descriptor => descriptor.ImplementationType == typeof(EstrategiaResultadoTextoComando));
+        Assert.Contains(
+            descriptoresIniciales,
+            descriptor => descriptor.ImplementationType == typeof(EstrategiaResultadoMultimediaComando));
+
+        builder.AgregarEstrategiaResultadoComando<EstrategiaResultadoTextoComando>();
+
+        List<ServiceDescriptor> descriptoresTrasDuplicado = servicios
+            .Where(descriptor => descriptor.ServiceType == typeof(IEstrategiaResultadoComando))
+            .ToList();
+
+        Assert.Equal(2, descriptoresTrasDuplicado.Count);
+
+        using ServiceProvider proveedor = servicios.BuildServiceProvider(
+            new ServiceProviderOptions
+            {
+                ValidateScopes = true
+            });
+        using IServiceScope alcance = proveedor.CreateScope();
+        List<IEstrategiaResultadoComando> estrategias = alcance.ServiceProvider
+            .GetServices<IEstrategiaResultadoComando>()
+            .ToList();
+
+        Assert.Equal(2, estrategias.Count);
+        Assert.Contains(estrategias, estrategia => estrategia is EstrategiaResultadoTextoComando);
+        Assert.Contains(estrategias, estrategia => estrategia is EstrategiaResultadoMultimediaComando);
+    }
+
+    [Fact]
+    public void AgregarEstrategiaResultadoComando_DebeRegistrarEstrategiaPersonalizadaSinDuplicar()
+    {
+        ServiceCollection servicios = new();
+        MensajeriaBuilder builder = new(servicios);
+
+        builder.AgregarEstrategiaResultadoComando<EstrategiaResultadoComandoPrueba>();
+        builder.AgregarEstrategiaResultadoComando<EstrategiaResultadoComandoPrueba>();
+
+        ServiceDescriptor descriptorPersonalizado = Assert.Single(
+            servicios,
+            descriptor => descriptor.ServiceType == typeof(IEstrategiaResultadoComando)
+                && descriptor.ImplementationType == typeof(EstrategiaResultadoComandoPrueba));
+        Assert.Equal(typeof(EstrategiaResultadoComandoPrueba), descriptorPersonalizado.ImplementationType);
+
+        using ServiceProvider proveedor = servicios.BuildServiceProvider(
+            new ServiceProviderOptions
+            {
+                ValidateScopes = true
+            });
+        using IServiceScope alcance = proveedor.CreateScope();
+        List<IEstrategiaResultadoComando> estrategias = alcance.ServiceProvider
+            .GetServices<IEstrategiaResultadoComando>()
+            .ToList();
+
+        Assert.Equal(3, estrategias.Count);
+        Assert.Contains(estrategias, estrategia => estrategia is EstrategiaResultadoTextoComando);
+        Assert.Contains(estrategias, estrategia => estrategia is EstrategiaResultadoMultimediaComando);
+        Assert.Contains(estrategias, estrategia => estrategia is EstrategiaResultadoComandoPrueba);
+    }
+
     private sealed class RegistroComandosFake : IRegistroComandos<string, ResultadoComando>
     {
         private readonly IList<string> ejecuciones;
@@ -1492,6 +1566,24 @@ public class MensajeriaBuilderTest
             CancellationToken ct)
         {
             return Task.CompletedTask;
+        }
+    }
+
+    private sealed class ResultadoPersonalizadoPrueba : IResultadoComandoContexto
+    {
+    }
+
+    private sealed class EstrategiaResultadoComandoPrueba : IEstrategiaResultadoComando
+    {
+        public Type TipoResultado => typeof(ResultadoPersonalizadoPrueba);
+
+        public Resultado<PlanProcesamientoResultadoComando> Procesar(IResultadoComandoContexto resultado)
+        {
+            return Resultado<PlanProcesamientoResultadoComando>.Exito(
+                new PlanProcesamientoResultadoComando
+                {
+                    ContenidoParaIA = "resultado-personalizado"
+                });
         }
     }
 }

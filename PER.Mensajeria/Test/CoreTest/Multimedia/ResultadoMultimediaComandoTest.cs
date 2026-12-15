@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using PER.Mensajeria.Core.Comandos;
 using PER.Mensajeria.Core.Multimedia;
 
@@ -115,5 +116,14 @@ public class ResultadoMultimediaComandoTest
             [unidad1, unidad1DuplicadaConMismoId]);
 
         Assert.Throws<ArgumentException>(() => resultado.Validar());
+    }
+
+    [Fact]
+    public void Forma2_TiposRespuestaYMensajeMultimedia_NoDebenExistirEnCore()
+    {
+        Assembly ensambladoCore = typeof(ResultadoMultimediaComando).Assembly;
+
+        Assert.Null(ensambladoCore.GetType("PER.Mensajeria.Core.Multimedia.RespuestaMultimediaComando"));
+        Assert.Null(ensambladoCore.GetType("PER.Mensajeria.Core.Multimedia.MensajeMultimediaComando"));
     }
 }

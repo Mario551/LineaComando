@@ -1,4 +1,6 @@
+using System.Text.Json;
 using PER.Mensajeria.Builder.Multimedia;
+using PER.Mensajeria.Core.Comandos;
 using PER.Mensajeria.Core.Multimedia;
 
 namespace BuilderTest.Multimedia;
@@ -8,16 +10,16 @@ public class ProcesadorResultadoMultimediaComandoTest
     private readonly ProcesadorResultadoMultimediaComando procesador = new();
 
     [Theory]
-    [InlineData(FormaResultadoMultimedia.Texto)]
-    [InlineData(FormaResultadoMultimedia.Resultado)]
-    [InlineData(FormaResultadoMultimedia.Respuesta)]
+    [InlineData(FormaResultadoMultimedia.TextoString)]
+    [InlineData(FormaResultadoMultimedia.ResultadoTexto)]
+    [InlineData(FormaResultadoMultimedia.ResultadoMultimedia)]
     public async Task ProcesadorMultimedia_IdaYVuelta(FormaResultadoMultimedia forma)
     {
         object salida = forma switch
         {
-            FormaResultadoMultimedia.Texto => "Catálogo disponible.",
-            FormaResultadoMultimedia.Resultado => CrearResultado(),
-            FormaResultadoMultimedia.Respuesta => CrearRespuesta(),
+            FormaResultadoMultimedia.TextoString => "Catálogo disponible.",
+            FormaResultadoMultimedia.ResultadoTexto => new ResultadoTextoComando("Catálogo disponible."),
+            FormaResultadoMultimedia.ResultadoMultimedia => CrearResultado(),
             _ => throw new ArgumentOutOfRangeException(nameof(forma))
         };
 
@@ -26,20 +28,20 @@ public class ProcesadorResultadoMultimediaComandoTest
 
         switch (forma)
         {
-            case FormaResultadoMultimedia.Texto:
-                Assert.Equal(salida, Assert.IsType<string>(recuperado));
+            case FormaResultadoMultimedia.TextoString:
+            case FormaResultadoMultimedia.ResultadoTexto:
+                using (JsonDocument documento = JsonDocument.Parse(contenido!))
+                {
+                    Assert.Equal("texto", documento.RootElement.GetProperty("clase").GetString());
+                }
+
+                Assert.Equal("Catálogo disponible.", Assert.IsType<string>(recuperado));
                 break;
 
-            case FormaResultadoMultimedia.Resultado:
+            case FormaResultadoMultimedia.ResultadoMultimedia:
                 AssertResultadoIgual(
                     Assert.IsType<ResultadoMultimediaComando>(salida),
                     Assert.IsType<ResultadoMultimediaComando>(recuperado));
-                break;
-
-            case FormaResultadoMultimedia.Respuesta:
-                AssertRespuestaIgual(
-                    Assert.IsType<RespuestaMultimediaComando>(salida),
-                    Assert.IsType<RespuestaMultimediaComando>(recuperado));
                 break;
         }
     }
@@ -65,6 +67,7 @@ public class ProcesadorResultadoMultimediaComandoTest
 
     [Theory]
     [InlineData("""{"clase":"otra","esquema":1,"datos":{}}""", "clase")]
+    [InlineData("""{"clase":"respuesta","esquema":1,"datos":{}}""", "clase")]
     [InlineData("""{"clase":"texto","esquema":2,"datos":"hola"}""", "esquema")]
     public async Task ProcesadorMultimedia_SobreDesconocido_DebeLanzar(
         string contenido,
@@ -123,38 +126,6 @@ public class ProcesadorResultadoMultimediaComandoTest
         };
     }
 
-    private static RespuestaMultimediaComando CrearRespuesta()
-    {
-        return new RespuestaMultimediaComando
-        {
-            ResumenParaIA = "Se enviaron el catálogo y una foto del producto.",
-            Mensajes =
-            [
-                new MensajeMultimediaComando
-                {
-                    Texto = "Aquí tienes el catálogo."
-                },
-                new MensajeMultimediaComando
-                {
-                    Elemento = new ElementoMultimedia
-                    {
-                        Identificador = "catalogo-2026",
-                        TipoContenido = TipoContenidoMultimedia.DocumentoPdf,
-                        Referencia = new ReferenciaMultimedia
-                        {
-                            Proveedor = "almacen",
-                            Clave = "catalogo/2026/catalogo.pdf"
-                        },
-                        NombreArchivo = "catalogo.pdf",
-                        TamanoBytes = 987654,
-                        Descripcion = "Catálogo completo en PDF.",
-                        Pie = "Catálogo vigente"
-                    }
-                }
-            ]
-        };
-    }
-
     private static void AssertResultadoIgual(
         ResultadoMultimediaComando esperado,
         ResultadoMultimediaComando actual)
@@ -166,29 +137,6 @@ public class ProcesadorResultadoMultimediaComandoTest
         for (int indice = 0; indice < esperado.Elementos.Count; indice++)
         {
             AssertElementoIgual(esperado.Elementos[indice], actual.Elementos[indice]);
-        }
-    }
-
-    private static void AssertRespuestaIgual(
-        RespuestaMultimediaComando esperado,
-        RespuestaMultimediaComando actual)
-    {
-        Assert.Equal(esperado.ResumenParaIA, actual.ResumenParaIA);
-        Assert.Equal(esperado.Mensajes.Count, actual.Mensajes.Count);
-
-        for (int indice = 0; indice < esperado.Mensajes.Count; indice++)
-        {
-            Assert.Equal(esperado.Mensajes[indice].Texto, actual.Mensajes[indice].Texto);
-
-            if (esperado.Mensajes[indice].Elemento is null)
-            {
-                Assert.Null(actual.Mensajes[indice].Elemento);
-                continue;
-            }
-
-            AssertElementoIgual(
-                esperado.Mensajes[indice].Elemento!,
-                Assert.IsType<ElementoMultimedia>(actual.Mensajes[indice].Elemento));
         }
     }
 
@@ -206,8 +154,8 @@ public class ProcesadorResultadoMultimediaComandoTest
 
     public enum FormaResultadoMultimedia
     {
-        Texto,
-        Resultado,
-        Respuesta
+        TextoString,
+        ResultadoTexto,
+        ResultadoMultimedia
     }
 }
