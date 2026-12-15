@@ -45,6 +45,7 @@ internal static class ConfiguracionModeloMensajeria
         modelBuilder.ApplyConfiguration(new RolContextoIAConfiguracion(incluirCatalogos));
         modelBuilder.ApplyConfiguration(new TipoEntradaContextoIAConfiguracion(incluirCatalogos));
         modelBuilder.ApplyConfiguration(new MetadataEntradaContextoIAConfiguracion());
+        modelBuilder.ApplyConfiguration(new ElementoMultimediaContextoConfiguracion());
         modelBuilder.ApplyConfiguration(new InformacionTecnicaLlamadaIALineaConversacionConfiguracion());
         modelBuilder.ApplyConfiguration(new EstadoEjecucionComandoContextoConfiguracion(incluirCatalogos));
         modelBuilder.ApplyConfiguration(new EjecucionComandoContextoConfiguracion(esSqlServer));

@@ -10,6 +10,7 @@ using PER.Mensajeria.Datos.Repositorio.ConversacionParticipante;
 using PER.Mensajeria.Datos.Repositorio.CuentaCanal;
 using PER.Mensajeria.Datos.Repositorio.DatoContacto;
 using PER.Mensajeria.Datos.Repositorio.DireccionContacto;
+using PER.Mensajeria.Datos.Repositorio.ElementoMultimediaContexto;
 using PER.Mensajeria.Datos.Repositorio.EnvioMensaje;
 using PER.Mensajeria.Datos.Repositorio.Infobip;
 using PER.Mensajeria.Datos.Repositorio.LineaConversacion;
@@ -65,6 +66,7 @@ public class UnitOfWork : IUnitOfWork
     private IAutenticacionMensajeRepositorio? autenticacionMensajeRepositorio;
     private IMensajeInteractivoRepositorio? mensajeInteractivoRepositorio;
     private IOpcionMensajeRepositorio? opcionMensajeRepositorio;
+    private IElementoMultimediaContextoRepositorio? elementoMultimediaContextoRepositorio;
 
     public UnitOfWork(MensajeriaContextoDB contexto)
     {
@@ -336,6 +338,15 @@ public class UnitOfWork : IUnitOfWork
         {
             return opcionMensajeRepositorio ??=
                 new OpcionMensajeRepositorio(contexto);
+        }
+    }
+
+    public IElementoMultimediaContextoRepositorio ElementoMultimediaContextoRepositorio
+    {
+        get
+        {
+            return elementoMultimediaContextoRepositorio ??=
+                new ElementoMultimediaContextoRepositorio(contexto);
         }
     }
 
