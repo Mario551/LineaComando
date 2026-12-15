@@ -184,15 +184,34 @@ public class OpenRouterCliente : IOpenRouterCliente
 
     private static string? ObtenerTipoError(DTOOpenRouterError? error)
     {
-        if (error?.Metadata is not JsonElement metadata
-            || metadata.ValueKind != JsonValueKind.Object
-            || !metadata.TryGetProperty("error_type", out JsonElement tipoError)
-            || tipoError.ValueKind != JsonValueKind.String)
+        if (error is null)
         {
             return null;
         }
 
-        return tipoError.GetString();
+        if (error.Metadata is JsonElement metadata
+            && metadata.ValueKind == JsonValueKind.Object
+            && metadata.TryGetProperty("error_type", out JsonElement tipoError)
+            && tipoError.ValueKind == JsonValueKind.String)
+        {
+            string? valorTipoError = tipoError.GetString();
+            if (!string.IsNullOrWhiteSpace(valorTipoError))
+            {
+                return valorTipoError;
+            }
+        }
+
+        if (error.Codigo is JsonElement codigo
+            && codigo.ValueKind == JsonValueKind.String)
+        {
+            string? valorCodigo = codigo.GetString();
+            if (!string.IsNullOrWhiteSpace(valorCodigo))
+            {
+                return valorCodigo;
+            }
+        }
+
+        return null;
     }
 
     private static DTOOpenRouterError? ObtenerError(DTOOpenRouterRespuestaChat? respuesta)

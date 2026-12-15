@@ -91,6 +91,14 @@ public class ContextoMensajeriaBuilder : IContextoMensajeriaBuilder
         RemoverServicios<IIntencionContextoConversacionServicio>();
         RemoverServicios<IOpenCodeCliente>();
 
+        if (!servicios.Any(descriptor =>
+            descriptor.ServiceType == typeof(ICacheVentanaAgenteOpenCode)))
+        {
+            servicios.AddSingleton<
+                ICacheVentanaAgenteOpenCode,
+                CacheVentanaAgenteOpenCode>();
+        }
+
         servicios.AddSingleton(configuracion);
         servicios.AddSingleton<ICapacidadesModeloIA>(configuracion.Capacidades);
         servicios.AddTransient<
@@ -185,6 +193,8 @@ public class ContextoMensajeriaBuilder : IContextoMensajeriaBuilder
     private static void ValidarConfiguracionOpenCode(
         ConfiguracionIntencionOpenCode configuracion)
     {
+        configuracion.ValidarLimitesVentana();
+
         if (configuracion.Servidor is null
             || !configuracion.Servidor.IsAbsoluteUri
             || configuracion.Servidor.Scheme

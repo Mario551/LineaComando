@@ -42,7 +42,29 @@ public abstract class ConfiguracionModeloOpenRouter
     /// <summary>Se desactiva en modelos que con json_object dejan de emitir tool_calls nativas.</summary>
     public bool EnviarFormatoRespuestaJsonConHerramientas { get; set; } = true;
 
-    public void ValidarLimitesVentana() { }
+    public void ValidarLimitesVentana()
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(LimiteVentanaTokens, nameof(LimiteVentanaTokens));
 
-    public int ObtenerUmbralCompactacionTokens() => 0;
+        if (LimiteTokensCompactacion.HasValue)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
+                LimiteTokensCompactacion.Value,
+                nameof(LimiteTokensCompactacion));
+            if (LimiteTokensCompactacion.Value > LimiteVentanaTokens)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(LimiteTokensCompactacion),
+                    LimiteTokensCompactacion.Value,
+                    "El limite de tokens de compactacion no puede superar el limite de la ventana.");
+            }
+        }
+    }
+
+    public int ObtenerUmbralCompactacionTokens()
+    {
+        ValidarLimitesVentana();
+        return LimiteTokensCompactacion
+            ?? CalculadorUmbralVentanaContexto.CalcularUmbralPorDefecto(LimiteVentanaTokens);
+    }
 }

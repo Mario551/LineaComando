@@ -5,6 +5,7 @@ namespace PER.Mensajeria.Aplicacion.Contexto.IntencionOpenRouter;
 public interface IOpenRouterModeloAdaptador
 {
     int MaximoLlamadasCompactacion { get; }
+    int UmbralCompactacionTokens => 0;
 
     DTOOpenRouterSolicitudChat CrearSolicitudDecision(SolicitudIntencionContexto solicitud);
 

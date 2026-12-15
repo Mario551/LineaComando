@@ -27,5 +27,30 @@ public sealed class ConfiguracionIntencionOpenCode
 
     public long TamanoMaximoBytesIA { get; set; } = SeleccionAdjuntosEntradaIA.TamanoMaximoBytesPorDefecto;
 
-    public void ValidarLimitesVentana() { }
+    public void ValidarLimitesVentana()
+    {
+        if (LimiteVentanaTokens.HasValue)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
+                LimiteVentanaTokens.Value,
+                nameof(LimiteVentanaTokens));
+        }
+
+        if (LimiteTokensCompactacion.HasValue)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
+                LimiteTokensCompactacion.Value,
+                nameof(LimiteTokensCompactacion));
+        }
+
+        if (LimiteVentanaTokens.HasValue
+            && LimiteTokensCompactacion.HasValue
+            && LimiteTokensCompactacion.Value > LimiteVentanaTokens.Value)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(LimiteTokensCompactacion),
+                LimiteTokensCompactacion.Value,
+                "El limite de tokens de compactacion no puede superar el limite de la ventana.");
+        }
+    }
 }
