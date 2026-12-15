@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 907" width="1120" height="907" font-family="Segoe UI, Inter, Roboto, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b91c1c"/>
+    </marker>
+    <filter id="shadow" x="-3%" y="-3%" width="106%" height="110%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.07"/>
+    </filter>
+  </defs>
+  <rect width="1120" height="907" fill="#f8fafc" rx="12"/>
+
+  <!-- Header -->
+  <rect x="24" y="20" width="1072" height="68" rx="10" fill="#1e293b"/>
+  <text x="560" y="50" text-anchor="middle" fill="#ffffff" font-size="16.5" font-weight="700">Mod 20 — RegistrarContextoIAAplicacionTest (ajuste firma ExitoTexto + nuevo caso tabla hija)</text>
+  <text x="560" y="73" text-anchor="middle" fill="#cbd5e1" font-size="11.5">PER.Mensajeria/Test/AplicacionTest/RegistrarContextoIAAplicacionTest.cs</text>
+
+  <!-- Section 1: Que se modifica y por que -->
+  <rect x="24" y="104" width="1072" height="86" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6" filter="url(#shadow)"/>
+  <text x="44" y="127" fill="#1e3a8a" font-size="13" font-weight="700">1. QUÉ SE MODIFICA EN ESTE TEST EXISTENTE</text>
+  <text x="44" y="149" fill="#1e40af" font-size="12">Ajusta el test existente de registro de resultado de comando de texto a ExitoTexto + plan=null,</text>
+  <text x="44" y="169" fill="#1e40af" font-size="12">manteniendo sus aserciones intactas y sumando el caso de persistencia en tabla hija (Test 05).</text>
+
+  <!-- Section 2: ANTES vs DESPUES -->
+  <rect x="24" y="206" width="524" height="208" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.6" filter="url(#shadow)"/>
+  <rect x="24" y="206" width="524" height="34" rx="8" fill="#b45309"/>
+  <text x="286" y="228" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="700">2A. CÓMO ESTÁ ACTUALMENTE (ANTES)</text>
+  <text x="40" y="260" fill="#78350f" font-size="11.5">• RegistrarDecisionYResultadoComando_DebeGuardarYCompletarEjecucion</text>
+  <text x="40" y="278" fill="#78350f" font-size="11.5">  (L110) llamaba RegistrarMetadataResultadoComandoAsync(...,</text>
+  <text x="40" y="296" fill="#78350f" font-size="11.5">  ResultadoComandoContexto.Exito("pedido encontrado"), ct)</text>
+  <text x="40" y="322" fill="#78350f" font-size="11.5">• No existía cobertura para persistir y leer</text>
+  <text x="40" y="340" fill="#78350f" font-size="11.5">  per_elementos_multimedia_contexto</text>
+  <rect x="572" y="206" width="524" height="208" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.6" filter="url(#shadow)"/>
+  <rect x="572" y="206" width="524" height="34" rx="8" fill="#0369a1"/>
+  <text x="834" y="228" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="700">2B. CÓMO QUEDARÁ (DESPUÉS)</text>
+  <text x="588" y="260" fill="#0c4a6e" font-size="11.5">→ La prueba existente llama</text>
+  <text x="588" y="278" fill="#0c4a6e" font-size="11.5">  RegistrarMetadataResultadoComandoAsync(...,</text>
+  <text x="588" y="296" fill="#0c4a6e" font-size="11.5">  ResultadoComandoContexto.ExitoTexto("pedido encontrado"),</text>
+  <text x="588" y="314" fill="#0c4a6e" font-size="11.5">  plan: null, ct) con idénticas aserciones</text>
+  <text x="588" y="340" fill="#0c4a6e" font-size="11.5">→ Se agrega el caso con PlanProcesamientoResultadoComando y</text>
+  <text x="588" y="358" fill="#0c4a6e" font-size="11.5">  ElementosMultimedia (ver Test 05) verificando 1 TX atómica,</text>
+  <text x="588" y="376" fill="#0c4a6e" font-size="11.5">  FK, UTC y lectura</text>
+
+  <!-- Section 3: Datos de prueba (Arrange final) -->
+  <rect x="24" y="430" width="1072" height="107" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.6" filter="url(#shadow)"/>
+  <text x="44" y="453" fill="#312e81" font-size="13" font-weight="700">3. DATOS DE PRUEBA QUE SE CREAN (ARRANGE FINAL)</text>
+  <text x="44" y="474" fill="#3730a3" font-size="11.5">• Caso existente: ejecución preparada de "pedido consultar" completada con ExitoTexto("pedido encontrado") y plan=null</text>
+  <text x="44" y="497" fill="#3730a3" font-size="11.5">• Caso nuevo (Test 05): ejecución completada con PlanProcesamientoResultadoComando conteniendo 1</text>
+  <text x="58" y="516" fill="#3730a3" font-size="11.5">ElementoMultimediaContexto</text>
+  <line x1="560" y1="537" x2="560" y2="557" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Section 4: Flujo de ejecucion (Act) -->
+  <rect x="24" y="559" width="1072" height="98" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="44" y="580" fill="#0f172a" font-size="12.5" font-weight="700">4. FLUJO DE EJECUCIÓN (ACT)</text>
+  <rect x="44" y="589" width="290" height="54" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="189" y="612" text-anchor="middle" fill="#334155" font-size="11.2" font-weight="600">RegistrarContextoIAAplicacion (solo</text>
+  <text x="189" y="628" text-anchor="middle" fill="#334155" font-size="11.2" font-weight="600">IUnitOfWorkFactory)</text>
+  <rect x="374" y="589" width="372" height="54" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.4"/>
+  <text x="560" y="612" text-anchor="middle" fill="#1e3a8a" font-size="11.2" font-weight="700">RegistrarMetadataResultadoComandoAsync(...,</text>
+  <text x="560" y="628" text-anchor="middle" fill="#1e3a8a" font-size="11.2" font-weight="700">plan, ct)</text>
+  <rect x="786" y="589" width="290" height="54" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="931" y="612" text-anchor="middle" fill="#334155" font-size="11.2" font-weight="600">DAOEjecucion=Completada + Metadata +</text>
+  <text x="931" y="628" text-anchor="middle" fill="#334155" font-size="11.2" font-weight="600">tabla hija (si aplica)</text>
+  <line x1="334" y1="616" x2="372" y2="616" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="746" y1="616" x2="784" y2="616" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="560" y1="657" x2="560" y2="670" stroke="#475569" stroke-width="2"/>
+  <line x1="286" y1="670" x2="834" y2="670" stroke="#475569" stroke-width="2"/>
+  <line x1="286" y1="670" x2="286" y2="683" stroke="#15803d" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <line x1="834" y1="670" x2="834" y2="683" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrow-red)"/>
+
+  <!-- Section 5 Left: Correcto -->
+  <rect x="24" y="685" width="524" height="198" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.8" filter="url(#shadow)"/>
+  <rect x="24" y="685" width="524" height="34" rx="8" fill="#15803d"/>
+  <text x="286" y="707" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="700">5A. CUÁNDO EL TEST ES CORRECTO (PASA)</text>
+  <text x="42" y="739" fill="#14532d" font-size="11.5">✓ Caso existente: DAOEjecucion queda Completada, Activa=false,</text>
+  <text x="42" y="757" fill="#14532d" font-size="11.5">   ChangeTracker vacío y 0 filas en tabla hija</text>
+  <text x="42" y="783" fill="#14532d" font-size="11.5">✓ Caso nuevo: inserta metadata limpia + fila en</text>
+  <text x="42" y="801" fill="#14532d" font-size="11.5">   per_elementos_multimedia_contexto en la misma transacción</text>
+  <text x="42" y="827" fill="#14532d" font-size="11.5">✓ Constructor de RegistrarContextoIAAplicacion solo recibe</text>
+  <text x="42" y="845" fill="#14532d" font-size="11.5">   IUnitOfWorkFactory</text>
+
+  <!-- Section 5 Right: Incorrecto -->
+  <rect x="572" y="685" width="524" height="198" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8" filter="url(#shadow)"/>
+  <rect x="572" y="685" width="524" height="34" rx="8" fill="#b91c1c"/>
+  <text x="834" y="707" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="700">5B. CUÁNDO EL TEST NO ES CORRECTO (FALLA)</text>
+  <text x="590" y="739" fill="#7f1d1d" font-size="11.5">✗ Caso existente falla o crea filas inesperadas en</text>
+  <text x="590" y="757" fill="#7f1d1d" font-size="11.5">   per_elementos_multimedia_contexto</text>
+  <text x="590" y="783" fill="#7f1d1d" font-size="11.5">✗ RegistrarContextoIAAplicacion todavía exige parámetros de</text>
+  <text x="590" y="801" fill="#7f1d1d" font-size="11.5">   salida/proveedores de Forma 2</text>
+  <text x="590" y="827" fill="#7f1d1d" font-size="11.5">✗ Un fallo al insertar en tabla hija deja la entrada metadata</text>
+  <text x="590" y="845" fill="#7f1d1d" font-size="11.5">   huérfana (rollback roto)</text>
+</svg>

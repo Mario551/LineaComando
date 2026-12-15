@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 942" width="1120" height="942" font-family="Segoe UI, Inter, Roboto, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b91c1c"/>
+    </marker>
+    <filter id="shadow" x="-3%" y="-3%" width="106%" height="110%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.07"/>
+    </filter>
+  </defs>
+  <rect width="1120" height="942" fill="#f8fafc" rx="12"/>
+
+  <!-- Header -->
+  <rect x="24" y="20" width="1072" height="68" rx="10" fill="#1e293b"/>
+  <text x="560" y="50" text-anchor="middle" fill="#ffffff" font-size="16.5" font-weight="700">Mod 16 — EjecutorComandoLineaComandoServicioTest (sin forma2, contrato estricto en 'otro')</text>
+  <text x="560" y="73" text-anchor="middle" fill="#cbd5e1" font-size="11.5">PER.Mensajeria/Test/BuilderTest/EjecutorComandoLineaComandoServicioTest.cs</text>
+
+  <!-- Section 1: Que se modifica y por que -->
+  <rect x="24" y="104" width="1072" height="86" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6" filter="url(#shadow)"/>
+  <text x="44" y="127" fill="#1e3a8a" font-size="13" font-weight="700">1. QUÉ SE MODIFICA EN ESTE TEST EXISTENTE</text>
+  <text x="44" y="149" fill="#1e40af" font-size="12">Actualiza EsperarResultado_PorTipoDeSalida al contrato único IResultadoComandoContexto:</text>
+  <text x="44" y="169" fill="#1e40af" font-size="12">elimina 'forma2', adapta string-&gt;ResultadoTextoComando y exige fallo en objetos no tipados ('otro').</text>
+
+  <!-- Section 2: ANTES vs DESPUES -->
+  <rect x="24" y="206" width="524" height="216" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.6" filter="url(#shadow)"/>
+  <rect x="24" y="206" width="524" height="34" rx="8" fill="#b45309"/>
+  <text x="286" y="228" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="700">2A. CÓMO ESTÁ ACTUALMENTE (ANTES)</text>
+  <text x="40" y="260" fill="#78350f" font-size="11.5">• EsperarResultado_PorTipoDeSalida probaba ["texto", "forma1",</text>
+  <text x="40" y="278" fill="#78350f" font-size="11.5">  "forma2", "otro"] esperando Exitoso==true en TODOS</text>
+  <text x="40" y="304" fill="#78350f" font-size="11.5">• Para "otro" (Dictionary&lt;string,string&gt;) afirmaba</text>
+  <text x="40" y="322" fill="#78350f" font-size="11.5">  Assert.Equal(JsonSerializer.Serialize(salida),</text>
+  <text x="40" y="340" fill="#78350f" font-size="11.5">  resultado.Resultado)</text>
+  <text x="40" y="366" fill="#78350f" font-size="11.5">• Comprobaba propiedades separadas resultado.Resultado,</text>
+  <text x="40" y="384" fill="#78350f" font-size="11.5">  resultado.Multimedia y resultado.RespuestaMultimedia</text>
+  <rect x="572" y="206" width="524" height="216" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.6" filter="url(#shadow)"/>
+  <rect x="572" y="206" width="524" height="34" rx="8" fill="#0369a1"/>
+  <text x="834" y="228" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="700">2B. CÓMO QUEDARÁ (DESPUÉS)</text>
+  <text x="588" y="260" fill="#0c4a6e" font-size="11.5">→ EsperarResultado_PorTipoDeSalida prueba ["texto",</text>
+  <text x="588" y="278" fill="#0c4a6e" font-size="11.5">  "resultado_texto", "multimedia"] esperando Exitoso==true y</text>
+  <text x="588" y="296" fill="#0c4a6e" font-size="11.5">  validando resultado.Datos</text>
+  <text x="588" y="322" fill="#0c4a6e" font-size="11.5">→ Se ELIMINA el caso "forma2" (RespuestaMultimediaComando)</text>
+  <text x="588" y="348" fill="#0c4a6e" font-size="11.5">→ El caso "otro" (Dictionary) pasa a un test de rechazo (Test</text>
+  <text x="588" y="366" fill="#0c4a6e" font-size="11.5">  04): afirma Assert.False(resultado.Exitoso) junto con</text>
+  <text x="588" y="384" fill="#0c4a6e" font-size="11.5">  simetría Salida==null</text>
+
+  <!-- Section 3: Datos de prueba (Arrange final) -->
+  <rect x="24" y="438" width="1072" height="134" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.6" filter="url(#shadow)"/>
+  <text x="44" y="461" fill="#312e81" font-size="13" font-weight="700">3. DATOS DE PRUEBA QUE SE CREAN (ARRANGE FINAL)</text>
+  <text x="44" y="482" fill="#3730a3" font-size="11.5">• Caso "texto": string "pedido encontrado"</text>
+  <text x="44" y="505" fill="#3730a3" font-size="11.5">• Caso "resultado_texto": new ResultadoTextoComando("pedido ok")</text>
+  <text x="44" y="528" fill="#3730a3" font-size="11.5">• Caso "multimedia": ResultadoMultimediaComando.DesdeElemento(SKU-1)</text>
+  <text x="44" y="551" fill="#3730a3" font-size="11.5">• Caso rechazo: new Dictionary&lt;string,string&gt; { ["pedido"]="54013" } y Salida=null</text>
+  <line x1="560" y1="572" x2="560" y2="592" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Section 4: Flujo de ejecucion (Act) -->
+  <rect x="24" y="594" width="1072" height="98" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="44" y="615" fill="#0f172a" font-size="12.5" font-weight="700">4. FLUJO DE EJECUCIÓN (ACT)</text>
+  <rect x="44" y="624" width="290" height="54" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="189" y="655" text-anchor="middle" fill="#334155" font-size="11.2" font-weight="600">ResultadoComando.Exito(salida)</text>
+  <rect x="374" y="624" width="372" height="54" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.4"/>
+  <text x="560" y="655" text-anchor="middle" fill="#1e3a8a" font-size="11.2" font-weight="700">EjecutorComandoLineaComandoServicio.EsperarResultadoAsync()</text>
+  <rect x="786" y="624" width="290" height="54" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="931" y="647" text-anchor="middle" fill="#334155" font-size="11.2" font-weight="600">ResultadoComandoContexto { Exitoso,</text>
+  <text x="931" y="663" text-anchor="middle" fill="#334155" font-size="11.2" font-weight="600">Datos, Error }</text>
+  <line x1="334" y1="651" x2="372" y2="651" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="746" y1="651" x2="784" y2="651" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="560" y1="692" x2="560" y2="705" stroke="#475569" stroke-width="2"/>
+  <line x1="286" y1="705" x2="834" y2="705" stroke="#475569" stroke-width="2"/>
+  <line x1="286" y1="705" x2="286" y2="718" stroke="#15803d" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <line x1="834" y1="705" x2="834" y2="718" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrow-red)"/>
+
+  <!-- Section 5 Left: Correcto -->
+  <rect x="24" y="720" width="524" height="198" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.8" filter="url(#shadow)"/>
+  <rect x="24" y="720" width="524" height="34" rx="8" fill="#15803d"/>
+  <text x="286" y="742" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="700">5A. CUÁNDO EL TEST ES CORRECTO (PASA)</text>
+  <text x="42" y="774" fill="#14532d" font-size="11.5">✓ "texto" y "resultado_texto" =&gt; Exitoso==true y Datos es</text>
+  <text x="42" y="792" fill="#14532d" font-size="11.5">   ResultadoTextoComando con texto esperado</text>
+  <text x="42" y="818" fill="#14532d" font-size="11.5">✓ "multimedia" =&gt; Exitoso==true y Datos es</text>
+  <text x="42" y="836" fill="#14532d" font-size="11.5">   ResultadoMultimediaComando con 1 elemento</text>
+  <text x="42" y="862" fill="#14532d" font-size="11.5">✓ Dictionary ("otro") y Salida==null =&gt; Exitoso==false con</text>
+  <text x="42" y="880" fill="#14532d" font-size="11.5">   mensaje de error claro</text>
+
+  <!-- Section 5 Right: Incorrecto -->
+  <rect x="572" y="720" width="524" height="198" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8" filter="url(#shadow)"/>
+  <rect x="572" y="720" width="524" height="34" rx="8" fill="#b91c1c"/>
+  <text x="834" y="742" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="700">5B. CUÁNDO EL TEST NO ES CORRECTO (FALLA)</text>
+  <text x="590" y="774" fill="#7f1d1d" font-size="11.5">✗ Dictionary ("otro") sigue devolviendo Exitoso==true</text>
+  <text x="590" y="792" fill="#7f1d1d" font-size="11.5">   serializado a JSON</text>
+  <text x="590" y="818" fill="#7f1d1d" font-size="11.5">✗ Salida==null devuelve Exitoso==true en memoria y</text>
+  <text x="590" y="836" fill="#7f1d1d" font-size="11.5">   Exitoso==false en recuperación durable</text>
+  <text x="590" y="862" fill="#7f1d1d" font-size="11.5">✗ Todavía se accede a resultado.Multimedia o</text>
+  <text x="590" y="880" fill="#7f1d1d" font-size="11.5">   resultado.RespuestaMultimedia</text>
+</svg>
