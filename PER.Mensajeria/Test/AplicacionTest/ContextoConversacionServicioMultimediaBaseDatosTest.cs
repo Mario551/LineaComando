@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AplicacionTest.Infraestructura;
 using Microsoft.EntityFrameworkCore;
+using PER.Comandos.Tipos.Resultado;
 using PER.Mensajeria.Aplicacion.Archivos;
 using PER.Mensajeria.Aplicacion.ColaMensajeria.Salida;
 using PER.Mensajeria.Aplicacion.Contexto;
@@ -8,6 +9,7 @@ using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 using PER.Mensajeria.Aplicacion.Contexto.Multimedia;
 using PER.Mensajeria.Aplicacion.OrquestarMensajeContexto;
 using PER.Mensajeria.Aplicacion.RegistrarMensajeSalida;
+using PER.Mensajeria.Core.Comandos;
 using PER.Mensajeria.Core.Multimedia;
 using PER.Mensajeria.Datos.Contexto;
 using PER.Mensajeria.Entidad.DAO;
@@ -187,7 +189,7 @@ public class ContextoConversacionServicioMultimediaBaseDatosTest
                 Contenido = plan.ContenidoParaIA,
                 FechaEntrada = DateTime.Now
             },
-            ResultadoComandoContexto.Exito(resultado),
+            Resultado<IResultadoComandoContexto>.Exito(resultado),
             plan,
             CancellationToken.None);
     }
@@ -431,7 +433,7 @@ public class ContextoConversacionServicioMultimediaBaseDatosTest
         {
             ResultadoMultimediaComando resultado = CrearResultadoMultimedia();
             PlanProcesamientoResultadoComando plan = CrearPlanMultimedia(resultado);
-            ResultadoComandoContexto resultadoComando = ResultadoComandoContexto.Exito(resultado);
+            Resultado<IResultadoComandoContexto> resultadoComando = Resultado<IResultadoComandoContexto>.Exito(resultado);
             MetadataEntradaContextoIA entrada = await registrar.RegistrarMetadataResultadoComandoAsync(
                 ejecucion.ID,
                 new SolicitudRegistrarMetadataEntradaContextoIA

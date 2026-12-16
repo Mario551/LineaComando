@@ -1,3 +1,6 @@
+using PER.Comandos.Tipos.Resultado;
+using PER.Mensajeria.Core.Comandos;
+
 namespace PER.Mensajeria.Aplicacion.Contexto;
 
 public interface IEjecutorComandoContextoServicio
@@ -12,7 +15,7 @@ public interface IEjecutorComandoContextoServicio
         ReferenciaEjecucionComandoContexto referencia,
         CancellationToken cancellationToken);
 
-    Task<ResultadoComandoContexto> EsperarResultadoAsync(
+    Task<Resultado<IResultadoComandoContexto>> EsperarResultadoAsync(
         ReferenciaEjecucionComandoContexto referencia,
         CancellationToken cancellationToken);
 

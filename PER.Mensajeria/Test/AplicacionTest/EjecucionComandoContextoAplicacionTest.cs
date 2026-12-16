@@ -2,6 +2,7 @@ using System.Text.Json;
 using AplicacionTest.Infraestructura;
 using Microsoft.EntityFrameworkCore;
 using PER.Comandos.Tipos.Resultado;
+using PER.Mensajeria.Core.Comandos;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 using PER.Mensajeria.Aplicacion.Contexto.Multimedia;
@@ -49,7 +50,7 @@ public class EjecucionComandoContextoAplicacionTest
         ContextoEjecucionPrueba contextoPrueba = await CrearContextoPruebaAsync(baseDatos);
         EjecutorComandoContextoServicioFake ejecutor = new(
             EstadoEjecucionComandoExternaContextoTipo.Pendiente,
-            ResultadoComandoContexto.ExitoTexto("pedido encontrado"));
+            Resultado<IResultadoComandoContexto>.Exito(new ResultadoTextoComando("pedido encontrado")));
         EjecucionComandoContextoAplicacion aplicacion = CrearAplicacion(contextoPrueba, ejecutor);
 
         ResultadoEjecucionComandoContexto? resultado = await aplicacion.ReanudarActivaAsync(
@@ -58,7 +59,7 @@ public class EjecucionComandoContextoAplicacionTest
             CancellationToken.None);
 
         Assert.NotNull(resultado);
-        Assert.True(resultado.Resultado.Exitoso);
+        Assert.True(resultado.Resultado.Ok);
         Assert.Equal(1, ejecutor.Encolados);
         Assert.Equal(1, ejecutor.Esperados);
         await AssertIntentosAsync(baseDatos, contextoPrueba.Solicitud.IDProcesamientoInternoMensaje, 1, "completada");
@@ -77,7 +78,7 @@ public class EjecucionComandoContextoAplicacionTest
             "comando-existente");
         EjecutorComandoContextoServicioFake ejecutor = new(
             estadoExterno,
-            ResultadoComandoContexto.ExitoTexto("resultado durable"));
+            Resultado<IResultadoComandoContexto>.Exito(new ResultadoTextoComando("resultado durable")));
         EjecucionComandoContextoAplicacion aplicacion = CrearAplicacion(contextoPrueba, ejecutor);
 
         ResultadoEjecucionComandoContexto? resultado = await aplicacion.ReanudarActivaAsync(
@@ -86,7 +87,7 @@ public class EjecucionComandoContextoAplicacionTest
             CancellationToken.None);
 
         Assert.NotNull(resultado);
-        Assert.True(resultado.Resultado.Exitoso);
+        Assert.True(resultado.Resultado.Ok);
         Assert.Equal(0, ejecutor.Encolados);
         Assert.Equal(1, ejecutor.Esperados);
         Assert.Equal("comando-existente", Assert.Single(ejecutor.ReferenciasEsperadas));
@@ -105,7 +106,7 @@ public class EjecucionComandoContextoAplicacionTest
             "comando-fallido");
         EjecutorComandoContextoServicioFake ejecutor = new(
             EstadoEjecucionComandoExternaContextoTipo.Fallido,
-            ResultadoComandoContexto.Fallo("fallo durable"));
+            Resultado<IResultadoComandoContexto>.Fallo("fallo durable"));
         EjecucionComandoContextoAplicacion aplicacion = CrearAplicacion(contextoPrueba, ejecutor);
 
         ResultadoEjecucionComandoContexto? resultado = await aplicacion.ReanudarActivaAsync(
@@ -114,7 +115,7 @@ public class EjecucionComandoContextoAplicacionTest
             CancellationToken.None);
 
         Assert.NotNull(resultado);
-        Assert.False(resultado.Resultado.Exitoso);
+        Assert.False(resultado.Resultado.Ok);
         Assert.Equal(0, ejecutor.Encolados);
         Assert.Equal(1, ejecutor.Esperados);
         await AssertIntentosAsync(baseDatos, contextoPrueba.Solicitud.IDProcesamientoInternoMensaje, 1, "fallida");
@@ -147,7 +148,7 @@ public class EjecucionComandoContextoAplicacionTest
             identificador);
         EjecutorComandoContextoServicioFake ejecutor = new(
             estadoExterno,
-            ResultadoComandoContexto.ExitoTexto("resultado reintentado"));
+            Resultado<IResultadoComandoContexto>.Exito(new ResultadoTextoComando("resultado reintentado")));
         EjecucionComandoContextoAplicacion aplicacion = CrearAplicacion(contextoPrueba, ejecutor);
 
         ResultadoEjecucionComandoContexto? resultado = await aplicacion.ReanudarActivaAsync(
@@ -156,7 +157,7 @@ public class EjecucionComandoContextoAplicacionTest
             CancellationToken.None);
 
         Assert.NotNull(resultado);
-        Assert.True(resultado.Resultado.Exitoso);
+        Assert.True(resultado.Resultado.Ok);
         Assert.Equal(1, ejecutor.Encolados);
         Assert.Equal(1, ejecutor.Esperados);
         Assert.Equal(escenario is "procesando" or "abandonando" ? 1 : 0, ejecutor.Abandonados);
@@ -188,7 +189,7 @@ public class EjecucionComandoContextoAplicacionTest
         ContextoEjecucionPrueba contextoPrueba = await CrearContextoPruebaAsync(baseDatos);
         EjecutorComandoContextoServicioFake ejecutor = new(
             EstadoEjecucionComandoExternaContextoTipo.Pendiente,
-            ResultadoComandoContexto.ExitoTexto("pedido encontrado"),
+            Resultado<IResultadoComandoContexto>.Exito(new ResultadoTextoComando("pedido encontrado")),
             () =>
             {
                 Assert.True(contextoPrueba.UnitOfWorkFactory.AlcancesCreados > 0);
@@ -205,7 +206,7 @@ public class EjecucionComandoContextoAplicacionTest
             CancellationToken.None);
 
         Assert.NotNull(resultado);
-        Assert.True(resultado.Resultado.Exitoso);
+        Assert.True(resultado.Resultado.Ok);
         Assert.Equal(2, ejecutor.ValidacionesSinUnitOfWorkActivo);
         Assert.Equal(0, contextoPrueba.UnitOfWorkFactory.AlcancesActivos);
         Assert.Equal(
@@ -256,7 +257,7 @@ public class EjecucionComandoContextoAplicacionTest
         ResultadoMultimediaComando multimedia = CrearResultadoMultimedia(1);
         EjecutorComandoContextoServicioFake ejecutor = new(
             EstadoEjecucionComandoExternaContextoTipo.Pendiente,
-            ResultadoComandoContexto.Exito(multimedia));
+            Resultado<IResultadoComandoContexto>.Exito(multimedia));
         EjecucionComandoContextoAplicacion aplicacion = CrearAplicacion(
             contextoPrueba,
             ejecutor,
@@ -268,7 +269,7 @@ public class EjecucionComandoContextoAplicacionTest
             CancellationToken.None);
 
         Assert.NotNull(resultado);
-        Assert.True(resultado.Resultado.Exitoso);
+        Assert.True(resultado.Resultado.Ok);
 
         await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
         DAOMetadataEntradaContextoIA entrada = await contexto.MetadataEntradasContextoIA
@@ -312,7 +313,7 @@ public class EjecucionComandoContextoAplicacionTest
 
         EjecutorComandoContextoServicioFake ejecutor = new(
             EstadoEjecucionComandoExternaContextoTipo.Pendiente,
-            ResultadoComandoContexto.Exito(multimedia));
+            Resultado<IResultadoComandoContexto>.Exito(multimedia));
         EjecucionComandoContextoAplicacion aplicacion = CrearAplicacion(
             contextoPrueba,
             ejecutor,
@@ -325,7 +326,7 @@ public class EjecucionComandoContextoAplicacionTest
             CancellationToken.None);
 
         Assert.NotNull(resultado);
-        Assert.False(resultado.Resultado.Exitoso);
+        Assert.False(resultado.Resultado.Ok);
         await AssertIntentosAsync(
             baseDatos,
             contextoPrueba.Solicitud.IDProcesamientoInternoMensaje,
@@ -598,12 +599,12 @@ public class EjecucionComandoContextoAplicacionTest
     private sealed class EjecutorComandoContextoServicioFake : IEjecutorComandoContextoServicio
     {
         private readonly EstadoEjecucionComandoExternaContextoTipo estadoConsulta;
-        private readonly ResultadoComandoContexto resultado;
+        private readonly Resultado<IResultadoComandoContexto> resultado;
         private readonly Action? validarSinUnitOfWorkActivo;
 
         public EjecutorComandoContextoServicioFake(
             EstadoEjecucionComandoExternaContextoTipo estadoConsulta,
-            ResultadoComandoContexto resultado,
+            Resultado<IResultadoComandoContexto> resultado,
             Action? validarSinUnitOfWorkActivo = null)
         {
             this.estadoConsulta = estadoConsulta;
@@ -645,7 +646,7 @@ public class EjecucionComandoContextoAplicacionTest
             });
         }
 
-        public Task<ResultadoComandoContexto> EsperarResultadoAsync(
+        public Task<Resultado<IResultadoComandoContexto>> EsperarResultadoAsync(
             ReferenciaEjecucionComandoContexto referencia,
             CancellationToken cancellationToken)
         {

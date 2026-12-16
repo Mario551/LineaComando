@@ -2,8 +2,10 @@ using System.Globalization;
 using System.Reflection;
 using AplicacionTest.Infraestructura;
 using Microsoft.EntityFrameworkCore;
+using PER.Comandos.Tipos.Resultado;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
+using PER.Mensajeria.Core.Comandos;
 using PER.Mensajeria.Core.Multimedia;
 using PER.Mensajeria.Datos.Contexto;
 using PER.Mensajeria.Datos.UnitOfWork;
@@ -138,7 +140,7 @@ public class RegistrarContextoIAAplicacionTest
         MetadataEntradaContextoIA metadataEntradaResultado = await aplicacion.RegistrarMetadataResultadoComandoAsync(
             ejecucion.ID,
             CrearEntrada(mensaje, procesamiento, "tool", "resultado_comando", "pedido encontrado"),
-            ResultadoComandoContexto.ExitoTexto("pedido encontrado"),
+            Resultado<IResultadoComandoContexto>.Exito(new ResultadoTextoComando("pedido encontrado")),
             plan: null,
             CancellationToken.None);
 
@@ -224,7 +226,7 @@ public class RegistrarContextoIAAplicacionTest
         MetadataEntradaContextoIA metadataEntradaResultado = await aplicacion.RegistrarMetadataResultadoComandoAsync(
             ejecucion.ID,
             CrearEntrada(mensaje, procesamiento, "tool", "resultado_comando", plan.ContenidoParaIA),
-            ResultadoComandoContexto.Exito(multimedia),
+            Resultado<IResultadoComandoContexto>.Exito(multimedia),
             plan,
             CancellationToken.None);
 
@@ -330,7 +332,7 @@ public class RegistrarContextoIAAplicacionTest
             () => aplicacion.RegistrarMetadataResultadoComandoAsync(
                 ejecucion.ID,
                 CrearEntrada(mensaje, procesamiento, "tool", "resultado_comando", planInvalido.ContenidoParaIA),
-                ResultadoComandoContexto.ExitoTexto(planInvalido.ContenidoParaIA),
+                Resultado<IResultadoComandoContexto>.Exito(new ResultadoTextoComando(planInvalido.ContenidoParaIA)),
                 planInvalido,
                 CancellationToken.None));
 

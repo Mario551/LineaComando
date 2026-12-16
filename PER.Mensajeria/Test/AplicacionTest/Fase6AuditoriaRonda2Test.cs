@@ -4,6 +4,7 @@ using AplicacionTest.Fakes;
 using AplicacionTest.Infraestructura;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using PER.Comandos.Tipos.Resultado;
 using PER.Mensajeria.API.Canal;
 using PER.Mensajeria.Aplicacion.Archivos;
 using PER.Mensajeria.Aplicacion.ColaMensajeria.Salida;
@@ -13,6 +14,7 @@ using PER.Mensajeria.Aplicacion.Contexto.IntencionOpenCode;
 using PER.Mensajeria.Aplicacion.Contexto.IntencionOpenRouter;
 using PER.Mensajeria.Aplicacion.OrquestarMensajeContexto;
 using PER.Mensajeria.Aplicacion.RegistrarMensajeSalida;
+using PER.Mensajeria.Core.Comandos;
 using PER.Mensajeria.Datos.Contexto;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.DTO.IntencionOpenCode;
@@ -430,7 +432,7 @@ public class Fase6AuditoriaRonda2Test
         public Task<MetadataEntradaContextoIA> RegistrarMetadataResultadoComandoAsync(
             long idEjecucionComandoContexto,
             SolicitudRegistrarMetadataEntradaContextoIA entrada,
-            ResultadoComandoContexto resultadoComando,
+            Resultado<IResultadoComandoContexto> resultadoComando,
             PlanProcesamientoResultadoComando? plan,
             CancellationToken cancellationToken)
         {

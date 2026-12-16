@@ -1,3 +1,6 @@
+using PER.Comandos.Tipos.Resultado;
+using PER.Mensajeria.Core.Comandos;
+
 namespace PER.Mensajeria.Aplicacion.Contexto;
 
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
@@ -23,7 +26,7 @@ public interface IRegistrarContextoIAAplicacion
     Task<MetadataEntradaContextoIA> RegistrarMetadataResultadoComandoAsync(
         long idEjecucionComandoContexto,
         SolicitudRegistrarMetadataEntradaContextoIA entrada,
-        ResultadoComandoContexto resultadoComando,
+        Resultado<IResultadoComandoContexto> resultadoComando,
         PlanProcesamientoResultadoComando? plan,
         CancellationToken cancellationToken);
 

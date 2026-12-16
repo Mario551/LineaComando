@@ -4,6 +4,7 @@ using PER.Comandos.LineaComandos;
 using PER.Comandos.LineaComandos.Cola.Almacen;
 using PER.Comandos.LineaComandos.Cola.Colas;
 using PER.Comandos.LineaComandos.Cola.Resultados;
+using PER.Comandos.Tipos.Resultado;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Builder.Contexto.EjecutorComandos.LineaComando;
 using PER.Mensajeria.Core.Comandos;
@@ -196,12 +197,12 @@ public class EjecutorComandoLineaComandoServicioTest
             almacen,
             new RegistroProcesadoresSerializacionResultadosComandoFake(true));
 
-        ResultadoComandoContexto resultado = await servicio.EsperarResultadoAsync(
+        Resultado<IResultadoComandoContexto> resultado = await servicio.EsperarResultadoAsync(
             CrearReferencia(),
             CancellationToken.None);
 
-        Assert.False(resultado.Exitoso);
-        Assert.Contains("payload durable", resultado.Error);
+        Assert.False(resultado.Ok);
+        Assert.Contains("payload durable", resultado.Error?.Mensaje);
     }
 
     [Fact]
@@ -261,26 +262,26 @@ public class EjecutorComandoLineaComandoServicioTest
             new RegistroProcesadoresSerializacionResultadosComandoFake(true),
             ResultadoComando.Exito(salida));
 
-        ResultadoComandoContexto resultado = await servicio.EsperarResultadoAsync(
+        Resultado<IResultadoComandoContexto> resultado = await servicio.EsperarResultadoAsync(
             CrearReferencia(),
             CancellationToken.None);
 
-        Assert.True(resultado.Exitoso);
+        Assert.True(resultado.Ok);
         switch (tipo)
         {
             case "texto":
                 Assert.Equal(
                     "pedido encontrado",
-                    Assert.IsType<ResultadoTextoComando>(resultado.Datos).Texto);
+                    Assert.IsType<ResultadoTextoComando>(resultado.Res).Texto);
                 break;
             case "resultado_texto":
                 Assert.Equal(
                     "pedido ok",
-                    Assert.IsType<ResultadoTextoComando>(resultado.Datos).Texto);
+                    Assert.IsType<ResultadoTextoComando>(resultado.Res).Texto);
                 break;
             case "multimedia":
                 ResultadoMultimediaComando multimedia =
-                    Assert.IsType<ResultadoMultimediaComando>(resultado.Datos);
+                    Assert.IsType<ResultadoMultimediaComando>(resultado.Res);
                 ElementoMultimedia elemento = Assert.Single(multimedia.Elementos);
                 Assert.Equal("SKU-1", elemento.Identificador);
                 break;
@@ -313,13 +314,13 @@ public class EjecutorComandoLineaComandoServicioTest
                 new RegistroProcesadoresSerializacionResultadosComandoFake(true),
                 ResultadoComando.Exito(salidaInvalida));
 
-            ResultadoComandoContexto resultado = await servicio.EsperarResultadoAsync(
+            Resultado<IResultadoComandoContexto> resultado = await servicio.EsperarResultadoAsync(
                 CrearReferencia(),
                 CancellationToken.None);
 
-            Assert.False(resultado.Exitoso);
-            Assert.Null(resultado.Datos);
-            Assert.Contains("IResultadoComandoContexto", resultado.Error);
+            Assert.False(resultado.Ok);
+            Assert.Null(resultado.Res);
+            Assert.Contains("IResultadoComandoContexto", resultado.Error?.Mensaje);
         }
     }
 
@@ -343,7 +344,7 @@ public class EjecutorComandoLineaComandoServicioTest
             almacenMemoria,
             new RegistroProcesadoresSerializacionResultadosComandoFake(true));
 
-        ResultadoComandoContexto resultadoMemoria = await servicioMemoria.EsperarResultadoAsync(
+        Resultado<IResultadoComandoContexto> resultadoMemoria = await servicioMemoria.EsperarResultadoAsync(
             CrearReferencia(),
             CancellationToken.None);
 
@@ -362,19 +363,19 @@ public class EjecutorComandoLineaComandoServicioTest
             new RegistroProcesadoresSerializacionResultadosComandoFake(true),
             ResultadoComando.Exito(null));
 
-        ResultadoComandoContexto resultadoDurable = await servicioDurable.EsperarResultadoAsync(
+        Resultado<IResultadoComandoContexto> resultadoDurable = await servicioDurable.EsperarResultadoAsync(
             CrearReferencia(),
             CancellationToken.None);
 
-        Assert.False(resultadoMemoria.Exitoso);
-        Assert.Null(resultadoMemoria.Datos);
-        Assert.False(string.IsNullOrWhiteSpace(resultadoMemoria.Error));
+        Assert.False(resultadoMemoria.Ok);
+        Assert.Null(resultadoMemoria.Res);
+        Assert.False(string.IsNullOrWhiteSpace(resultadoMemoria.Error?.Mensaje));
 
-        Assert.False(resultadoDurable.Exitoso);
-        Assert.Null(resultadoDurable.Datos);
-        Assert.False(string.IsNullOrWhiteSpace(resultadoDurable.Error));
+        Assert.False(resultadoDurable.Ok);
+        Assert.Null(resultadoDurable.Res);
+        Assert.False(string.IsNullOrWhiteSpace(resultadoDurable.Error?.Mensaje));
 
-        Assert.Equal(resultadoMemoria.Error, resultadoDurable.Error);
+        Assert.Equal(resultadoMemoria.Error?.Mensaje, resultadoDurable.Error?.Mensaje);
     }
 
     private static EjecutorComandoLineaComandoServicio CrearServicio(

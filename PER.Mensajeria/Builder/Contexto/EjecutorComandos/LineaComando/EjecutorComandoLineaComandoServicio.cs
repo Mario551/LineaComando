@@ -4,6 +4,7 @@ using PER.Comandos.LineaComandos.Atributo;
 using PER.Comandos.LineaComandos.Cola.Almacen;
 using PER.Comandos.LineaComandos.Cola.Colas;
 using PER.Comandos.LineaComandos.Cola.Resultados;
+using PER.Comandos.Tipos.Resultado;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Core.Comandos;
 
@@ -143,7 +144,7 @@ public class EjecutorComandoLineaComandoServicio : IEjecutorComandoContextoServi
         };
     }
 
-    public async Task<ResultadoComandoContexto> EsperarResultadoAsync(
+    public async Task<Resultado<IResultadoComandoContexto>> EsperarResultadoAsync(
         ReferenciaEjecucionComandoContexto referencia,
         CancellationToken cancellationToken)
     {
@@ -153,12 +154,12 @@ public class EjecutorComandoLineaComandoServicio : IEjecutorComandoContextoServi
             cancellationToken);
         if (persistido is null)
         {
-            return ResultadoComandoContexto.Fallo($"El comando externo {comandoId} no existe.");
+            return Resultado<IResultadoComandoContexto>.Fallo($"El comando externo {comandoId} no existe.");
         }
 
         if (persistido.Estado == "completado" && persistido.PayloadResultado is null)
         {
-            return ResultadoComandoContexto.Fallo(
+            return Resultado<IResultadoComandoContexto>.Fallo(
                 $"El comando {comandoId} esta completado, pero no tiene payload durable recuperable.");
         }
 
@@ -175,23 +176,23 @@ public class EjecutorComandoLineaComandoServicio : IEjecutorComandoContextoServi
 
         if (resultado is null)
         {
-            return ResultadoComandoContexto.Fallo(
+            return Resultado<IResultadoComandoContexto>.Fallo(
                 $"No fue posible recuperar el resultado durable del comando {comandoId}.");
         }
 
         if (!resultado.Exitoso)
         {
-            return ResultadoComandoContexto.Fallo(
+            return Resultado<IResultadoComandoContexto>.Fallo(
                 resultado.MensajeError ?? $"El comando {comandoId} fallo sin detalle.");
         }
 
         return resultado.Salida switch
         {
-            null => ResultadoComandoContexto.Fallo(
+            null => Resultado<IResultadoComandoContexto>.Fallo(
                 $"El comando {comandoId} finalizó sin salida recuperable."),
-            string salidaTexto => ResultadoComandoContexto.ExitoTexto(salidaTexto),
-            IResultadoComandoContexto resultadoTipado => ResultadoComandoContexto.Exito(resultadoTipado),
-            _ => ResultadoComandoContexto.Fallo(
+            string salidaTexto => Resultado<IResultadoComandoContexto>.Exito(new ResultadoTextoComando(salidaTexto)),
+            IResultadoComandoContexto resultadoTipado => Resultado<IResultadoComandoContexto>.Exito(resultadoTipado),
+            _ => Resultado<IResultadoComandoContexto>.Fallo(
                 $"La salida de tipo '{resultado.Salida.GetType().Name}' no implementa IResultadoComandoContexto.")
         };
     }
