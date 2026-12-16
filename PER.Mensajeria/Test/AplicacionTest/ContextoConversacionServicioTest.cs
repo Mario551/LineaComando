@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AplicacionTest.Infraestructura;
+using PER.Comandos.Tipos.Resultado;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 using PER.Mensajeria.Aplicacion.Contexto.IntencionOpenRouter;
@@ -941,7 +942,7 @@ public class ContextoConversacionServicioTest
 
         recuperacion.SetResult(new ResultadoEjecucionComandoContexto
         {
-            Resultado = ResultadoComandoContexto.ExitoTexto("resultado recuperado"),
+            Resultado = Resultado<IResultadoComandoContexto>.Exito(new ResultadoTextoComando("resultado recuperado")),
             MetadataEntradaResultado = new MetadataEntradaContextoIA
             {
                 ID = 90,
@@ -1482,7 +1483,7 @@ public class ContextoConversacionServicioTest
         public Task<MetadataEntradaContextoIA> RegistrarMetadataResultadoComandoAsync(
             long idEjecucionComandoContexto,
             SolicitudRegistrarMetadataEntradaContextoIA entrada,
-            ResultadoComandoContexto resultadoComando,
+            Resultado<IResultadoComandoContexto> resultadoComando,
             PlanProcesamientoResultadoComando? plan,
             CancellationToken cancellationToken)
         {
@@ -1550,11 +1551,11 @@ public class ContextoConversacionServicioTest
 
     private sealed class EjecutorComandoContextoFake
     {
-        private readonly ResultadoComandoContexto resultado;
+        private readonly Resultado<IResultadoComandoContexto> resultado;
         private readonly string? contenidoParaIA;
 
         private EjecutorComandoContextoFake(
-            ResultadoComandoContexto resultado,
+            Resultado<IResultadoComandoContexto> resultado,
             string? contenidoParaIA = null)
         {
             this.resultado = resultado;
@@ -1567,7 +1568,7 @@ public class ContextoConversacionServicioTest
         public static EjecutorComandoContextoFake Exitoso(string resultado)
         {
             return new EjecutorComandoContextoFake(
-                ResultadoComandoContexto.ExitoTexto(resultado),
+                Resultado<IResultadoComandoContexto>.Exito(new ResultadoTextoComando(resultado)),
                 resultado);
         }
 
@@ -1576,16 +1577,16 @@ public class ContextoConversacionServicioTest
             string contenidoParaIA)
         {
             return new EjecutorComandoContextoFake(
-                ResultadoComandoContexto.Exito(multimedia),
+                Resultado<IResultadoComandoContexto>.Exito(multimedia),
                 contenidoParaIA);
         }
 
         public static EjecutorComandoContextoFake Fallido(string error)
         {
-            return new EjecutorComandoContextoFake(ResultadoComandoContexto.Fallo(error));
+            return new EjecutorComandoContextoFake(Resultado<IResultadoComandoContexto>.Fallo(error));
         }
 
-        public Task<ResultadoComandoContexto> EjecutarAsync(
+        public Task<Resultado<IResultadoComandoContexto>> EjecutarAsync(
             SolicitudEjecutarComandoContexto solicitud,
             CancellationToken cancellationToken)
         {
@@ -1628,7 +1629,7 @@ public class ContextoConversacionServicioTest
             IReadOnlyDictionary<string, string> parametros,
             CancellationToken cancellationToken)
         {
-            ResultadoComandoContexto resultado = await ejecutor.EjecutarAsync(
+            Resultado<IResultadoComandoContexto> resultado = await ejecutor.EjecutarAsync(
                 new SolicitudEjecutarComandoContexto
                 {
                     Solicitud = solicitud,
@@ -1636,11 +1637,11 @@ public class ContextoConversacionServicioTest
                     Parametros = parametros
                 },
                 cancellationToken);
-            string contenido = resultado.Exitoso
+            string contenido = resultado.Ok
                 ? ejecutor.ContenidoParaIA
-                    ?? (resultado.Datos as ResultadoTextoComando)?.Texto
+                    ?? (resultado.Res as ResultadoTextoComando)?.Texto
                     ?? string.Empty
-                : resultado.Error ?? "error";
+                : resultado.Error?.Mensaje ?? "error";
             MetadataEntradaContextoIA entrada = await registrar.RegistrarMetadataResultadoComandoAsync(
                 ejecucion.ID,
                 new SolicitudRegistrarMetadataEntradaContextoIA

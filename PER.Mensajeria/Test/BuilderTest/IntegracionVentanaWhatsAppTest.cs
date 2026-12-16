@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using PER.Comandos.Tipos.Resultado;
 using PER.Mensajeria.API.Comunicacion;
 using PER.Mensajeria.API.Infobip;
 using PER.Mensajeria.Aplicacion.Contexto;
@@ -18,6 +19,7 @@ using PER.Mensajeria.Aplicacion.Notificacion;
 using PER.Mensajeria.Aplicacion.RegistrarMensajeSalida;
 using PER.Mensajeria.Builder;
 using PER.Mensajeria.Builder.Worker;
+using PER.Mensajeria.Core.Comandos;
 using PER.Mensajeria.Core.Constante;
 using PER.Mensajeria.Core.Notificacion;
 using PER.Mensajeria.Datos.Contexto;
@@ -588,7 +590,7 @@ public class IntegracionVentanaWhatsAppTest
             throw new NotSupportedException();
         }
 
-        public Task<ResultadoComandoContexto> EsperarResultadoAsync(
+        public Task<Resultado<IResultadoComandoContexto>> EsperarResultadoAsync(
             ReferenciaEjecucionComandoContexto referencia,
             CancellationToken cancellationToken)
         {

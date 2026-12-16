@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using PER.Comandos.Tipos.Resultado;
 using PER.Mensajeria.API.Comunicacion;
 using PER.Mensajeria.API.Infobip;
 using PER.Mensajeria.Aplicacion.Archivos;
@@ -19,6 +20,7 @@ using PER.Mensajeria.Aplicacion.Contexto.Salida;
 using PER.Mensajeria.Aplicacion.Contexto.Salida.Estrategias;
 using PER.Mensajeria.Aplicacion.Notificacion;
 using PER.Mensajeria.Builder;
+using PER.Mensajeria.Core.Comandos;
 using PER.Mensajeria.Core.Constante;
 using PER.Mensajeria.Core.Multimedia;
 using PER.Mensajeria.Datos.Contexto;
@@ -778,9 +780,9 @@ public class IntegracionMediosInfobipTest
         };
     }
 
-    private static ResultadoComandoContexto CrearResultadoCatalogoComando()
+    private static Resultado<IResultadoComandoContexto> CrearResultadoCatalogoComando()
     {
-        return ResultadoComandoContexto.Exito(CrearResultadoCatalogo());
+        return Resultado<IResultadoComandoContexto>.Exito(CrearResultadoCatalogo());
     }
 
     private static ResultadoMultimediaComando CrearResultadoCatalogo()
@@ -927,7 +929,7 @@ public class IntegracionMediosInfobipTest
 
         public string? ApiKeyOpenRouter { get; init; }
 
-        public ResultadoComandoContexto? ResultadoCatalogo { get; init; }
+        public Resultado<IResultadoComandoContexto>? ResultadoCatalogo { get; init; }
 
         public int FallosProveedorUrlIniciales { get; init; }
 
@@ -1202,14 +1204,14 @@ public class IntegracionMediosInfobipTest
 
     private sealed class EstadoComandosPrueba
     {
-        public ResultadoComandoContexto? ResultadoCatalogo { get; set; }
+        public Resultado<IResultadoComandoContexto>? ResultadoCatalogo { get; set; }
     }
 
     private sealed class EjecutorComandosMediosPrueba :
         IEjecutorComandoContextoServicio
     {
         private readonly EstadoComandosPrueba estado;
-        private readonly ConcurrentDictionary<string, ResultadoComandoContexto> resultados = new();
+        private readonly ConcurrentDictionary<string, Resultado<IResultadoComandoContexto>> resultados = new();
 
         public EjecutorComandosMediosPrueba(EstadoComandosPrueba estado)
         {
@@ -1222,11 +1224,11 @@ public class IntegracionMediosInfobipTest
             SolicitudEjecutarComandoContexto solicitud,
             CancellationToken cancellationToken)
         {
-            ResultadoComandoContexto resultado = solicitud.Comando.Codigo switch
+            Resultado<IResultadoComandoContexto> resultado = solicitud.Comando.Codigo switch
             {
                 "catalogo" => estado.ResultadoCatalogo
-                    ?? ResultadoComandoContexto.Fallo("El catálogo no está configurado."),
-                _ => ResultadoComandoContexto.Fallo(
+                    ?? Resultado<IResultadoComandoContexto>.Fallo("El catálogo no está configurado."),
+                _ => Resultado<IResultadoComandoContexto>.Fallo(
                     $"El comando '{solicitud.Comando.Codigo}' no está soportado.")
             };
             string identificadorExterno = Guid.NewGuid().ToString("N");
@@ -1249,14 +1251,14 @@ public class IntegracionMediosInfobipTest
             });
         }
 
-        public Task<ResultadoComandoContexto> EsperarResultadoAsync(
+        public Task<Resultado<IResultadoComandoContexto>> EsperarResultadoAsync(
             ReferenciaEjecucionComandoContexto referencia,
             CancellationToken cancellationToken)
         {
             return Task.FromResult(
-                resultados.TryGetValue(referencia.IdentificadorExterno, out ResultadoComandoContexto? resultado)
+                resultados.TryGetValue(referencia.IdentificadorExterno, out Resultado<IResultadoComandoContexto>? resultado)
                     ? resultado
-                    : ResultadoComandoContexto.Fallo("No se encontró el resultado simulado."));
+                    : Resultado<IResultadoComandoContexto>.Fallo("No se encontró el resultado simulado."));
         }
 
         public Task AbandonarAsync(

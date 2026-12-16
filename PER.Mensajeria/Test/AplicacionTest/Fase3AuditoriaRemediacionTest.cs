@@ -2,6 +2,7 @@ using System.Text.Json;
 using AplicacionTest.Infraestructura;
 using Microsoft.EntityFrameworkCore;
 using PER.Comandos.Tipos.Resultado;
+using PER.Mensajeria.Core.Comandos;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 using PER.Mensajeria.Aplicacion.Contexto.Multimedia;
@@ -96,7 +97,7 @@ public class Fase3AuditoriaRemediacionTest
                 }
             });
         EjecutorComandoContextoServicioFake ejecutor = new(
-            ResultadoComandoContexto.Exito(multimedia));
+            Resultado<IResultadoComandoContexto>.Exito(multimedia));
         EjecucionComandoContextoAplicacion aplicacion = new(
             contextoPrueba.UnitOfWorkFactory,
             ejecutor,
@@ -114,7 +115,7 @@ public class Fase3AuditoriaRemediacionTest
             CancellationToken.None);
 
         Assert.NotNull(resultado);
-        Assert.False(resultado.Resultado.Exitoso);
+        Assert.False(resultado.Resultado.Ok);
         Assert.NotNull(resultado.MetadataEntradaResultado);
 
         await using MensajeriaContextoDB contexto = baseDatos.CrearContexto();
@@ -239,7 +240,7 @@ public class Fase3AuditoriaRemediacionTest
             () => throw new InvalidOperationException("No debe abrir conexion al construir."));
         RegistrarContextoIAAplicacion registrar = new(unitOfWorkFactory);
         EjecutorComandoContextoServicioFake ejecutor = new(
-            ResultadoComandoContexto.ExitoTexto("ok"));
+            Resultado<IResultadoComandoContexto>.Exito(new ResultadoTextoComando("ok")));
 
         Assert.Throws<ArgumentException>(() => new EjecucionComandoContextoAplicacion(
             unitOfWorkFactory,
@@ -255,7 +256,7 @@ public class Fase3AuditoriaRemediacionTest
             () => throw new InvalidOperationException("No debe abrir conexion al construir."));
         RegistrarContextoIAAplicacion registrar = new(unitOfWorkFactory);
         EjecutorComandoContextoServicioFake ejecutor = new(
-            ResultadoComandoContexto.ExitoTexto("ok"));
+            Resultado<IResultadoComandoContexto>.Exito(new ResultadoTextoComando("ok")));
 
         Assert.Throws<ArgumentException>(() => new EjecucionComandoContextoAplicacion(
             unitOfWorkFactory,
@@ -305,7 +306,7 @@ public class Fase3AuditoriaRemediacionTest
                     ToolCallID = contextoPrueba.Ejecucion.ToolCallID,
                     FechaEntrada = DateTime.Now
                 },
-                ResultadoComandoContexto.ExitoTexto("primer resultado"),
+                Resultado<IResultadoComandoContexto>.Exito(new ResultadoTextoComando("primer resultado")),
                 primerPlan,
                 CancellationToken.None);
 
@@ -342,7 +343,7 @@ public class Fase3AuditoriaRemediacionTest
                     ToolCallID = contextoPrueba.Ejecucion.ToolCallID,
                     FechaEntrada = DateTime.Now
                 },
-                ResultadoComandoContexto.ExitoTexto("segundo resultado"),
+                Resultado<IResultadoComandoContexto>.Exito(new ResultadoTextoComando("segundo resultado")),
                 segundoPlan,
                 CancellationToken.None));
 
@@ -459,9 +460,9 @@ public class Fase3AuditoriaRemediacionTest
 
     private sealed class EjecutorComandoContextoServicioFake : IEjecutorComandoContextoServicio
     {
-        private readonly ResultadoComandoContexto resultado;
+        private readonly Resultado<IResultadoComandoContexto> resultado;
 
-        public EjecutorComandoContextoServicioFake(ResultadoComandoContexto resultado)
+        public EjecutorComandoContextoServicioFake(Resultado<IResultadoComandoContexto> resultado)
         {
             this.resultado = resultado;
         }
@@ -489,7 +490,7 @@ public class Fase3AuditoriaRemediacionTest
             });
         }
 
-        public Task<ResultadoComandoContexto> EsperarResultadoAsync(
+        public Task<Resultado<IResultadoComandoContexto>> EsperarResultadoAsync(
             ReferenciaEjecucionComandoContexto referencia,
             CancellationToken cancellationToken)
         {

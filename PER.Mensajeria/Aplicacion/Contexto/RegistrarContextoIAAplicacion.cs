@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using PER.Comandos.Tipos.Resultado;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
+using PER.Mensajeria.Core.Comandos;
 using PER.Mensajeria.Datos.UnitOfWork;
 using PER.Mensajeria.Entidad.DAO;
 
@@ -198,7 +200,7 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
     public async Task<MetadataEntradaContextoIA> RegistrarMetadataResultadoComandoAsync(
         long idEjecucionComandoContexto,
         SolicitudRegistrarMetadataEntradaContextoIA entrada,
-        ResultadoComandoContexto resultadoComando,
+        Resultado<IResultadoComandoContexto> resultadoComando,
         PlanProcesamientoResultadoComando? plan,
         CancellationToken cancellationToken)
     {
@@ -228,7 +230,7 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
             await unitOfWork.MetadataEntradaContextoIARepositorio.AgregarAsync(daoEntrada, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
-            if (resultadoComando.Exitoso && plan is not null && plan.ElementosMultimedia.Count > 0)
+            if (resultadoComando.Ok && plan is not null && plan.ElementosMultimedia.Count > 0)
             {
                 foreach (ElementoMultimediaContexto elemento in plan.ElementosMultimedia)
                 {
@@ -261,11 +263,11 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
             }
 
             ejecucion.IDMetadataEntradaResultadoContextoIA = daoEntrada.ID;
-            ejecucion.IDEstadoEjecucionComandoContexto = resultadoComando.Exitoso
+            ejecucion.IDEstadoEjecucionComandoContexto = resultadoComando.Ok
                 ? EstadosEjecucionComandoContexto.Completada
                 : EstadosEjecucionComandoContexto.Fallida;
             ejecucion.Activa = false;
-            ejecucion.Error = resultadoComando.Error;
+            ejecucion.Error = resultadoComando.Error?.Mensaje;
             ejecucion.FechaFinalizacion = DateTime.Now;
             unitOfWork.EjecucionComandoContextoRepositorio.Actualizar(ejecucion);
             await unitOfWork.SaveChangesAsync(cancellationToken);

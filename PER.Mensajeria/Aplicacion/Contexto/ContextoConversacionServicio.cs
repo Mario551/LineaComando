@@ -1,9 +1,11 @@
 using System.Text.Json;
+using PER.Comandos.Tipos.Resultado;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 using PER.Mensajeria.Aplicacion.Contexto.Multimedia;
 using PER.Mensajeria.Aplicacion.Contexto.Renderizado;
 using PER.Mensajeria.Aplicacion.Contexto.Salida.Estrategias;
 using PER.Mensajeria.Aplicacion.Contexto.VerArchivoContexto;
+using PER.Mensajeria.Core.Comandos;
 using PER.Mensajeria.Entidad.DTO;
 
 namespace PER.Mensajeria.Aplicacion.Contexto;
@@ -94,10 +96,10 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
                 metadataEntradasContextoIA.Add(ejecucionRecuperada.MetadataEntradaResultado);
             }
 
-            if (!ejecucionRecuperada.Resultado.Exitoso)
+            if (!ejecucionRecuperada.Resultado.Ok)
             {
                 return CrearError(
-                    ejecucionRecuperada.Resultado.Error ?? "Fallo la recuperacion de la ejecucion del comando.");
+                    ejecucionRecuperada.Resultado.Error?.Mensaje ?? "Fallo la recuperacion de la ejecucion del comando.");
             }
         }
 
@@ -422,17 +424,17 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
             comando,
             decision.ParametrosComando,
             cancellationToken);
-        ResultadoComandoContexto resultadoComando = resultadoEjecucion.Resultado;
+        Resultado<IResultadoComandoContexto> resultadoComando = resultadoEjecucion.Resultado;
 
         if (resultadoEjecucion.MetadataEntradaResultado is not null)
         {
             metadataEntradasContextoIA.Add(resultadoEjecucion.MetadataEntradaResultado);
         }
 
-        if (!resultadoComando.Exitoso)
+        if (!resultadoComando.Ok)
         {
             return ResultadoPasoContexto.Terminar(
-                CrearError(resultadoComando.Error ?? "Fallo la ejecucion del comando."));
+                CrearError(resultadoComando.Error?.Mensaje ?? "Fallo la ejecucion del comando."));
         }
 
         datosIntermedios.Add(new DatoIntermedioContexto
