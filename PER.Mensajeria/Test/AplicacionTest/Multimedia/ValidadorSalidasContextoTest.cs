@@ -3,6 +3,7 @@ using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 using PER.Mensajeria.Aplicacion.Contexto.Multimedia;
 using PER.Mensajeria.Core.Multimedia;
+using PER.Mensajeria.Entidad.Catalogos;
 
 namespace AplicacionTest.Multimedia;
 
@@ -204,7 +205,7 @@ public class ValidadorSalidasContextoTest
             IDLineaConversacion = 1,
             Orden = 1,
             IDRolContextoIA = "tool",
-            IDTipoEntradaContextoIA = ValidadorSalidasContexto.TipoEntradaResultadoComando,
+            IDTipoEntradaContextoIA = TipoEntradaContextoIAConstante.ResultadoComando,
             Contenido = """{"elementos":[{"identificador":"doc-falso","tipoContenido":"application/pdf","referencia":{"proveedor":"s3","clave":"privado/otro_cliente.pdf"}}]}""",
             ElementosMultimedia = []
         };
@@ -252,7 +253,7 @@ public class ValidadorSalidasContextoTest
             IDLineaConversacion = 1,
             Orden = orden,
             IDRolContextoIA = "tool",
-            IDTipoEntradaContextoIA = ValidadorSalidasContexto.TipoEntradaResultadoComando,
+            IDTipoEntradaContextoIA = TipoEntradaContextoIAConstante.ResultadoComando,
             Contenido = PresentacionResultadoComandoMultimedia.Formatear(resultado),
             ElementosMultimedia = resultado.Elementos
                 .Select((elemento, indice) => new ElementoMultimediaContexto

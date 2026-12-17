@@ -1,6 +1,7 @@
 namespace PER.Mensajeria.Aplicacion.Contexto;
 
 using PER.Mensajeria.Core.Constante;
+using PER.Mensajeria.Entidad.Catalogos;
 
 public enum ClaseContenidoArchivoIA
 {
@@ -22,8 +23,6 @@ public static class SeleccionAdjuntosEntradaIA
 {
     public const long TamanoMaximoBytesPorDefecto = 20L * 1024 * 1024;
 
-    private const string TipoEntradaMensajeEntrada = "mensaje_entrada";
-
     /// <summary>En turnos posteriores al de llegada no devuelve nada.</summary>
     public static IReadOnlyList<AdjuntoEntradaIA> ObtenerDeEntrada(
         SolicitudIntencionContexto solicitud,
@@ -36,8 +35,8 @@ public static class SeleccionAdjuntosEntradaIA
         ArgumentNullException.ThrowIfNull(entrada);
         ArgumentNullException.ThrowIfNull(capacidades);
 
-        if (entrada.IDRolContextoIA != "user"
-            || entrada.IDTipoEntradaContextoIA != TipoEntradaMensajeEntrada
+        if (entrada.IDRolContextoIA != RolContextoIAConstante.Usuario
+            || entrada.IDTipoEntradaContextoIA != TipoEntradaContextoIAConstante.MensajeEntrada
             || !EsTurnoDeLlegada(solicitud, entrada))
         {
             return [];

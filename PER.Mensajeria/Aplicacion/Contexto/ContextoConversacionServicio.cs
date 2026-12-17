@@ -6,28 +6,13 @@ using PER.Mensajeria.Aplicacion.Contexto.Renderizado;
 using PER.Mensajeria.Aplicacion.Contexto.Salida.Estrategias;
 using PER.Mensajeria.Aplicacion.Contexto.VerArchivoContexto;
 using PER.Mensajeria.Core.Comandos;
+using PER.Mensajeria.Entidad.Catalogos;
 using PER.Mensajeria.Entidad.DTO;
 
 namespace PER.Mensajeria.Aplicacion.Contexto;
 
 public class ContextoConversacionServicio : IContextoConversacionServicio
 {
-    private const string RolUsuario = "user";
-    private const string RolAsistente = "assistant";
-    private const string RolHerramienta = "tool";
-    private const string TipoEntradaMensajeEntrada = "mensaje_entrada";
-    private const string TipoMetadataEntradaDecisionComando = "decision_comando";
-    private const string TipoMetadataEntradaDecisionConsultaMensajesLineaAnterior = "decision_consulta_mensajes_linea_anterior";
-    private const string TipoMetadataEntradaDecisionVerArchivo = "decision_ver_archivo";
-    private const string TipoEntradaRespuestaFinal = "respuesta_final";
-    private const string TipoEntradaNoResponder = "no_responder";
-    private const string TipoEntradaErrorIntencion = "error_intencion";
-    private const string TipoMetadataEntradaResultadoComando = "resultado_comando";
-    private const string TipoMetadataEntradaResultadoConsultaMensajesLineaAnterior = "resultado_consulta_mensajes_linea_anterior";
-    private const string TipoMetadataEntradaResultadoVerArchivo = "resultado_ver_archivo";
-    private const string TipoEntradaResultadoValidacionSalida = "resultado_validacion_salida";
-    private const string TipoEntradaLimiteVentana = "limite_ventana";
-
     private readonly IReadOnlyList<IFiltroContextoConversacion> filtros;
     private readonly IIntencionContextoConversacionServicio intencionContextoConversacionServicio;
     private readonly IProveedorCatalogoComandoContextoServicio proveedorCatalogoComandoContextoServicio;
@@ -195,7 +180,7 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
         foreach (MensajeEntranteContexto mensaje in ObtenerMensajesEntrantes(solicitud))
         {
             bool yaExiste = metadataEntradasContextoIA.Any(entrada =>
-                entrada.IDTipoEntradaContextoIA == TipoEntradaMensajeEntrada
+                entrada.IDTipoEntradaContextoIA == TipoEntradaContextoIAConstante.MensajeEntrada
                 && entrada.IDMensaje == mensaje.IDMensaje);
             if (yaExiste)
             {
@@ -212,8 +197,8 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
                     IDMensaje = mensaje.IDMensaje,
                     IDProcesamientoInternoMensaje = mensaje.IDProcesamientoInternoMensaje,
                     IDArchivoMensaje = archivoPrincipal?.IDArchivoMensaje,
-                    IDRolContextoIA = RolUsuario,
-                    IDTipoEntradaContextoIA = TipoEntradaMensajeEntrada,
+                    IDRolContextoIA = RolContextoIAConstante.Usuario,
+                    IDTipoEntradaContextoIA = TipoEntradaContextoIAConstante.MensajeEntrada,
                     Contenido = renderizadorMensajeContexto.Renderizar(mensaje),
                     FechaEntrada = mensaje.FechaMensaje
                 },
@@ -373,8 +358,8 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
                 IDLineaConversacion = solicitud.IDLineaConversacion,
                 IDMensaje = solicitud.IDMensaje,
                 IDProcesamientoInternoMensaje = solicitud.IDProcesamientoInternoMensaje,
-                IDRolContextoIA = RolUsuario,
-                IDTipoEntradaContextoIA = TipoEntradaResultadoValidacionSalida,
+                IDRolContextoIA = RolContextoIAConstante.Usuario,
+                IDTipoEntradaContextoIA = TipoEntradaContextoIAConstante.ResultadoValidacionSalida,
                 Contenido = CrearContenidoResultadoValidacionSalida(decision.ErroresValidacionSalida),
                 FechaEntrada = DateTime.Now
             },
@@ -474,7 +459,7 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
             idProcesamientoInternoMensajeOrigen = primeraEntrada.IDProcesamientoInternoMensaje
                 ?? throw new InvalidOperationException("El ciclo anterior no tiene procesamiento asociado.");
             bool yaCargado = metadataEntradasContextoIA.Any(entrada =>
-                entrada.IDTipoEntradaContextoIA == TipoMetadataEntradaResultadoConsultaMensajesLineaAnterior
+                entrada.IDTipoEntradaContextoIA == TipoEntradaContextoIAConstante.ResultadoConsultaMensajesLineaAnterior
                 && ReferenciaConsultaCoincide(entrada.Contenido, idProcesamientoInternoMensajeOrigen.Value));
             estado = yaCargado ? "ya_cargada" : "cargada";
         }
@@ -494,8 +479,8 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
                 IDLineaConversacion = solicitud.IDLineaConversacion,
                 IDMensaje = solicitud.IDMensaje,
                 IDProcesamientoInternoMensaje = solicitud.IDProcesamientoInternoMensaje,
-                IDRolContextoIA = RolHerramienta,
-                IDTipoEntradaContextoIA = TipoMetadataEntradaResultadoConsultaMensajesLineaAnterior,
+                IDRolContextoIA = RolContextoIAConstante.Herramienta,
+                IDTipoEntradaContextoIA = TipoEntradaContextoIAConstante.ResultadoConsultaMensajesLineaAnterior,
                 Contenido = contenidoResultado,
                 ToolCallID = decision.ToolCallID,
                 FechaEntrada = DateTime.Now
@@ -536,8 +521,8 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
                 IDMensaje = solicitud.IDMensaje,
                 IDProcesamientoInternoMensaje = solicitud.IDProcesamientoInternoMensaje,
                 IDArchivoMensaje = resultado.IDArchivoMensaje,
-                IDRolContextoIA = RolHerramienta,
-                IDTipoEntradaContextoIA = TipoMetadataEntradaResultadoVerArchivo,
+                IDRolContextoIA = RolContextoIAConstante.Herramienta,
+                IDTipoEntradaContextoIA = TipoEntradaContextoIAConstante.ResultadoVerArchivo,
                 Contenido = resultado.Contenido,
                 ToolCallID = decision.ToolCallID,
                 FechaEntrada = DateTime.Now
@@ -611,7 +596,7 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
             IDLineaConversacion = solicitud.IDLineaConversacion,
             IDMensaje = solicitud.IDMensaje,
             IDProcesamientoInternoMensaje = solicitud.IDProcesamientoInternoMensaje,
-            IDRolContextoIA = RolAsistente,
+            IDRolContextoIA = RolContextoIAConstante.Asistente,
             IDTipoEntradaContextoIA = ObtenerTipoMetadataEntradaDecision(decision.TipoAccion),
             Contenido = decision.ContenidoDecision,
             ToolCallID = decision.ToolCallID,
@@ -687,15 +672,15 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
     {
         return tipoAccion switch
         {
-            AccionContextoTipo.Comando => TipoMetadataEntradaDecisionComando,
-            AccionContextoTipo.ConsultarMensajesLineaAnterior => TipoMetadataEntradaDecisionConsultaMensajesLineaAnterior,
-            AccionContextoTipo.VerArchivo => TipoMetadataEntradaDecisionVerArchivo,
-            AccionContextoTipo.Responder => TipoEntradaRespuestaFinal,
-            AccionContextoTipo.SalidaInvalida => TipoEntradaRespuestaFinal,
-            AccionContextoTipo.NoResponder => TipoEntradaNoResponder,
-            AccionContextoTipo.Error => TipoEntradaErrorIntencion,
-            AccionContextoTipo.LimiteVentanaAlcanzado => TipoEntradaLimiteVentana,
-            _ => TipoEntradaErrorIntencion
+            AccionContextoTipo.Comando => TipoEntradaContextoIAConstante.DecisionComando,
+            AccionContextoTipo.ConsultarMensajesLineaAnterior => TipoEntradaContextoIAConstante.DecisionConsultaMensajesLineaAnterior,
+            AccionContextoTipo.VerArchivo => TipoEntradaContextoIAConstante.DecisionVerArchivo,
+            AccionContextoTipo.Responder => TipoEntradaContextoIAConstante.RespuestaFinal,
+            AccionContextoTipo.SalidaInvalida => TipoEntradaContextoIAConstante.RespuestaFinal,
+            AccionContextoTipo.NoResponder => TipoEntradaContextoIAConstante.NoResponder,
+            AccionContextoTipo.Error => TipoEntradaContextoIAConstante.ErrorIntencion,
+            AccionContextoTipo.LimiteVentanaAlcanzado => TipoEntradaContextoIAConstante.LimiteVentana,
+            _ => TipoEntradaContextoIAConstante.ErrorIntencion
         };
     }
 
@@ -703,7 +688,7 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
         IReadOnlyList<MetadataEntradaContextoIA> metadataEntradasContextoIA)
     {
         return metadataEntradasContextoIA
-            .Where(entrada => entrada.IDTipoEntradaContextoIA == TipoMetadataEntradaResultadoComando)
+            .Where(entrada => entrada.IDTipoEntradaContextoIA == TipoEntradaContextoIAConstante.ResultadoComando)
             .Select(entrada => new DatoIntermedioContexto
             {
                 Tipo = "comando",
@@ -721,7 +706,7 @@ public class ContextoConversacionServicio : IContextoConversacionServicio
         foreach (MetadataEntradaContextoIA entrada in metadataEntradasLineaActual.OrderBy(entrada => entrada.Orden).ThenBy(entrada => entrada.ID))
         {
             resultado.Add(entrada);
-            if (entrada.IDTipoEntradaContextoIA != TipoMetadataEntradaResultadoConsultaMensajesLineaAnterior
+            if (entrada.IDTipoEntradaContextoIA != TipoEntradaContextoIAConstante.ResultadoConsultaMensajesLineaAnterior
                 || entrada.IDCompactacionContextoIncorporada.HasValue)
             {
                 continue;

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using PER.Mensajeria.Aplicacion.Contexto;
 using PER.Mensajeria.Datos.UnitOfWork;
+using PER.Mensajeria.Entidad.Catalogos;
 using PER.Mensajeria.Entidad.DAO;
 
 namespace PER.Mensajeria.Aplicacion.RenovarLineaContexto;
@@ -9,8 +10,6 @@ namespace PER.Mensajeria.Aplicacion.RenovarLineaContexto;
 public class RenovarLineaContextoAplicacion : IRenovarLineaContextoAplicacion
 {
     private const string EstadoPendiente = "pendiente";
-    private const string TipoEntradaLimiteVentana = "limite_ventana";
-    private const string TipoResultadoConsultaMensajesLineaAnterior = "resultado_consulta_mensajes_linea_anterior";
 
     private readonly IUnitOfWorkFactory unitOfWorkFactory;
 
@@ -71,7 +70,7 @@ public class RenovarLineaContextoAplicacion : IRenovarLineaContextoAplicacion
                 .ToListAsync(cancellationToken);
 
             HashSet<long> idsInformacionTecnicaMovible = entradasProcesamiento
-                .Where(entrada => entrada.IDTipoEntradaContextoIA != TipoEntradaLimiteVentana)
+                .Where(entrada => entrada.IDTipoEntradaContextoIA != TipoEntradaContextoIAConstante.LimiteVentana)
                 .Where(entrada => entrada.IDInformacionTecnicaLlamadaIA.HasValue)
                 .Select(entrada => entrada.IDInformacionTecnicaLlamadaIA!.Value)
                 .ToHashSet();
@@ -137,14 +136,14 @@ public class RenovarLineaContextoAplicacion : IRenovarLineaContextoAplicacion
             int orden = 1;
             foreach (DAOMetadataEntradaContextoIA entrada in entradasProcesamiento)
             {
-                if (entrada.IDTipoEntradaContextoIA == TipoEntradaLimiteVentana)
+                if (entrada.IDTipoEntradaContextoIA == TipoEntradaContextoIAConstante.LimiteVentana)
                 {
                     continue;
                 }
 
                 entrada.IDLineaConversacion = lineaNueva.ID;
                 entrada.Orden = orden;
-                if (entrada.IDTipoEntradaContextoIA == TipoResultadoConsultaMensajesLineaAnterior
+                if (entrada.IDTipoEntradaContextoIA == TipoEntradaContextoIAConstante.ResultadoConsultaMensajesLineaAnterior
                     && EsConsultaCargada(entrada.Contenido))
                 {
                     entrada.IDCompactacionContextoIncorporada = compactacionContexto.ID;

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using PER.Mensajeria.Entidad.Catalogos;
 using PER.Mensajeria.Entidad.DAO;
 
 namespace PER.Mensajeria.Datos.Configuracion;
@@ -23,10 +24,10 @@ public class RolContextoIAConfiguracion : IEntityTypeConfiguration<DAORolContext
         if (incluirDatos)
         {
             builder.HasData(
-                new DAORolContextoIA { ID = "system", Descripcion = "Sistema" },
-                new DAORolContextoIA { ID = "user", Descripcion = "Usuario" },
-                new DAORolContextoIA { ID = "assistant", Descripcion = "Asistente" },
-                new DAORolContextoIA { ID = "tool", Descripcion = "Herramienta" });
+                new DAORolContextoIA { ID = RolContextoIAConstante.Sistema, Descripcion = "Sistema" },
+                new DAORolContextoIA { ID = RolContextoIAConstante.Usuario, Descripcion = "Usuario" },
+                new DAORolContextoIA { ID = RolContextoIAConstante.Asistente, Descripcion = "Asistente" },
+                new DAORolContextoIA { ID = RolContextoIAConstante.Herramienta, Descripcion = "Herramienta" });
         }
     }
 }

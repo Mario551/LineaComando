@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PER.Mensajeria.Aplicacion.Archivos;
 using PER.Mensajeria.Aplicacion.Contexto.Multimedia;
 using PER.Mensajeria.Aplicacion.Contexto.Salida;
+using PER.Mensajeria.Entidad.Catalogos;
 using PER.Mensajeria.Entidad.DTO.IntencionOpenRouter;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.IntencionOpenRouter;
@@ -16,13 +17,6 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
     private const string HerramientaConsultaMensajesLineaAnterior = "contexto_consultar_mensajes_linea_anterior";
     private const string HerramientaVerArchivo = "contexto_ver_archivo";
     private const string PrefijoHerramientaComando = "comando_";
-    private const string TipoDecisionComando = "decision_comando";
-    private const string TipoDecisionConsultaMensajesLineaAnterior = "decision_consulta_mensajes_linea_anterior";
-    private const string TipoDecisionVerArchivo = "decision_ver_archivo";
-    private const string TipoResultadoConsultaMensajesLineaAnterior = "resultado_consulta_mensajes_linea_anterior";
-    private const string TipoResultadoComando = "resultado_comando";
-    private const string TipoResultadoVerArchivo = "resultado_ver_archivo";
-    private const string TipoResultadoValidacionSalida = "resultado_validacion_salida";
     private const string PrefijoResultadoValidacionSalida = "RESULTADO_VALIDACION_SALIDA";
     private const string ErrorRespuestaVacia = "La respuesta llegó vacía. Responde con una acción válida en JSON (responder, no_responder o una herramienta).";
     // La API no admite mensajes assistant con contenido vacio en el historial; se registra un marcador.
@@ -77,7 +71,7 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
         [
             new DTOOpenRouterMensaje
             {
-                Rol = "system",
+                Rol = RolContextoIAConstante.Sistema,
                 Contenido = CrearPromptSistema()
             }
         ];
@@ -86,7 +80,7 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
         {
             mensajes.Add(new DTOOpenRouterMensaje
             {
-                Rol = "user",
+                Rol = RolContextoIAConstante.Usuario,
                 Contenido = FormatearContenidoConFecha(
                     solicitud.CompactacionContextoInicial.FechaCreacion,
                     "COMPACTACION_CONTEXTO_INICIAL (resumen historico no autoritativo de turnos previos; "
@@ -174,13 +168,13 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
         [
             new DTOOpenRouterMensaje
             {
-                Rol = "system",
+                Rol = RolContextoIAConstante.Sistema,
                 Contenido = "Compacta el contexto conservando hechos, fechas, decisiones y resultados de herramientas. "
                     + "No inventes informacion. Responde solo JSON con la forma {\"contenido\":\"resumen\"}."
             },
             new DTOOpenRouterMensaje
             {
-                Rol = "user",
+                Rol = RolContextoIAConstante.Usuario,
                 Contenido = FormatearContenidoConFecha(solicitud.Solicitud.FechaMensaje, contenido)
             }
         ];
@@ -473,7 +467,7 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
         IReadOnlyDictionary<string, ComandoContexto> comandosPorHerramienta)
     {
         string contenidoEntrada = CrearContenidoContexto(entrada);
-        if (entrada.IDRolContextoIA == "assistant" && string.IsNullOrWhiteSpace(contenidoEntrada))
+        if (entrada.IDRolContextoIA == RolContextoIAConstante.Asistente && string.IsNullOrWhiteSpace(contenidoEntrada))
         {
             contenidoEntrada = MarcadorRespuestaVacia;
         }
@@ -483,15 +477,15 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
         {
             Rol = entrada.IDRolContextoIA,
             Contenido = CrearContenidoMensaje(solicitud, entrada, contenidoFormateado),
-            IDLlamadaHerramienta = entrada.IDRolContextoIA == "tool"
+            IDLlamadaHerramienta = entrada.IDRolContextoIA == RolContextoIAConstante.Herramienta
                 ? entrada.ToolCallID
                 : null
         };
 
-        if (entrada.IDRolContextoIA == "assistant"
-            && entrada.IDTipoEntradaContextoIA is TipoDecisionComando
-                or TipoDecisionConsultaMensajesLineaAnterior
-                or TipoDecisionVerArchivo)
+        if (entrada.IDRolContextoIA == RolContextoIAConstante.Asistente
+            && entrada.IDTipoEntradaContextoIA is TipoEntradaContextoIAConstante.DecisionComando
+                or TipoEntradaContextoIAConstante.DecisionConsultaMensajesLineaAnterior
+                or TipoEntradaContextoIAConstante.DecisionVerArchivo)
         {
             if (string.IsNullOrWhiteSpace(entrada.ToolCallID))
             {
@@ -505,7 +499,7 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
             ];
         }
 
-        if (entrada.IDRolContextoIA == "tool" && string.IsNullOrWhiteSpace(entrada.ToolCallID))
+        if (entrada.IDRolContextoIA == RolContextoIAConstante.Herramienta && string.IsNullOrWhiteSpace(entrada.ToolCallID))
         {
             throw new InvalidOperationException(
                 $"La entrada tool {entrada.ID} no contiene ToolCallID.");
@@ -523,7 +517,7 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
     private DTOOpenRouterMensaje? CrearMensajeMedioVerArchivo(
         MetadataEntradaContextoIA entrada)
     {
-        if (entrada.IDTipoEntradaContextoIA != TipoResultadoVerArchivo
+        if (entrada.IDTipoEntradaContextoIA != TipoEntradaContextoIAConstante.ResultadoVerArchivo
             || entrada.Archivo is not { Contenido.Length: > 0 } archivo)
         {
             return null;
@@ -565,7 +559,7 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
 
         return new DTOOpenRouterMensaje
         {
-            Rol = "user",
+            Rol = RolContextoIAConstante.Usuario,
             Contenido = DTOOpenRouterContenido.DesdePartes(
             [
                 new DTOOpenRouterParteContenido
@@ -689,7 +683,7 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
         MetadataEntradaContextoIA entrada,
         IReadOnlyDictionary<string, ComandoContexto> comandosPorHerramienta)
     {
-        if (entrada.IDTipoEntradaContextoIA == TipoDecisionConsultaMensajesLineaAnterior)
+        if (entrada.IDTipoEntradaContextoIA == TipoEntradaContextoIAConstante.DecisionConsultaMensajesLineaAnterior)
         {
             using JsonDocument documentoConsulta = JsonDocument.Parse(entrada.Contenido ?? string.Empty);
             int ciclosHaciaAtras = LeerEnteroPositivo(documentoConsulta.RootElement, "ciclosHaciaAtras");
@@ -704,7 +698,7 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
             };
         }
 
-        if (entrada.IDTipoEntradaContextoIA == TipoDecisionVerArchivo)
+        if (entrada.IDTipoEntradaContextoIA == TipoEntradaContextoIAConstante.DecisionVerArchivo)
         {
             using JsonDocument documentoArchivo = JsonDocument.Parse(entrada.Contenido ?? string.Empty);
             long idArchivo = LeerLongPositivo(documentoArchivo.RootElement, "idArchivo");
@@ -1107,14 +1101,14 @@ public abstract class OpenRouterModeloAdaptador : IOpenRouterModeloAdaptador
     {
         string contenido = entrada.Contenido ?? string.Empty;
 
-        if (entrada.IDTipoEntradaContextoIA == TipoResultadoValidacionSalida)
+        if (entrada.IDTipoEntradaContextoIA == TipoEntradaContextoIAConstante.ResultadoValidacionSalida)
         {
             return contenido.StartsWith(PrefijoResultadoValidacionSalida, StringComparison.Ordinal)
                 ? contenido
                 : $"{PrefijoResultadoValidacionSalida}\n{contenido}";
         }
 
-        if (entrada.IDTipoEntradaContextoIA != TipoResultadoConsultaMensajesLineaAnterior
+        if (entrada.IDTipoEntradaContextoIA != TipoEntradaContextoIAConstante.ResultadoConsultaMensajesLineaAnterior
             || !entrada.IDCompactacionContextoIncorporada.HasValue)
         {
             return contenido;

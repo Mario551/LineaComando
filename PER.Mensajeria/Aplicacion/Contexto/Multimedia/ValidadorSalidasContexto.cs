@@ -1,14 +1,13 @@
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 using PER.Mensajeria.Aplicacion.Contexto.Salida.Estrategias;
 using PER.Mensajeria.Core.Multimedia;
+using PER.Mensajeria.Entidad.Catalogos;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Multimedia;
 
 /// <summary>Los mensajes válidos llevan la referencia del elemento, nunca la URL.</summary>
 public sealed class ValidadorSalidasContexto : IValidadorSalidasContexto
 {
-    public const string TipoEntradaResultadoComando = "resultado_comando";
-
     public const int LongitudMaximaPie = 1024;
 
     private const string TipoMensajeMultimedia =
@@ -167,7 +166,7 @@ public sealed class ValidadorSalidasContexto : IValidadorSalidasContexto
         Dictionary<string, ElementoEncontrado> indice = new(StringComparer.Ordinal);
 
         foreach (MetadataEntradaContextoIA entrada in entradasContexto
-                     .Where(entrada => entrada.IDTipoEntradaContextoIA == TipoEntradaResultadoComando)
+                     .Where(entrada => entrada.IDTipoEntradaContextoIA == TipoEntradaContextoIAConstante.ResultadoComando)
                      .OrderBy(entrada => entrada.Orden)
                      .ThenBy(entrada => entrada.ID))
         {

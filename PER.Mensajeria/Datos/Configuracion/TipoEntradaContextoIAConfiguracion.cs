@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using PER.Mensajeria.Entidad.Catalogos;
 using PER.Mensajeria.Entidad.DAO;
 
 namespace PER.Mensajeria.Datos.Configuracion;
@@ -23,36 +24,36 @@ public class TipoEntradaContextoIAConfiguracion : IEntityTypeConfiguration<DAOTi
         if (incluirDatos)
         {
             builder.HasData(
-                new DAOTipoEntradaContextoIA { ID = "mensaje_entrada", Descripcion = "Mensaje de entrada" },
-                new DAOTipoEntradaContextoIA { ID = "decision_comando", Descripcion = "Decision de comando" },
+                new DAOTipoEntradaContextoIA { ID = TipoEntradaContextoIAConstante.MensajeEntrada, Descripcion = "Mensaje de entrada" },
+                new DAOTipoEntradaContextoIA { ID = TipoEntradaContextoIAConstante.DecisionComando, Descripcion = "Decision de comando" },
                 new DAOTipoEntradaContextoIA
                 {
-                    ID = "decision_consulta_mensajes_linea_anterior",
+                    ID = TipoEntradaContextoIAConstante.DecisionConsultaMensajesLineaAnterior,
                     Descripcion = "Decision de consulta de mensajes de linea anterior"
                 },
-                new DAOTipoEntradaContextoIA { ID = "respuesta_final", Descripcion = "Respuesta final" },
-                new DAOTipoEntradaContextoIA { ID = "no_responder", Descripcion = "No responder" },
-                new DAOTipoEntradaContextoIA { ID = "error_intencion", Descripcion = "Error de intencion" },
-                new DAOTipoEntradaContextoIA { ID = "resultado_comando", Descripcion = "Resultado de comando" },
+                new DAOTipoEntradaContextoIA { ID = TipoEntradaContextoIAConstante.RespuestaFinal, Descripcion = "Respuesta final" },
+                new DAOTipoEntradaContextoIA { ID = TipoEntradaContextoIAConstante.NoResponder, Descripcion = "No responder" },
+                new DAOTipoEntradaContextoIA { ID = TipoEntradaContextoIAConstante.ErrorIntencion, Descripcion = "Error de intencion" },
+                new DAOTipoEntradaContextoIA { ID = TipoEntradaContextoIAConstante.ResultadoComando, Descripcion = "Resultado de comando" },
                 new DAOTipoEntradaContextoIA
                 {
-                    ID = "resultado_consulta_mensajes_linea_anterior",
+                    ID = TipoEntradaContextoIAConstante.ResultadoConsultaMensajesLineaAnterior,
                     Descripcion = "Resultado de consulta de mensajes de linea anterior"
                 },
-                new DAOTipoEntradaContextoIA { ID = "limite_ventana", Descripcion = "Limite de ventana" },
+                new DAOTipoEntradaContextoIA { ID = TipoEntradaContextoIAConstante.LimiteVentana, Descripcion = "Limite de ventana" },
                 new DAOTipoEntradaContextoIA
                 {
-                    ID = "resultado_validacion_salida",
+                    ID = TipoEntradaContextoIAConstante.ResultadoValidacionSalida,
                     Descripcion = "Resultado de validación de salida"
                 },
                 new DAOTipoEntradaContextoIA
                 {
-                    ID = "decision_ver_archivo",
+                    ID = TipoEntradaContextoIAConstante.DecisionVerArchivo,
                     Descripcion = "Decisión de ver archivo"
                 },
                 new DAOTipoEntradaContextoIA
                 {
-                    ID = "resultado_ver_archivo",
+                    ID = TipoEntradaContextoIAConstante.ResultadoVerArchivo,
                     Descripcion = "Resultado de ver archivo"
                 });
         }

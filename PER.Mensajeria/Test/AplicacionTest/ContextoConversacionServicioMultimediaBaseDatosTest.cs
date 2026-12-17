@@ -12,6 +12,7 @@ using PER.Mensajeria.Aplicacion.RegistrarMensajeSalida;
 using PER.Mensajeria.Core.Comandos;
 using PER.Mensajeria.Core.Multimedia;
 using PER.Mensajeria.Datos.Contexto;
+using PER.Mensajeria.Entidad.Catalogos;
 using PER.Mensajeria.Entidad.DAO;
 
 namespace AplicacionTest;
@@ -185,7 +186,7 @@ public class ContextoConversacionServicioMultimediaBaseDatosTest
                 IDMensaje = solicitud.IDMensaje,
                 IDProcesamientoInternoMensaje = solicitud.IDProcesamientoInternoMensaje,
                 IDRolContextoIA = "tool",
-                IDTipoEntradaContextoIA = ValidadorSalidasContexto.TipoEntradaResultadoComando,
+                IDTipoEntradaContextoIA = TipoEntradaContextoIAConstante.ResultadoComando,
                 Contenido = plan.ContenidoParaIA,
                 FechaEntrada = DateTime.Now
             },
@@ -442,7 +443,7 @@ public class ContextoConversacionServicioMultimediaBaseDatosTest
                     IDMensaje = solicitud.IDMensaje,
                     IDProcesamientoInternoMensaje = solicitud.IDProcesamientoInternoMensaje,
                     IDRolContextoIA = "tool",
-                    IDTipoEntradaContextoIA = ValidadorSalidasContexto.TipoEntradaResultadoComando,
+                    IDTipoEntradaContextoIA = TipoEntradaContextoIAConstante.ResultadoComando,
                     Contenido = plan.ContenidoParaIA,
                     ToolCallID = ejecucion.ToolCallID,
                     FechaEntrada = DateTime.Now

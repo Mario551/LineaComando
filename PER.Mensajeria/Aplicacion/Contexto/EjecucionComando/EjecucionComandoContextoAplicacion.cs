@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PER.Comandos.Tipos.Resultado;
 using PER.Mensajeria.Core.Comandos;
 using PER.Mensajeria.Datos.UnitOfWork;
+using PER.Mensajeria.Entidad.Catalogos;
 using PER.Mensajeria.Entidad.DAO;
 using PER.Mensajeria.Entidad.DTO;
 
@@ -10,9 +11,6 @@ namespace PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 
 public class EjecucionComandoContextoAplicacion : IEjecucionComandoContextoAplicacion
 {
-    private const string RolHerramienta = "tool";
-    private const string TipoMetadataEntradaResultadoComando = "resultado_comando";
-
     private readonly IUnitOfWorkFactory unitOfWorkFactory;
     private readonly IEjecutorComandoContextoServicio ejecutorComandoContextoServicio;
     private readonly IRegistrarContextoIAAplicacion registrarContextoIAAplicacion;
@@ -239,8 +237,8 @@ public class EjecucionComandoContextoAplicacion : IEjecucionComandoContextoAplic
                 IDLineaConversacion = solicitud.IDLineaConversacion,
                 IDMensaje = solicitud.IDMensaje,
                 IDProcesamientoInternoMensaje = solicitud.IDProcesamientoInternoMensaje,
-                IDRolContextoIA = RolHerramienta,
-                IDTipoEntradaContextoIA = TipoMetadataEntradaResultadoComando,
+                IDRolContextoIA = RolContextoIAConstante.Herramienta,
+                IDTipoEntradaContextoIA = TipoEntradaContextoIAConstante.ResultadoComando,
                 Contenido = contenido,
                 ToolCallID = ejecucion.ToolCallID,
                 FechaEntrada = DateTime.Now
