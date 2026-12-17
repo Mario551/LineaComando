@@ -3,6 +3,7 @@ using PER.Comandos.Tipos.Resultado;
 using PER.Mensajeria.Aplicacion.Contexto.EjecucionComando;
 using PER.Mensajeria.Core.Comandos;
 using PER.Mensajeria.Datos.UnitOfWork;
+using PER.Mensajeria.Entidad.Catalogos;
 using PER.Mensajeria.Entidad.DAO;
 
 namespace PER.Mensajeria.Aplicacion.Contexto;
@@ -96,7 +97,7 @@ public class RegistrarContextoIAAplicacion : IRegistrarContextoIAAplicacion
             }).ToListAsync(cancellationToken);
 
         List<long> idsEntradasResultado = entradas
-            .Where(entrada => entrada.IDTipoEntradaContextoIA == "resultado_comando")
+            .Where(entrada => entrada.IDTipoEntradaContextoIA == TipoEntradaContextoIAConstante.ResultadoComando)
             .Select(entrada => entrada.ID)
             .ToList();
         if (idsEntradasResultado.Count > 0)

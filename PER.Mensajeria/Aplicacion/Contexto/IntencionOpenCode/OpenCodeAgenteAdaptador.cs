@@ -6,15 +6,13 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PER.Mensajeria.Aplicacion.Archivos;
 using PER.Mensajeria.Aplicacion.Contexto.Multimedia;
 using PER.Mensajeria.Aplicacion.Contexto.Salida;
+using PER.Mensajeria.Entidad.Catalogos;
 using PER.Mensajeria.Entidad.DTO.IntencionOpenCode;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.IntencionOpenCode;
 
 public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
 {
-    private const string TipoResultadoValidacionSalida = "resultado_validacion_salida";
-    private const string TipoResultadoVerArchivo = "resultado_ver_archivo";
-    private const string TipoResultadoComando = "resultado_comando";
     private const string PrefijoResultadoValidacionSalida = "RESULTADO_VALIDACION_SALIDA";
     private const string ErrorRespuestaVacia = "La respuesta llegó vacía. Responde con una acción válida en JSON (responder, no_responder o una herramienta).";
     private const string MarcadorRespuestaVacia = "(respuesta vacía)";
@@ -355,7 +353,7 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
 
         foreach (MetadataEntradaContextoIA entrada in solicitud.MetadataEntradasContextoIA)
         {
-            if (entrada.IDTipoEntradaContextoIA != TipoResultadoVerArchivo
+            if (entrada.IDTipoEntradaContextoIA != TipoEntradaContextoIAConstante.ResultadoVerArchivo
                 || entrada.Archivo is not { Contenido.Length: > 0 } archivo)
             {
                 continue;
@@ -514,7 +512,7 @@ public sealed class OpenCodeAgenteAdaptador : IOpenCodeAgenteAdaptador
     {
         string contenido = entrada.Contenido ?? string.Empty;
 
-        if (entrada.IDTipoEntradaContextoIA != TipoResultadoValidacionSalida
+        if (entrada.IDTipoEntradaContextoIA != TipoEntradaContextoIAConstante.ResultadoValidacionSalida
             || contenido.StartsWith(
                 PrefijoResultadoValidacionSalida,
                 StringComparison.Ordinal))
