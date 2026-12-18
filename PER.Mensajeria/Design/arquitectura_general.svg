@@ -1,0 +1,523 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="3000"
+     height="1420"
+     viewBox="0 0 3000 1420"
+     role="img"
+     aria-labelledby="titulo-svg descripcion-svg">
+  <title id="titulo-svg">Arquitectura general de mensajería y contexto</title>
+  <desc id="descripcion-svg">Flujo conceptual desde un canal configurable de entrada, pasando por recepción, persistencia, cola interna, orquestador y contexto, hasta retornar el resultado por un canal configurable de salida. Incluye las piezas del contexto, la separación de referencias multimedia, la compactación proactiva por umbral, la validación de salida y el ciclo general de comandos prediseñados.</desc>
+
+  <defs>
+    <filter id="sombra" x="-10%" y="-10%" width="120%" height="135%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+
+    <marker id="flecha-azul" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/>
+    </marker>
+    <marker id="flecha-naranja" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/>
+    </marker>
+    <marker id="flecha-morada" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7e22ce"/>
+    </marker>
+    <marker id="flecha-ambar" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 z" fill="#d97706"/>
+    </marker>
+    <marker id="flecha-indigo" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/>
+    </marker>
+    <marker id="flecha-verde" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 z" fill="#059669"/>
+    </marker>
+  </defs>
+
+  <style>
+    text {
+      font-family: "DejaVu Sans", Arial, sans-serif;
+      fill: #172033;
+    }
+    .titulo {
+      font-size: 42px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+    .subtitulo {
+      font-size: 20px;
+      fill: #475569;
+    }
+    .textoIntercambiable {
+      font-size: 17px;
+      font-weight: 650;
+      fill: #0f766e;
+    }
+    .etiquetaTarjeta {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1.1px;
+    }
+    .tituloTarjeta {
+      font-size: 21px;
+      font-weight: 750;
+      fill: #0f172a;
+    }
+    .cuerpoTarjeta {
+      font-size: 15px;
+      fill: #334155;
+    }
+    .detalleTarjeta {
+      font-size: 13px;
+      font-weight: 650;
+      fill: #64748b;
+    }
+    .etiquetaFlecha {
+      font-size: 12px;
+      font-weight: 750;
+      fill: #334155;
+      paint-order: stroke;
+      stroke: #f1f5f9;
+      stroke-width: 6px;
+      stroke-linejoin: round;
+    }
+    .tituloPanel {
+      font-size: 26px;
+      font-weight: 750;
+      fill: #0f172a;
+    }
+    .entradaPanel {
+      font-size: 17px;
+      fill: #334155;
+    }
+    .tituloPieza {
+      font-size: 17px;
+      font-weight: 750;
+      fill: #0f172a;
+    }
+    .textoPieza {
+      font-size: 14px;
+      fill: #475569;
+    }
+    .tituloCiclo {
+      font-size: 16px;
+      font-weight: 750;
+      fill: #312e81;
+    }
+    .textoCiclo {
+      font-size: 14px;
+      font-weight: 700;
+      fill: #312e81;
+    }
+    .tituloIA {
+      font-size: 16px;
+      font-weight: 800;
+      fill: #5b21b6;
+    }
+    .textoIA {
+      font-size: 13px;
+      font-weight: 650;
+      fill: #6d28d9;
+    }
+    .textoSalidaCiclo {
+      font-size: 13px;
+      font-weight: 800;
+      fill: #047857;
+    }
+    .tituloValidacion {
+      font-size: 13px;
+      font-weight: 800;
+      fill: #065f46;
+    }
+    .textoValidacion {
+      font-size: 11.5px;
+      font-weight: 600;
+      fill: #047857;
+    }
+    .tarjeta {
+      stroke-width: 2.4;
+      rx: 16;
+      filter: url(#sombra);
+    }
+    .tarjetaExtremo {
+      fill: #f0fdfa;
+      stroke: #0f766e;
+    }
+    .tarjetaRecepcion {
+      fill: #eff6ff;
+      stroke: #2563eb;
+    }
+    .tarjetaPersistencia {
+      fill: #faf5ff;
+      stroke: #7e22ce;
+    }
+    .tarjetaCola {
+      fill: #fff7ed;
+      stroke: #ea580c;
+    }
+    .tarjetaOrquestador {
+      fill: #fffbeb;
+      stroke: #d97706;
+    }
+    .tarjetaContexto {
+      fill: #eef2ff;
+      stroke: #4f46e5;
+    }
+    .tarjetaSalida {
+      fill: #ecfdf5;
+      stroke: #059669;
+    }
+    .panel {
+      fill: #ffffff;
+      stroke-width: 2.4;
+      rx: 18;
+      filter: url(#sombra);
+    }
+    .panelOrquestador {
+      stroke: #d97706;
+    }
+    .panelContexto {
+      stroke: #4f46e5;
+    }
+    .piezaOrquestador {
+      fill: #fffbeb;
+      stroke: #f59e0b;
+      stroke-width: 1.6;
+      rx: 12;
+    }
+    .piezaContexto {
+      fill: #f8fafc;
+      stroke: #c7d2fe;
+      stroke-width: 1.6;
+      rx: 12;
+    }
+    .flujo {
+      fill: none;
+      stroke-width: 4;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    .flujoAzul {
+      stroke: #2563eb;
+      marker-end: url(#flecha-azul);
+    }
+    .flujoNaranja {
+      stroke: #ea580c;
+      marker-end: url(#flecha-naranja);
+    }
+    .flujoMorado {
+      stroke: #7e22ce;
+      marker-end: url(#flecha-morada);
+    }
+    .flujoAmbar {
+      stroke: #d97706;
+      marker-end: url(#flecha-ambar);
+    }
+    .flujoIndigo {
+      stroke: #4f46e5;
+      marker-end: url(#flecha-indigo);
+    }
+    .flujoVerde {
+      stroke: #059669;
+      marker-end: url(#flecha-verde);
+    }
+    .vinculoPanel {
+      fill: none;
+      stroke-width: 2.4;
+      stroke-dasharray: 7 7;
+    }
+  </style>
+
+  <rect width="3000" height="1420" fill="#f1f5f9"/>
+
+  <g id="encabezado">
+    <text x="70" y="65" class="titulo">Arquitectura general de mensajería y contexto</text>
+    <text x="70" y="103" class="subtitulo">Vista conceptual del flujo durable, contexto con separación multimedia, compactación proactiva y ejecución cíclica de comandos.</text>
+
+    <rect x="70" y="132" width="2860" height="72" rx="14" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1.8"/>
+    <text x="1500" y="176" class="textoIntercambiable" text-anchor="middle">Canal A ⇄ Canal B · Los extremos pueden intercambiar ubicación y rol según la integración; el núcleo conserva su dirección.</text>
+  </g>
+
+  <g id="flujo-general">
+    <g id="canal-a">
+      <rect x="70" y="250" width="250" height="250" class="tarjeta tarjetaExtremo"/>
+      <rect x="95" y="276" width="100" height="29" rx="14" fill="#ccfbf1"/>
+      <text x="145" y="296" class="etiquetaTarjeta" fill="#0f766e" text-anchor="middle">EXTREMO A</text>
+      <text x="95" y="343" class="tituloTarjeta">Canal</text>
+      <text x="95" y="370" class="tituloTarjeta">configurable</text>
+      <text x="95" y="410" class="cuerpoTarjeta">Entrada en esta vista</text>
+      <line x1="95" y1="432" x2="295" y2="432" stroke="#99f6e4" stroke-width="1.5"/>
+      <text x="95" y="460" class="detalleTarjeta">API · broker · interfaz</text>
+      <text x="95" y="481" class="detalleTarjeta">servicio · evento</text>
+    </g>
+
+    <g id="recepcion">
+      <rect x="375" y="250" width="300" height="250" class="tarjeta tarjetaRecepcion"/>
+      <rect x="400" y="276" width="112" height="29" rx="14" fill="#dbeafe"/>
+      <text x="456" y="296" class="etiquetaTarjeta" fill="#1d4ed8" text-anchor="middle">RECEPCIÓN</text>
+      <text x="400" y="343" class="tituloTarjeta">Cola o canal</text>
+      <text x="400" y="370" class="tituloTarjeta">de entrada</text>
+      <text x="400" y="408" class="cuerpoTarjeta">Recibe y desacopla</text>
+      <text x="400" y="430" class="cuerpoTarjeta">el sistema origen.</text>
+      <line x1="400" y1="452" x2="650" y2="452" stroke="#bfdbfe" stroke-width="1.5"/>
+      <text x="400" y="480" class="detalleTarjeta">Frontera de integración</text>
+    </g>
+
+    <g id="persistencia-entrada">
+      <rect x="730" y="250" width="290" height="250" class="tarjeta tarjetaPersistencia"/>
+      <rect x="755" y="276" width="126" height="29" rx="14" fill="#f3e8ff"/>
+      <text x="818" y="296" class="etiquetaTarjeta" fill="#7e22ce" text-anchor="middle">DURABILIDAD</text>
+      <text x="755" y="343" class="tituloTarjeta">Persistencia</text>
+      <text x="755" y="370" class="tituloTarjeta">de entrada</text>
+      <text x="755" y="408" class="cuerpoTarjeta">Conserva mensaje,</text>
+      <text x="755" y="430" class="cuerpoTarjeta">conversación y estado.</text>
+      <line x1="755" y1="452" x2="995" y2="452" stroke="#e9d5ff" stroke-width="1.5"/>
+      <text x="755" y="480" class="detalleTarjeta">Trabajo recuperable</text>
+    </g>
+
+    <g id="cola-interna">
+      <rect x="1075" y="250" width="290" height="250" class="tarjeta tarjetaCola"/>
+      <rect x="1100" y="276" width="113" height="29" rx="14" fill="#ffedd5"/>
+      <text x="1156" y="296" class="etiquetaTarjeta" fill="#c2410c" text-anchor="middle">DESPACHO</text>
+      <text x="1100" y="343" class="tituloTarjeta">Cola interna</text>
+      <text x="1100" y="370" class="tituloTarjeta">de trabajo</text>
+      <text x="1100" y="408" class="cuerpoTarjeta">Publica trabajo ya</text>
+      <text x="1100" y="430" class="cuerpoTarjeta">registrado y recuperable.</text>
+      <line x1="1100" y1="452" x2="1340" y2="452" stroke="#fed7aa" stroke-width="1.5"/>
+      <text x="1100" y="480" class="detalleTarjeta">Pendientes de procesar</text>
+    </g>
+
+    <g id="orquestador">
+      <rect x="1420" y="250" width="330" height="250" class="tarjeta tarjetaOrquestador"/>
+      <rect x="1445" y="276" width="141" height="29" rx="14" fill="#fef3c7"/>
+      <text x="1516" y="296" class="etiquetaTarjeta" fill="#b45309" text-anchor="middle">COORDINACIÓN</text>
+      <text x="1445" y="343" class="tituloTarjeta">Orquestador</text>
+      <text x="1445" y="370" class="tituloTarjeta">de contexto</text>
+      <text x="1445" y="408" class="cuerpoTarjeta">Organiza el trabajo</text>
+      <text x="1445" y="430" class="cuerpoTarjeta">por conversación.</text>
+      <line x1="1445" y1="452" x2="1725" y2="452" stroke="#fde68a" stroke-width="1.5"/>
+      <text x="1445" y="480" class="detalleTarjeta">Responsabilidad ampliada ↓</text>
+    </g>
+
+    <g id="contexto">
+      <rect x="1805" y="250" width="340" height="250" class="tarjeta tarjetaContexto"/>
+      <rect x="1830" y="276" width="102" height="29" rx="14" fill="#e0e7ff"/>
+      <text x="1881" y="296" class="etiquetaTarjeta" fill="#4338ca" text-anchor="middle">CONTEXTO</text>
+      <text x="1830" y="343" class="tituloTarjeta">Estado de trabajo</text>
+      <text x="1830" y="370" class="tituloTarjeta">de la conversación</text>
+      <text x="1830" y="408" class="cuerpoTarjeta">Se construye o</text>
+      <text x="1830" y="430" class="cuerpoTarjeta">reconstituye para decidir.</text>
+      <line x1="1830" y1="452" x2="2120" y2="452" stroke="#c7d2fe" stroke-width="1.5"/>
+      <text x="1830" y="480" class="detalleTarjeta">Definición y piezas ↓</text>
+    </g>
+
+    <g id="salida-durable">
+      <rect x="2200" y="250" width="360" height="250" class="tarjeta tarjetaSalida"/>
+      <rect x="2225" y="276" width="113" height="29" rx="14" fill="#d1fae5"/>
+      <text x="2282" y="296" class="etiquetaTarjeta" fill="#047857" text-anchor="middle">RESULTADO</text>
+      <text x="2225" y="343" class="tituloTarjeta">Persistencia y</text>
+      <text x="2225" y="370" class="tituloTarjeta">cola de salida</text>
+      <text x="2225" y="408" class="cuerpoTarjeta">Conserva y publica</text>
+      <text x="2225" y="430" class="cuerpoTarjeta">el resultado para entrega.</text>
+      <line x1="2225" y1="452" x2="2535" y2="452" stroke="#a7f3d0" stroke-width="1.5"/>
+      <text x="2225" y="480" class="detalleTarjeta">Respuesta · sin respuesta · error</text>
+    </g>
+
+    <g id="canal-b">
+      <rect x="2615" y="250" width="315" height="250" class="tarjeta tarjetaExtremo"/>
+      <rect x="2640" y="276" width="100" height="29" rx="14" fill="#ccfbf1"/>
+      <text x="2690" y="296" class="etiquetaTarjeta" fill="#0f766e" text-anchor="middle">EXTREMO B</text>
+      <text x="2640" y="343" class="tituloTarjeta">Canal</text>
+      <text x="2640" y="370" class="tituloTarjeta">configurable</text>
+      <text x="2640" y="410" class="cuerpoTarjeta">Salida en esta vista</text>
+      <line x1="2640" y1="432" x2="2905" y2="432" stroke="#99f6e4" stroke-width="1.5"/>
+      <text x="2640" y="460" class="detalleTarjeta">API · broker · interfaz</text>
+      <text x="2640" y="481" class="detalleTarjeta">servicio · evento</text>
+    </g>
+
+    <path d="M320 375 H365" class="flujo flujoAzul"/>
+    <text x="343" y="354" class="etiquetaFlecha" text-anchor="middle">mensaje</text>
+
+    <path d="M675 375 H720" class="flujo flujoMorado"/>
+    <text x="698" y="354" class="etiquetaFlecha" text-anchor="middle">registrar</text>
+
+    <path d="M1020 375 H1065" class="flujo flujoNaranja"/>
+    <text x="1043" y="354" class="etiquetaFlecha" text-anchor="middle">publicar</text>
+
+    <path d="M1365 375 H1410" class="flujo flujoAmbar"/>
+    <text x="1388" y="354" class="etiquetaFlecha" text-anchor="middle">entregar</text>
+
+    <path d="M1750 375 H1795" class="flujo flujoIndigo"/>
+    <text x="1773" y="354" class="etiquetaFlecha" text-anchor="middle">resolver</text>
+
+    <path d="M2145 375 H2190" class="flujo flujoVerde"/>
+    <text x="2168" y="354" class="etiquetaFlecha" text-anchor="middle">resultado</text>
+
+    <path d="M2560 375 H2605" class="flujo flujoVerde"/>
+    <text x="2583" y="354" class="etiquetaFlecha" text-anchor="middle">enviar</text>
+  </g>
+
+  <path d="M1585 500 V548 H535 V580" class="vinculoPanel" stroke="#d97706"/>
+  <path d="M1975 500 V548 H1995 V580" class="vinculoPanel" stroke="#4f46e5"/>
+
+  <g id="responsabilidad-orquestador">
+    <rect x="70" y="580" width="930" height="800" class="panel panelOrquestador"/>
+    <rect x="70" y="580" width="12" height="800" rx="6" fill="#d97706"/>
+    <text x="110" y="630" class="etiquetaTarjeta" fill="#b45309">QUÉ HACE</text>
+    <text x="110" y="671" class="tituloPanel">Responsabilidad del orquestador</text>
+
+    <rect x="100" y="704" width="870" height="92" rx="12" fill="#fffbeb" stroke="#fde68a" stroke-width="1.5"/>
+    <text x="125" y="739" class="entradaPanel">Organiza los mensajes por conversación, recupera trabajo pendiente y entrega</text>
+    <text x="125" y="766" class="entradaPanel">al contexto un lote coherente, manteniendo el orden de cada conversación.</text>
+
+    <g id="responsabilidad-recuperable">
+      <rect x="100" y="828" width="410" height="150" class="piezaOrquestador"/>
+      <circle cx="137" cy="866" r="19" fill="#f59e0b"/>
+      <text x="137" y="872" font-size="15" font-weight="800" fill="#ffffff" text-anchor="middle">1</text>
+      <text x="170" y="870" class="tituloPieza">Trabajo recuperable</text>
+      <text x="125" y="909" class="textoPieza">Retoma procesamientos persistidos</text>
+      <text x="125" y="931" class="textoPieza">que siguen pendientes.</text>
+    </g>
+
+    <g id="responsabilidad-orden">
+      <rect x="540" y="828" width="430" height="150" class="piezaOrquestador"/>
+      <circle cx="577" cy="866" r="19" fill="#f59e0b"/>
+      <text x="577" y="872" font-size="15" font-weight="800" fill="#ffffff" text-anchor="middle">2</text>
+      <text x="610" y="870" class="tituloPieza">Orden por conversación</text>
+      <text x="565" y="909" class="textoPieza">Mantiene juntos y ordenados los</text>
+      <text x="565" y="931" class="textoPieza">mensajes de una misma conversación.</text>
+    </g>
+
+    <g id="responsabilidad-entrega">
+      <rect x="100" y="1008" width="410" height="150" class="piezaOrquestador"/>
+      <circle cx="137" cy="1046" r="19" fill="#f59e0b"/>
+      <text x="137" y="1052" font-size="15" font-weight="800" fill="#ffffff" text-anchor="middle">3</text>
+      <text x="170" y="1050" class="tituloPieza">Solicitud coherente</text>
+      <text x="125" y="1089" class="textoPieza">Entrega la entrada y sus referencias</text>
+      <text x="125" y="1111" class="textoPieza">para construir o recuperar el contexto.</text>
+    </g>
+
+    <g id="responsabilidad-resultado">
+      <rect x="540" y="1008" width="430" height="150" class="piezaOrquestador"/>
+      <circle cx="577" cy="1046" r="19" fill="#f59e0b"/>
+      <text x="577" y="1052" font-size="15" font-weight="800" fill="#ffffff" text-anchor="middle">4</text>
+      <text x="610" y="1050" class="tituloPieza">Ruta del resultado</text>
+      <text x="565" y="1085" class="textoPieza">Encamina la resolución a la salida durable</text>
+      <text x="565" y="1106" class="textoPieza">o renueva la línea tras una compactación</text>
+      <text x="565" y="1127" class="textoPieza">(con límite de renovaciones ante error).</text>
+    </g>
+
+    <rect x="100" y="1190" width="870" height="140" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="125" y="1231" class="tituloPieza">Límite de responsabilidad</text>
+    <text x="125" y="1264" class="entradaPanel">El orquestador coordina el flujo y las renovaciones controladas.</text>
+    <text x="125" y="1291" class="entradaPanel">El contexto gestiona el significado, los comandos y la multimedia.</text>
+  </g>
+
+  <g id="definicion-contexto">
+    <rect x="1060" y="580" width="1870" height="800" class="panel panelContexto"/>
+    <rect x="1060" y="580" width="12" height="800" rx="6" fill="#4f46e5"/>
+    <text x="1100" y="630" class="etiquetaTarjeta" fill="#4338ca">QUÉ ES Y QUÉ CONTIENE</text>
+    <text x="1100" y="671" class="tituloPanel">Contexto de conversación</text>
+
+    <rect x="1090" y="704" width="1810" height="92" rx="12" fill="#eef2ff" stroke="#c7d2fe" stroke-width="1.5"/>
+    <text x="1115" y="739" class="entradaPanel">Estado de trabajo que reúne la información segura para comprender la entrada y mantener continuidad;</text>
+    <text x="1115" y="766" class="entradaPanel">separa la vista visible a la IA de las referencias internas, gestiona la ventana y valida cada salida.</text>
+
+    <g id="pieza-solicitud">
+      <rect x="1090" y="824" width="570" height="140" class="piezaContexto"/>
+      <rect x="1112" y="844" width="8" height="100" rx="4" fill="#2563eb"/>
+      <text x="1140" y="867" class="tituloPieza">Solicitud o lote actual</text>
+      <text x="1140" y="896" class="textoPieza">Mensajes, contenido, tipo, archivos</text>
+      <text x="1140" y="917" class="textoPieza">y fecha que deben procesarse</text>
+      <text x="1140" y="938" class="textoPieza">como unidad de conversación.</text>
+    </g>
+
+    <g id="pieza-identidad">
+      <rect x="1690" y="824" width="570" height="140" class="piezaContexto"/>
+      <rect x="1712" y="844" width="8" height="100" rx="4" fill="#0f766e"/>
+      <text x="1740" y="867" class="tituloPieza">Identidad y continuidad</text>
+      <text x="1740" y="896" class="textoPieza">Conversación, línea vigente, canal,</text>
+      <text x="1740" y="917" class="textoPieza">cuenta y participantes asociados</text>
+      <text x="1740" y="938" class="textoPieza">para aislar y retomar el hilo.</text>
+    </g>
+
+    <g id="pieza-historial">
+      <rect x="2290" y="824" width="570" height="140" class="piezaContexto"/>
+      <rect x="2312" y="844" width="8" height="100" rx="4" fill="#4f46e5"/>
+      <text x="2340" y="867" class="tituloPieza">Historial y referencias separadas</text>
+      <text x="2340" y="896" class="textoPieza">Registro ordenado de texto visible a la IA;</text>
+      <text x="2340" y="917" class="textoPieza">las claves y referencias multimedia viven</text>
+      <text x="2340" y="938" class="textoPieza">en una tabla separada nunca expuesta al modelo.</text>
+    </g>
+
+    <g id="pieza-compactacion">
+      <rect x="1090" y="988" width="570" height="140" class="piezaContexto"/>
+      <rect x="1112" y="1008" width="8" height="100" rx="4" fill="#7c3aed"/>
+      <text x="1140" y="1031" class="tituloPieza">Memoria compactada y umbral</text>
+      <text x="1140" y="1060" class="textoPieza">Resumen histórico no autoritativo (nunca rol</text>
+      <text x="1140" y="1081" class="textoPieza">sistema) activado al alcanzar el umbral (80%),</text>
+      <text x="1140" y="1102" class="textoPieza">excluyendo razonamiento interno del modelo.</text>
+    </g>
+
+    <g id="pieza-comandos">
+      <rect x="1690" y="988" width="570" height="140" class="piezaContexto"/>
+      <rect x="1712" y="1008" width="8" height="100" rx="4" fill="#c2410c"/>
+      <text x="1740" y="1031" class="tituloPieza">Comandos prediseñados</text>
+      <text x="1740" y="1060" class="textoPieza">Catálogo autorizado con contrato tipado único</text>
+      <text x="1740" y="1081" class="textoPieza">y estrategias que separan vista limpia para la IA</text>
+      <text x="1740" y="1102" class="textoPieza">de referencias multimedia privadas.</text>
+    </g>
+
+    <g id="pieza-estado">
+      <rect x="2290" y="988" width="570" height="140" class="piezaContexto"/>
+      <rect x="2312" y="1008" width="8" height="100" rx="4" fill="#059669"/>
+      <text x="2340" y="1031" class="tituloPieza">Estado del ciclo y salida</text>
+      <text x="2340" y="1060" class="textoPieza">Iteración vigente y resultados intermedios</text>
+      <text x="2340" y="1081" class="textoPieza">saneados; la salida multimedia se valida solo</text>
+      <text x="2340" y="1102" class="textoPieza">contra referencias persistidas (sin JSON libre).</text>
+    </g>
+
+    <g id="ciclo-comandos">
+      <rect x="1090" y="1140" width="1810" height="205" rx="14" fill="#f5f3ff" stroke="#a5b4fc" stroke-width="1.8"/>
+      <text x="1115" y="1172" class="tituloCiclo">IA y ciclo general de comandos</text>
+
+      <rect x="1115" y="1208" width="255" height="76" rx="12" fill="#ffffff" stroke="#818cf8" stroke-width="1.7"/>
+      <text x="1242" y="1236" class="textoCiclo" text-anchor="middle">Contexto vigente</text>
+      <text x="1242" y="1259" class="textoPieza" text-anchor="middle">vista limpia · umbral 80%</text>
+
+      <rect x="1445" y="1201" width="375" height="90" rx="14" fill="#ede9fe" stroke="#7c3aed" stroke-width="2.5"/>
+      <text x="1632" y="1230" class="tituloIA" text-anchor="middle">IA · cerebro de decisión</text>
+      <text x="1632" y="1254" class="textoIA" text-anchor="middle">Compacta si llega al umbral, elige</text>
+      <text x="1632" y="1273" class="textoIA" text-anchor="middle">un comando o propone el cierre</text>
+
+      <rect x="1925" y="1208" width="305" height="76" rx="12" fill="#fff7ed" stroke="#c2410c" stroke-width="1.7"/>
+      <text x="2077" y="1236" class="textoCiclo" text-anchor="middle">Ejecutar comando</text>
+      <text x="2077" y="1259" class="textoPieza" text-anchor="middle">contrato tipado y autorizado</text>
+
+      <rect x="2340" y="1208" width="340" height="76" rx="12" fill="#ecfdf5" stroke="#059669" stroke-width="1.7"/>
+      <text x="2510" y="1236" class="textoCiclo" text-anchor="middle">Incorporar resultado</text>
+      <text x="2510" y="1259" class="textoPieza" text-anchor="middle">vista limpia · refs. separadas</text>
+
+      <path d="M1370 1246 H1436" class="flujo flujoIndigo"/>
+      <path d="M1820 1246 H1916" class="flujo flujoNaranja"/>
+      <text x="1868" y="1228" class="etiquetaFlecha" text-anchor="middle">comando</text>
+      <path d="M2230 1246 H2330" class="flujo flujoVerde"/>
+
+      <path d="M2510 1284 V1324 H1632 V1300" class="flujo flujoIndigo"/>
+      <text x="2071" y="1319" class="etiquetaFlecha" text-anchor="middle">resultado saneado incorporado · la IA vuelve a decidir</text>
+
+      <path d="M1632 1201 V1174 H2248" class="flujo flujoVerde"/>
+      <text x="1940" y="1167" class="etiquetaFlecha" text-anchor="middle">la IA propone respuesta final</text>
+
+      <rect x="2258" y="1152" width="282" height="44" rx="12" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6"/>
+      <text x="2399" y="1170" class="tituloValidacion" text-anchor="middle">Validar salida</text>
+      <text x="2399" y="1187" class="textoValidacion" text-anchor="middle">refs. persistidas · reintenta si falla</text>
+
+      <path d="M2540 1174 H2638" class="flujo flujoVerde"/>
+      <text x="2589" y="1166" class="etiquetaFlecha" text-anchor="middle">válida</text>
+
+      <rect x="2648" y="1152" width="227" height="44" rx="22" fill="#d1fae5" stroke="#34d399" stroke-width="1.5"/>
+      <text x="2762" y="1179" class="textoSalidaCiclo" text-anchor="middle">RESPUESTA FINAL</text>
+    </g>
+  </g>
+
+</svg>

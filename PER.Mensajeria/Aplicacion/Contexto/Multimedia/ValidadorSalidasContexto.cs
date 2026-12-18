@@ -5,7 +5,6 @@ using PER.Mensajeria.Entidad.Catalogos;
 
 namespace PER.Mensajeria.Aplicacion.Contexto.Multimedia;
 
-/// <summary>Los mensajes válidos llevan la referencia del elemento, nunca la URL.</summary>
 public sealed class ValidadorSalidasContexto : IValidadorSalidasContexto
 {
     public const int LongitudMaximaPie = 1024;

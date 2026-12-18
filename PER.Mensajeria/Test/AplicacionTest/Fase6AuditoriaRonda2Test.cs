@@ -37,6 +37,7 @@ public class Fase6AuditoriaRonda2Test
             Contenido = "resumen previo",
             FechaCreacion = new DateTime(2026, 7, 15, 10, 0, 0)
         };
+
         MetadataEntradaContextoIA entradaTurnoActual = new()
         {
             ID = 1,
@@ -50,6 +51,7 @@ public class Fase6AuditoriaRonda2Test
             FechaEntrada = fechaTurno,
             FechaCreacion = fechaTurno
         };
+
         ResultadoIntencionContexto decision = ResultadoIntencionContexto.LimiteVentanaAlcanzado(
             CrearInformacionTecnica(),
             JsonSerializer.Serialize(new
@@ -58,6 +60,7 @@ public class Fase6AuditoriaRonda2Test
                 error = "context_length_exceeded"
             }),
             DeteccionLimiteVentanaContextoTipo.RechazoProveedor);
+
         IntencionContextoLimiteVentanaFake intencion = new(decision);
         ContextoConversacionServicio servicio = new(
             Array.Empty<IFiltroContextoConversacion>(),
@@ -69,6 +72,7 @@ public class Fase6AuditoriaRonda2Test
             RenderizadorMensajeContextoPrueba.Crear(),
             new CompactacionContextoConversacionInicialFake(compactacionInicial),
             new ConfiguracionContextoConversacion { MaximoIteraciones = 5 });
+
         SolicitudContextoConversacion solicitud = new()
         {
             IDProcesamientoInternoMensaje = 1,
@@ -101,6 +105,7 @@ public class Fase6AuditoriaRonda2Test
         await using BaseDatosPrueba baseDatos = await BaseDatosPrueba.CrearAsync(motor);
         (DAOMensaje _, DAOProcesamientoInternoMensaje procesamiento) =
             await baseDatos.CrearMensajeEntradaPendienteAsync();
+
         ResultadoCompactacionIntencionContexto compactacion =
             ResultadoCompactacionIntencionContexto.Exito(
                 "snapshot",
@@ -111,9 +116,10 @@ public class Fase6AuditoriaRonda2Test
                     Adaptador = "fake",
                     AccionDecidida = "Compactar"
                 });
-        FakeContextoConversacionServicio contextoConversacion =
-            FakeContextoConversacionServicio.LimiteVentana(compactacion);
+
+        FakeContextoConversacionServicio contextoConversacion = FakeContextoConversacionServicio.LimiteVentana(compactacion);
         RegistroLoggerPrueba registroLogger = new();
+
         IOrquestarMensajeContextoAplicacion aplicacion = CrearAplicacion(
             baseDatos,
             contextoConversacion,
@@ -153,9 +159,11 @@ public class Fase6AuditoriaRonda2Test
     {
         DTOOpenCodeError errorOpenCode = JsonSerializer.Deserialize<DTOOpenCodeError>(
             """{"error":"context_length_exceeded"}""")!;
+
         OpenCodeAgenteAdaptador adaptador = new(
             new ConfiguracionIntencionOpenCode(PromptAgentePrueba, "mensajeria-contexto"),
             LectorMensajesSalientesPrueba.Crear());
+
         ResultadoOpenCodeCliente<DTOOpenCodeRespuestaMensaje> resultadoCliente =
             ResultadoOpenCodeCliente<DTOOpenCodeRespuestaMensaje>.Fallo(
                 HttpStatusCode.BadRequest,

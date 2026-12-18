@@ -1,0 +1,1219 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="4320" height="7240" viewBox="0 0 4320 7240">
+
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+    <marker id="arrowInput" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+    <marker id="arrowQueue" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/></marker>
+    <marker id="arrowPurple" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L10,5 L0,10 z" fill="#7e22ce"/></marker>
+    <marker id="arrowGreen" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L10,5 L0,10 z" fill="#059669"/></marker>
+    <marker id="arrowRed" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+  </defs>
+  <style>
+    text { font-family: "DejaVu Sans", Arial, sans-serif; fill: #172033; }
+    .title { font-size: 30px; font-weight: 700; }
+    .subtitle { font-size: 17px; fill: #475569; }
+    .section { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; rx: 8; }
+    .sectionTitle { font-size: 23px; font-weight: 700; fill: #0f172a; }
+    .sectionSubtitle { font-size: 16px; fill: #64748b; }
+    .heading { font-size: 18px; font-weight: 700; }
+    .body { font-size: 15px; fill: #334155; }
+    .edgeLabel { font-size: 14px; font-weight: 700; fill: #334155; paint-order: stroke; stroke: #f8fafc; stroke-width: 5px; stroke-linejoin: round; }
+    .box, .boxApp, .boxPersist, .boxQueue, .boxWorker, .boxContext, .boxAI, .boxCommand, .boxInput, .boxOutput, .boxBoundary, .boxOutputBoundary, .boxError, .boxMuted, .boxDisconnected, .boxInset, .boxLoop, .boxWarning { stroke-width: 2.4; rx: 7; }
+    .box { fill: #f8fafc; stroke: #475569; }
+    .boxApp { fill: #f8fafc; stroke: #475569; }
+    .boxPersist { fill: #faf5ff; stroke: #7e22ce; }
+    .boxQueue { fill: #fff7ed; stroke: #ea580c; }
+    .boxWorker { fill: #fffbeb; stroke: #d97706; }
+    .boxContext { fill: #eef2ff; stroke: #4f46e5; }
+    .boxAI { fill: #f5f3ff; stroke: #7c3aed; }
+    .boxCommand { fill: #fff7ed; stroke: #c2410c; }
+    .boxInput { fill: #eff6ff; stroke: #2563eb; stroke-width: 4; }
+    .boxOutput { fill: #ecfdf5; stroke: #059669; }
+    .boxBoundary { fill: #f0fdfa; stroke: #0f766e; }
+    .boxOutputBoundary { fill: #dcfce7; stroke: #059669; stroke-width: 4; }
+    .boxError { fill: #fef2f2; stroke: #dc2626; }
+    .boxMuted { fill: #f1f5f9; stroke: #64748b; stroke-dasharray: 8 6; }
+    .boxDisconnected { fill: #f8fafc; stroke: #64748b; stroke-dasharray: 10 7; }
+    .boxInset { fill: #f8fafc; stroke: #94a3b8; stroke-dasharray: 5 4; }
+    .boxLoop { fill: #ecfeff; stroke: #0891b2; }
+    .boxWarning { fill: #fffbeb; stroke: #ca8a04; }
+    .decision { fill: #ffffff; stroke: #334155; stroke-width: 2.8; }
+    .footer { fill: #e2e8f0; stroke: #94a3b8; stroke-width: 2; rx: 7; }
+    .flow, .flowInput, .flowQueue, .flowPurple, .flowAI, .flowCommand, .flowOutput, .flowError, .flowMuted, .flowReturn, .flowLoop { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+    .flow { stroke: #334155; marker-end: url(#arrow); }
+    .flowInput { stroke: #2563eb; stroke-width: 5; marker-end: url(#arrowInput); }
+    .flowQueue { stroke: #ea580c; marker-end: url(#arrowQueue); }
+    .flowPurple, .flowAI { stroke: #7e22ce; marker-end: url(#arrowPurple); }
+    .flowCommand { stroke: #c2410c; marker-end: url(#arrowQueue); }
+    .flowOutput { stroke: #059669; stroke-width: 5; marker-end: url(#arrowGreen); }
+    .flowError { stroke: #dc2626; marker-end: url(#arrowRed); }
+    .flowMuted, .flowReturn { stroke: #64748b; stroke-dasharray: 9 7; marker-end: url(#arrow); }
+    .flowLoop { stroke: #0891b2; marker-end: url(#arrowInput); }
+    .classPanel { fill: #f8fafc; stroke: #94a3b8; stroke-width: 2; rx: 8; }
+    .classCard { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; rx: 6; }
+    .classCode { font-size: 16px; font-weight: 800; fill: #ffffff; }
+    .codeBadge { fill: #0f172a; stroke: #ffffff; stroke-width: 1.5; }
+    .className { font-size: 17px; font-weight: 700; }
+    .classDetail { font-size: 14px; fill: #475569; }
+  </style>
+
+  <rect width="4320" height="7240" fill="#f1f5f9"/>
+  <text x="40" y="45" class="title">flujo_orquestador_contexto_clases</text>
+  <text x="40" y="75" class="subtitle">Flujo vigente completo (post-S4) con contratos unificados, Strategy multimedia, tabla hija 0009, seguridad LLM y umbral preventivo al 80%.</text>
+  <g id="flujo-principal">
+<g id="seccion-entrada">
+  <rect x="40" y="110" width="2920" height="650" class="section"/>
+  <text x="70" y="148" class="sectionTitle">1. Comunicación externa, entrada y recuperación</text>
+  <text x="70" y="174" class="sectionSubtitle">El ciclo de entrada espera sin bloquear la salida; MensajeServicio persiste antes de publicar en la cola interna.</text>
+</g>
+<g id="entrada-mensaje" data-node="entrada-mensaje">
+  <rect x="80" y="190" width="360" height="150" class="boxInput"/>
+<text x="100" y="222" class="heading" text-anchor="start">ENTRADA EXTERNA</text>
+<text x="100" y="249" class="body" text-anchor="start">IRecepcionMensajeriaAPI</text>
+<text x="100" y="272" class="body" text-anchor="start">EsperarMensajeEntranteAsync</text>
+<text x="100" y="295" class="body" text-anchor="start">espera asíncrona cancelable</text>
+<text x="100" y="318" class="body" text-anchor="start">Infobip o implementación personalizada</text>
+</g>
+<g id="worker-comunicacion-entrada" data-node="worker-comunicacion-entrada">
+  <rect x="510" y="190" width="380" height="150" class="boxWorker"/>
+<text x="530" y="222" class="heading" text-anchor="start">MensajeriaWorker</text>
+<text x="530" y="249" class="body" text-anchor="start">ciclo EjecutarEntradaAsync</text>
+<text x="530" y="272" class="body" text-anchor="start">conserva el DTO hasta registrar</text>
+<text x="530" y="295" class="body" text-anchor="start">independiente del ciclo salida</text>
+<text x="530" y="318" class="body" text-anchor="start">reintenta errores de iteración</text>
+</g>
+<g id="mensaje-servicio" data-node="mensaje-servicio">
+  <rect x="960" y="190" width="400" height="150" class="boxInput"/>
+<text x="980" y="222" class="heading" text-anchor="start">IMensajeServicio.RecibirAsync</text>
+<text x="980" y="249" class="body" text-anchor="start">MensajeServicio singleton</text>
+<text x="980" y="272" class="body" text-anchor="start">crea AsyncServiceScope corto</text>
+<text x="980" y="295" class="body" text-anchor="start">no conserva DbContext</text>
+<text x="980" y="318" class="body" text-anchor="start">retorna resultado de registro</text>
+</g>
+<g id="registrar-entrada" data-node="registrar-entrada">
+  <rect x="1430" y="180" width="470" height="170" class="boxApp"/>
+<text x="1450" y="212" class="heading" text-anchor="start">RegistrarMensajeEntranteAplicacion</text>
+<text x="1450" y="239" class="body" text-anchor="start">cuenta + duplicado</text>
+<text x="1450" y="262" class="body" text-anchor="start">participante + conversación + línea</text>
+<text x="1450" y="285" class="body" text-anchor="start">mensaje + archivos</text>
+<text x="1450" y="308" class="body" text-anchor="start">procesamiento pendiente</text>
+<text x="1450" y="331" class="body" text-anchor="start">SaveChanges + COMMIT</text>
+</g>
+<g id="transaccion-entrada" data-node="transaccion-entrada">
+  <rect x="1980" y="190" width="410" height="150" class="boxPersist"/>
+<text x="2000" y="222" class="heading" text-anchor="start">Persistencia confirmada</text>
+<text x="2000" y="249" class="body" text-anchor="start">DAOMensaje: entrada</text>
+<text x="2000" y="272" class="body" text-anchor="start">DAOProcesamiento: pendiente</text>
+<text x="2000" y="295" class="body" text-anchor="start">actividad línea/conversación</text>
+<text x="2000" y="318" class="body" text-anchor="start">COMMIT antes de publicar</text>
+</g>
+<g id="entrada-duplicada" data-node="entrada-duplicada">
+  <rect x="960" y="410" width="400" height="110" class="boxMuted"/>
+<text x="980" y="442" class="heading" text-anchor="start">Registrado = false</text>
+<text x="980" y="469" class="body" text-anchor="start">duplicado: no publicar</text>
+<text x="980" y="492" class="body" text-anchor="start">el worker espera otra entrada</text>
+</g>
+<g id="inicio-worker" data-node="inicio-worker">
+  <rect x="80" y="560" width="360" height="110" class="boxWorker"/>
+<text x="100" y="592" class="heading" text-anchor="start">Inicio OrquestadorWorker</text>
+<text x="100" y="619" class="body" text-anchor="start">carga procesamientos pendientes</text>
+<text x="100" y="642" class="body" text-anchor="start">reintento cada 5 segundos</text>
+</g>
+<g id="cargar-pendientes" data-node="cargar-pendientes">
+  <rect x="510" y="560" width="450" height="110" class="boxApp"/>
+<text x="530" y="592" class="heading" text-anchor="start">CargarEventosPendientes</text>
+<text x="530" y="619" class="body" text-anchor="start">orquestar_contexto</text>
+<text x="530" y="642" class="body" text-anchor="start">pendiente o en_proceso</text>
+</g>
+<g id="consulta-pendientes" data-node="consulta-pendientes">
+  <rect x="1060" y="550" width="500" height="130" class="boxPersist"/>
+<text x="1080" y="582" class="heading" text-anchor="start">Consulta sin rastreo</text>
+<text x="1080" y="609" class="body" text-anchor="start">procesamiento + mensaje + línea</text>
+<text x="1080" y="632" class="body" text-anchor="start">orden FechaCreacion, ID</text>
+<text x="1080" y="655" class="body" text-anchor="start">reconstruye IDs</text>
+</g>
+<g id="publicar-rehidratado" data-node="publicar-rehidratado">
+  <rect x="1660" y="560" width="430" height="110" class="boxWorker"/>
+<text x="1680" y="592" class="heading" text-anchor="start">Convertir y rehidratar</text>
+<text x="1680" y="619" class="body" text-anchor="start">EventoMensajeriaEntrada</text>
+<text x="1680" y="642" class="body" text-anchor="start">PublicarRehidratado</text>
+</g>
+<g id="cola-eventos" data-node="cola-eventos">
+  <rect x="2470" y="170" width="430" height="510" class="boxQueue"/>
+<text x="2490" y="202" class="heading" text-anchor="start">Cola de entrada</text>
+<text x="2490" y="229" class="body" text-anchor="start">IColaEventosMensajeriaEntradaServicio</text>
+<text x="2490" y="252" class="body" text-anchor="start">singleton en memoria</text>
+<text x="2490" y="275" class="body" text-anchor="start">live FIFO + prioridad rehidratada</text>
+<text x="2490" y="298" class="body" text-anchor="start">deduplica por procesamiento</text>
+<text x="2490" y="321" class="body" text-anchor="start">SemaphoreSlim + cancelación</text>
+</g>
+<path id="entrada-worker" data-edge="entrada-worker" d="M440 265 H510" class="flowInput"/>
+<text x="475" y="248" class="edgeLabel" text-anchor="middle">DTO</text>
+<path id="worker-servicio" data-edge="worker-servicio" d="M890 265 H960" class="flowInput"/>
+<path id="servicio-registro" data-edge="servicio-registro" d="M1360 265 H1430" class="flow"/>
+<path id="registro-transaccion" data-edge="registro-transaccion" d="M1900 265 H1980" class="flowPurple"/>
+<path id="registrado-cola" data-edge="registrado-cola" d="M2390 265 H2470" class="flowQueue"/>
+<text x="2430" y="248" class="edgeLabel" text-anchor="middle">Registrado=true</text>
+<path id="no-registrado" data-edge="no-registrado" d="M1160 340 V410" class="flowMuted"/>
+<text x="1205" y="383" class="edgeLabel" text-anchor="middle">false</text>
+<path id="duplicado-worker" data-edge="duplicado-worker" d="M960 465 H700 V340" class="flowReturn"/>
+<text x="820" y="448" class="edgeLabel" text-anchor="middle">siguiente espera</text>
+<path id="worker-carga" data-edge="worker-carga" d="M440 615 H510" class="flowQueue"/>
+<path id="carga-consulta" data-edge="carga-consulta" d="M960 615 H1060" class="flow"/>
+<path id="consulta-convertir" data-edge="consulta-convertir" d="M1560 615 H1660" class="flowPurple"/>
+<path id="convertir-cola" data-edge="convertir-cola" d="M2090 615 H2470" class="flowQueue"/>
+<text x="2280" y="598" class="edgeLabel" text-anchor="middle">rehidratado prioritario</text>
+<g id="seccion-procesador">
+  <rect x="40" y="780" width="2920" height="760" class="section"/>
+  <text x="70" y="818" class="sectionTitle">2. Worker y procesador por conversación</text>
+  <text x="70" y="844" class="sectionSubtitle">El worker entrega y retorna; cada ProcesadorConversacionServicio drena una FIFO independiente.</text>
+</g>
+<g id="worker-consumidor" data-node="worker-consumidor">
+  <rect x="2470" y="850" width="430" height="160" class="boxWorker"/>
+<text x="2490" y="882" class="heading" text-anchor="start">OrquestadorContextoWorker</text>
+<text x="2490" y="909" class="body" text-anchor="start">ConsumirAsync</text>
+<text x="2490" y="932" class="body" text-anchor="start">EncolarAsync y continúa</text>
+<text x="2490" y="955" class="body" text-anchor="start">no espera el procesamiento</text>
+</g>
+<g id="orquestador-singleton" data-node="orquestador-singleton">
+  <rect x="1900" y="850" width="470" height="160" class="boxWorker"/>
+<text x="1920" y="882" class="heading" text-anchor="start">OrquestadorContextoServicio</text>
+<text x="1920" y="909" class="body" text-anchor="start">singleton</text>
+<text x="1920" y="932" class="body" text-anchor="start">lock cicloVida</text>
+<text x="1920" y="955" class="body" text-anchor="start">GetOrAdd por IDConversacion</text>
+</g>
+<g id="registro-procesadores" data-node="registro-procesadores">
+  <rect x="1330" y="840" width="470" height="180" class="boxApp"/>
+<text x="1350" y="872" class="heading" text-anchor="start">Registro de procesadores</text>
+<text x="1350" y="899" class="body" text-anchor="start">ConcurrentDictionary</text>
+<text x="1350" y="922" class="body" text-anchor="start">uno por conversación</text>
+<text x="1350" y="945" class="body" text-anchor="start">retira al vaciar su cola</text>
+</g>
+<g id="procesador-fifo" data-node="procesador-fifo">
+  <rect x="720" y="830" width="500" height="200" class="boxContext"/>
+<text x="740" y="862" class="heading" text-anchor="start">ProcesadorConversacionServicio</text>
+<text x="740" y="889" class="body" text-anchor="start">Queue&lt;EventoMensajeria&gt;</text>
+<text x="740" y="912" class="body" text-anchor="start">HashSet de procesamientos</text>
+<text x="740" y="935" class="body" text-anchor="start">A1 → A2; B1 en paralelo</text>
+<text x="740" y="958" class="body" text-anchor="start">IntentarEncolar retorna rápido</text>
+</g>
+<g id="procesar-cola" data-node="procesar-cola">
+  <rect x="80" y="1130" width="400" height="150" class="boxContext"/>
+<text x="100" y="1162" class="heading" text-anchor="start">ProcesarColaAsync</text>
+<text x="100" y="1189" class="body" text-anchor="start">Task.Yield</text>
+<text x="100" y="1212" class="body" text-anchor="start">una tarea por procesador</text>
+<text x="100" y="1235" class="body" text-anchor="start">finally: cerrar y retirar</text>
+</g>
+<g id="limite-global" data-node="limite-global">
+  <rect x="560" y="1130" width="390" height="150" class="boxWorker"/>
+<text x="580" y="1162" class="heading" text-anchor="start">Adquirir límite global</text>
+<text x="580" y="1189" class="body" text-anchor="start">limiteConversaciones.WaitAsync</text>
+<text x="580" y="1212" class="body" text-anchor="start">cupo durante toda la FIFO</text>
+<text x="580" y="1235" class="body" text-anchor="start">Release en finally</text>
+</g>
+<g id="desencolar-evento" data-node="desencolar-evento">
+  <rect x="1030" y="1130" width="430" height="150" class="boxContext"/>
+<text x="1050" y="1162" class="heading" text-anchor="start">Extraer siguiente lote</text>
+<text x="1050" y="1189" class="body" text-anchor="start">agrupación por inactividad y máx.</text>
+<text x="1050" y="1212" class="body" text-anchor="start">desencola lote A1 (misma línea)</text>
+<text x="1050" y="1235" class="body" text-anchor="start">vacía → cerrado</text>
+</g>
+<g id="procesar-con-renovacion" data-node="procesar-con-renovacion">
+  <rect x="1540" y="1120" width="470" height="170" class="boxContext"/>
+<text x="1560" y="1152" class="heading" text-anchor="start">ProcesarLoteConRenovacionAsync</text>
+<text x="1560" y="1179" class="body" text-anchor="start">while interno para lote A1</text>
+<text x="1560" y="1202" class="body" text-anchor="start">máx. 3 renovaciones consecutivas</text>
+<text x="1560" y="1225" class="body" text-anchor="start">tope → MarcarErroresLoteAsync</text>
+<text x="1560" y="1248" class="body" text-anchor="start">renovación no desencola A2</text>
+</g>
+<g id="crear-scope-intento" data-node="crear-scope-intento">
+  <rect x="2090" y="1120" width="390" height="170" class="boxPersist"/>
+<text x="2110" y="1152" class="heading" text-anchor="start">Crear AsyncServiceScope</text>
+<text x="2110" y="1179" class="body" text-anchor="start">un alcance por intento</text>
+<text x="2110" y="1202" class="body" text-anchor="start">app + contexto + renovación</text>
+<text x="2110" y="1225" class="body" text-anchor="start">DisposeAsync al iterar</text>
+</g>
+<g id="resolver-orquestar" data-node="resolver-orquestar">
+  <rect x="2560" y="1120" width="360" height="170" class="boxApp"/>
+<text x="2580" y="1152" class="heading" text-anchor="start">Resolver y ejecutar</text>
+<text x="2580" y="1179" class="body" text-anchor="start">IOrquestarMensajeContextoAplicacion</text>
+<text x="2580" y="1202" class="body" text-anchor="start">IRenovarLineaContextoAplicacion</text>
+<text x="2580" y="1225" class="body" text-anchor="start">EjecutarAsync(IDsProcesamientos)</text>
+<text x="2580" y="1248" class="body" text-anchor="start">o MarcarErroresLoteAsync (tope)</text>
+</g>
+<g id="nota-scope" data-node="nota-scope">
+  <rect x="2090" y="1330" width="830" height="120" class="boxInset"/>
+<text x="2110" y="1362" class="heading" text-anchor="start">Límite de propiedad del scope</text>
+<text x="2110" y="1389" class="body" text-anchor="start">El procesador no conserva IUnitOfWork ni DbContext;</text>
+<text x="2110" y="1412" class="body" text-anchor="start">solo conserva el LoteEventosMensajeriaEntrada actual.</text>
+</g>
+<path id="cola-worker" data-edge="cola-worker" d="M2685 710 V850" class="flowQueue"/>
+<text x="2750" y="790" class="edgeLabel" text-anchor="middle">ConsumirAsync</text>
+<path id="worker-orquestador" data-edge="worker-orquestador" d="M2470 930 H2370" class="flow"/>
+<path id="orquestador-registro" data-edge="orquestador-registro" d="M1900 930 H1800" class="flow"/>
+<path id="registro-procesador" data-edge="registro-procesador" d="M1330 930 H1220" class="flow"/>
+<path id="procesador-cola" data-edge="procesador-cola" d="M970 1030 V1080 H280 V1130" class="flow"/>
+<path id="cola-limite" data-edge="cola-limite" d="M480 1205 H560" class="flow"/>
+<path id="limite-desencolar" data-edge="limite-desencolar" d="M950 1205 H1030" class="flow"/>
+<path id="desencolar-procesar" data-edge="desencolar-procesar" d="M1460 1205 H1540" class="flow"/>
+<path id="procesar-scope" data-edge="procesar-scope" d="M2010 1205 H2090" class="flowPurple"/>
+<path id="scope-resolver" data-edge="scope-resolver" d="M2480 1205 H2560" class="flowPurple"/>
+<path id="scope-nota" data-edge="scope-nota" d="M2285 1290 V1330" class="flowMuted"/>
+<g id="seccion-orquestar-preparacion">
+  <rect x="40" y="1560" width="2920" height="1120" class="section"/>
+  <text x="70" y="1598" class="sectionTitle">3. OrquestarMensajeContextoAplicacion: preparación</text>
+  <text x="70" y="1624" class="sectionSubtitle">Cada operación de persistencia crea y dispone su propio IUnitOfWorkScope.</text>
+</g>
+<g id="orquestar-ejecutar" data-node="orquestar-ejecutar">
+  <rect x="2450" y="1640" width="450" height="150" class="boxApp"/>
+<text x="2470" y="1672" class="heading" text-anchor="start">EjecutarAsync</text>
+<text x="2470" y="1699" class="body" text-anchor="start">recibe IDsProcesamientos (lote)</text>
+<text x="2470" y="1722" class="body" text-anchor="start">coordina preparación + archivos + contexto</text>
+<text x="2470" y="1745" class="body" text-anchor="start">no captura DbContext</text>
+</g>
+<g id="preparar-procesamiento" data-node="preparar-procesamiento">
+  <rect x="1940" y="1640" width="430" height="150" class="boxApp"/>
+<text x="1960" y="1672" class="heading" text-anchor="start">PrepararProcesamientosAsync</text>
+<text x="1960" y="1699" class="body" text-anchor="start">operación corta de BD por lote</text>
+<text x="1960" y="1722" class="body" text-anchor="start">retorna datos desacoplados</text>
+<text x="1960" y="1745" class="body" text-anchor="start">o null si todos son terminales</text>
+</g>
+<g id="uow-preparacion" data-node="uow-preparacion">
+  <rect x="1420" y="1640" width="430" height="150" class="boxPersist"/>
+<text x="1440" y="1672" class="heading" text-anchor="start">Crear IUnitOfWorkScope</text>
+<text x="1440" y="1699" class="body" text-anchor="start">UnitOfWorkFactory.Crear</text>
+<text x="1440" y="1722" class="body" text-anchor="start">IUnitOfWork scoped</text>
+<text x="1440" y="1745" class="body" text-anchor="start">MensajeriaContextoDB scoped</text>
+</g>
+<g id="cargar-procesamiento" data-node="cargar-procesamiento">
+  <rect x="900" y="1640" width="430" height="150" class="boxPersist"/>
+<text x="920" y="1672" class="heading" text-anchor="start">Cargar procesamiento</text>
+<text x="920" y="1699" class="body" text-anchor="start">tracking</text>
+<text x="920" y="1722" class="body" text-anchor="start">pendiente o en_proceso</text>
+<text x="920" y="1745" class="body" text-anchor="start">procesado/error son terminales</text>
+</g>
+<g id="estado-terminal" data-node="estado-terminal">
+  <polygon points="650,1635 755,1715 650,1795 545,1715" class="decision"/>
+<text x="650" y="1707" class="heading" text-anchor="middle">¿Terminal?</text>
+<text x="650" y="1734" class="body" text-anchor="middle">procesado/error</text>
+</g>
+<g id="redelivery-terminal" data-node="redelivery-terminal">
+  <rect x="80" y="1650" width="400" height="130" class="boxMuted"/>
+<text x="100" y="1682" class="heading" text-anchor="start">Redelivery ignorado</text>
+<text x="100" y="1709" class="body" text-anchor="start">no llama al contexto</text>
+<text x="100" y="1732" class="body" text-anchor="start">retorna Resultado.Procesado</text>
+</g>
+<g id="cargar-mensaje-linea" data-node="cargar-mensaje-linea">
+  <rect x="80" y="1950" width="430" height="160" class="boxPersist"/>
+<text x="100" y="1982" class="heading" text-anchor="start">Cargar mensaje y línea</text>
+<text x="100" y="2009" class="body" text-anchor="start">mensaje con tracking</text>
+<text x="100" y="2032" class="body" text-anchor="start">línea GetNoTracking</text>
+<text x="100" y="2055" class="body" text-anchor="start">resolver IDConversacion</text>
+</g>
+<g id="linea-activa" data-node="linea-activa">
+  <polygon points="650,1950 750,2030 650,2110 550,2030" class="decision"/>
+<text x="650" y="2022" class="heading" text-anchor="middle">¿Línea activa?</text>
+</g>
+<g id="realinear-mensaje" data-node="realinear-mensaje">
+  <rect x="440" y="2210" width="420" height="120" class="boxPersist"/>
+<text x="460" y="2242" class="heading" text-anchor="start">Realinear mensaje</text>
+<text x="460" y="2269" class="body" text-anchor="start">buscar línea activa</text>
+<text x="460" y="2292" class="body" text-anchor="start">actualizar IDLineaConversacion</text>
+</g>
+<g id="cargar-conversacion" data-node="cargar-conversacion">
+  <rect x="1050" y="1950" width="430" height="160" class="boxPersist"/>
+<text x="1070" y="1982" class="heading" text-anchor="start">Cargar conversación y archivos</text>
+<text x="1070" y="2009" class="body" text-anchor="start">GetNoTracking</text>
+<text x="1070" y="2032" class="body" text-anchor="start">construir ArchivoMensajeContexto</text>
+<text x="1070" y="2055" class="body" text-anchor="start">datos independientes del scope</text>
+</g>
+<g id="marcar-en-proceso" data-node="marcar-en-proceso">
+  <rect x="1570" y="1950" width="400" height="160" class="boxPersist"/>
+<text x="1590" y="1982" class="heading" text-anchor="start">Marcar en_proceso</text>
+<text x="1590" y="2009" class="body" text-anchor="start">Error = null</text>
+<text x="1590" y="2032" class="body" text-anchor="start">SaveChangesAsync</text>
+<text x="1590" y="2055" class="body" text-anchor="start">mensaje realineado incluido</text>
+</g>
+<g id="construir-solicitud" data-node="construir-solicitud">
+  <rect x="2060" y="1950" width="400" height="160" class="boxApp"/>
+<text x="2080" y="1982" class="heading" text-anchor="start">Construir solicitud</text>
+<text x="2080" y="2009" class="body" text-anchor="start">SolicitudContextoConversacion</text>
+<text x="2080" y="2032" class="body" text-anchor="start">IDs + contenido + fecha</text>
+<text x="2080" y="2055" class="body" text-anchor="start">teléfonos + archivos</text>
+</g>
+<g id="disponer-uow" data-node="disponer-uow">
+  <rect x="2510" y="1950" width="390" height="160" class="boxPersist"/>
+<text x="2530" y="1982" class="heading" text-anchor="start">DisposeAsync UnitOfWorkScope</text>
+<text x="2530" y="2009" class="body" text-anchor="start">libera DbContext</text>
+<text x="2530" y="2032" class="body" text-anchor="start">libera tracking</text>
+<text x="2530" y="2055" class="body" text-anchor="start">antes de llamar al contexto</text>
+</g>
+<g id="llamar-contexto" data-node="llamar-contexto">
+  <rect x="2380" y="2290" width="520" height="150" class="boxContext"/>
+<text x="2400" y="2322" class="heading" text-anchor="start">IContextoConversacionServicio.ResolverAsync</text>
+<text x="2400" y="2349" class="body" text-anchor="start">previo: PrepararArchivosMensajeAplicacion</text>
+<text x="2400" y="2372" class="body" text-anchor="start">usa solicitud desacoplada del scope</text>
+<text x="2400" y="2395" class="body" text-anchor="start">retorna ResultadoContextoConversacion</text>
+</g>
+<g id="nota-uow" data-node="nota-uow">
+  <rect x="80" y="2440" width="1800" height="120" class="boxInset"/>
+<text x="100" y="2472" class="heading" text-anchor="start">Alcances distintos</text>
+<text x="100" y="2499" class="body" text-anchor="start">AsyncServiceScope del intento permanece activo; IUnitOfWorkScope de preparación ya fue destruido.</text>
+</g>
+<path id="resolver-a-orquestar" data-edge="resolver-a-orquestar" d="M2740 1290 V1310 H2950 V1530 H2740 V1640" class="flowPurple"/>
+<text x="2810" y="1513" class="edgeLabel" text-anchor="middle">await</text>
+<path id="orquestar-preparar" data-edge="orquestar-preparar" d="M2450 1715 H2370" class="flow"/>
+<path id="preparar-uow" data-edge="preparar-uow" d="M1940 1715 H1850" class="flowPurple"/>
+<path id="uow-cargar" data-edge="uow-cargar" d="M1420 1715 H1330" class="flowPurple"/>
+<path id="cargar-estado" data-edge="cargar-estado" d="M900 1715 H755" class="flowPurple"/>
+<path id="estado-redelivery" data-edge="estado-redelivery" d="M545 1715 H480" class="flowMuted"/>
+<text x="510" y="1698" class="edgeLabel" text-anchor="middle">sí</text>
+<path id="estado-valido" data-edge="estado-valido" d="M650 1795 V1885 H295 V1950" class="flowPurple"/>
+<text x="690" y="1870" class="edgeLabel" text-anchor="middle">no</text>
+<path id="mensaje-linea-decision" data-edge="mensaje-linea-decision" d="M510 2030 H550" class="flowPurple"/>
+<path id="linea-si" data-edge="linea-si" d="M750 2030 H1050" class="flowPurple"/>
+<text x="900" y="2013" class="edgeLabel" text-anchor="middle">sí</text>
+<path id="linea-no" data-edge="linea-no" d="M650 2110 V2210" class="flowPurple"/>
+<text x="690" y="2170" class="edgeLabel" text-anchor="middle">no</text>
+<path id="realinear-converger" data-edge="realinear-converger" d="M860 2270 H1265 V2110" class="flowPurple"/>
+<path id="conversacion-marcar" data-edge="conversacion-marcar" d="M1480 2030 H1570" class="flowPurple"/>
+<path id="marcar-solicitud" data-edge="marcar-solicitud" d="M1970 2030 H2060" class="flowPurple"/>
+<path id="solicitud-disponer" data-edge="solicitud-disponer" d="M2460 2030 H2510" class="flowPurple"/>
+<path id="disponer-contexto" data-edge="disponer-contexto" d="M2705 2110 V2290" class="flowPurple"/>
+<text x="2770" y="2210" class="edgeLabel" text-anchor="middle">scope liberado</text>
+<g id="seccion-contexto">
+  <rect x="40" y="2700" width="2920" height="1940" class="section"/>
+  <text x="70" y="2738" class="sectionTitle">4. Motor de contexto</text>
+  <text x="70" y="2764" class="sectionSubtitle">Reconstruye el estado persistido y repite filtros → IA hasta un resultado terminal.</text>
+</g>
+<g id="contexto-resolver" data-node="contexto-resolver">
+  <rect x="2460" y="2790" width="430" height="140" class="boxContext"/>
+<text x="2480" y="2822" class="heading" text-anchor="start">ContextoConversacionServicio</text>
+<text x="2480" y="2849" class="body" text-anchor="start">ResolverAsync</text>
+<text x="2480" y="2872" class="body" text-anchor="start">solicitud protegida</text>
+<text x="2480" y="2895" class="body" text-anchor="start">máximo de iteraciones</text>
+</g>
+<g id="cargar-contexto" data-node="cargar-contexto">
+  <rect x="1900" y="2780" width="470" height="160" class="boxPersist"/>
+<text x="1920" y="2812" class="heading" text-anchor="start">Cargar contexto persistido</text>
+<text x="1920" y="2839" class="body" text-anchor="start">catálogo de comandos + compactación inicial</text>
+<text x="1920" y="2862" class="body" text-anchor="start">metadata-entradas (Contenido limpio)</text>
+<text x="1920" y="2885" class="body" text-anchor="start">+ ElementosMultimedia (tabla hija 0009, UTC)</text>
+<text x="1920" y="2908" class="body" text-anchor="start">orden por Orden e ID</text>
+</g>
+<g id="asegurar-inicial" data-node="asegurar-inicial">
+  <rect x="1430" y="2790" width="380" height="140" class="boxPersist"/>
+<text x="1450" y="2822" class="heading" text-anchor="start">Asegurar mensaje inicial</text>
+<text x="1450" y="2849" class="body" text-anchor="start">user / mensaje_entrada</text>
+<text x="1450" y="2872" class="body" text-anchor="start">deduplica por IDMensaje</text>
+<text x="1450" y="2895" class="body" text-anchor="start">conserva FechaMensaje</text>
+</g>
+<g id="reanudar-comando" data-node="reanudar-comando">
+  <rect x="900" y="2780" width="440" height="160" class="boxCommand"/>
+<text x="920" y="2812" class="heading" text-anchor="start">Reanudar ejecución activa</text>
+<text x="920" y="2839" class="body" text-anchor="start">buscar por procesamiento</text>
+<text x="920" y="2862" class="body" text-anchor="start">consultar proveedor + ComandoId</text>
+<text x="920" y="2885" class="body" text-anchor="start">cerrar o crear reintento</text>
+</g>
+<g id="preparar-iteracion" data-node="preparar-iteracion">
+  <rect x="480" y="2790" width="340" height="140" class="boxContext"/>
+<text x="500" y="2822" class="heading" text-anchor="start">Preparar iteración</text>
+<text x="500" y="2849" class="body" text-anchor="start">datos intermedios del proceso</text>
+<text x="500" y="2872" class="body" text-anchor="start">iteración inicial</text>
+<text x="500" y="2895" class="body" text-anchor="start">resultado recuperado</text>
+</g>
+<g id="bucle-contexto" data-node="bucle-contexto">
+  <rect x="80" y="2790" width="300" height="140" class="boxContext"/>
+<text x="100" y="2822" class="heading" text-anchor="start">Bucle</text>
+<text x="100" y="2849" class="body" text-anchor="start">iteración &lt; máximo</text>
+<text x="100" y="2872" class="body" text-anchor="start">continuar o terminar</text>
+</g>
+<g id="detalle-recuperacion" data-node="detalle-recuperacion">
+  <rect x="760" y="3000" width="1160" height="210" class="boxInset"/>
+<text x="780" y="3032" class="heading" text-anchor="start">Recuperación durable del comando</text>
+<text x="780" y="3059" class="body" text-anchor="start">preparada → encolar</text>
+<text x="780" y="3082" class="body" text-anchor="start">encolando/incierta → intento hijo</text>
+<text x="780" y="3105" class="body" text-anchor="start">externa pendiente → esperar</text>
+<text x="780" y="3128" class="body" text-anchor="start">externa procesando → abandonar + hijo</text>
+<text x="780" y="3151" class="body" text-anchor="start">externa completada/fallida → recuperar</text>
+<text x="780" y="3174" class="body" text-anchor="start">ID inexistente → incierta + hijo</text>
+</g>
+<g id="filtros" data-node="filtros">
+  <rect x="80" y="3270" width="360" height="130" class="boxContext"/>
+<text x="100" y="3302" class="heading" text-anchor="start">Ejecutar filtros</text>
+<text x="100" y="3329" class="body" text-anchor="start">en orden registrado</text>
+<text x="100" y="3352" class="body" text-anchor="start">Continuar=false → Error</text>
+<text x="100" y="3375" class="body" text-anchor="start">no invoca IA</text>
+</g>
+<g id="intencion" data-node="intencion">
+  <rect x="520" y="3240" width="420" height="190" class="boxAI"/>
+<text x="540" y="3272" class="heading" text-anchor="start">IIntencionContexto.DecidirAsync</text>
+<text x="540" y="3299" class="body" text-anchor="start">umbral 80% / builder antes de LLM (Estimado)</text>
+<text x="540" y="3322" class="body" text-anchor="start">OpenCode: GET /agent+/provider en caché 30m/1m</text>
+<text x="540" y="3345" class="body" text-anchor="start">OpenRouter: compactación Rol="user" (1 system)</text>
+<text x="540" y="3368" class="body" text-anchor="start">OpenCode: sin accion "limite_ventana" manual</text>
+<text x="540" y="3391" class="body" text-anchor="start">EsLimiteVentana reforzado → RechazoProveedor</text>
+</g>
+<g id="validar-ia" data-node="validar-ia">
+  <rect x="1020" y="3260" width="420" height="150" class="boxContext"/>
+<text x="1040" y="3292" class="heading" text-anchor="start">Validar contrato IA</text>
+<text x="1040" y="3319" class="body" text-anchor="start">información técnica obligatoria</text>
+<text x="1040" y="3342" class="body" text-anchor="start">contenido de decisión</text>
+<text x="1040" y="3365" class="body" text-anchor="start">proveedor + modelo + adaptador</text>
+</g>
+<g id="registrar-decision" data-node="registrar-decision">
+  <rect x="1520" y="3240" width="520" height="190" class="boxPersist"/>
+<text x="1540" y="3272" class="heading" text-anchor="start">RegistrarDecisionAsync</text>
+<text x="1540" y="3299" class="body" text-anchor="start">transacción atómica</text>
+<text x="1540" y="3322" class="body" text-anchor="start">información técnica IA</text>
+<text x="1540" y="3345" class="body" text-anchor="start">assistant / tipo de decisión</text>
+<text x="1540" y="3368" class="body" text-anchor="start">intento preparado si comando</text>
+</g>
+<g id="accion-contexto" data-node="accion-contexto">
+  <polygon points="2290,3245 2420,3340 2290,3435 2160,3340" class="decision"/>
+<text x="2290" y="3332" class="heading" text-anchor="middle">Acción</text>
+<text x="2290" y="3359" class="body" text-anchor="middle">decidida</text>
+</g>
+<g id="accion-terminal" data-node="accion-terminal">
+  <rect x="2450" y="3570" width="430" height="180" class="boxContext"/>
+<text x="2470" y="3602" class="heading" text-anchor="start">Validar salida y acciones terminales</text>
+<text x="2470" y="3629" class="body" text-anchor="start">Responder: ValidadorSalidasContexto</text>
+<text x="2470" y="3652" class="body" text-anchor="start">(solo tabla hija, UTC; sin JSON-sniffing)</text>
+<text x="2470" y="3675" class="body" text-anchor="start">SalidaInvalida → reintenta en bucle</text>
+<text x="2470" y="3698" class="body" text-anchor="start">NoResponder → SinSalidas; Error/máx → Error</text>
+</g>
+<g id="resultado-contexto-terminal" data-node="resultado-contexto-terminal">
+  <rect x="2450" y="3810" width="430" height="140" class="boxBoundary"/>
+<text x="2470" y="3842" class="heading" text-anchor="start">ResultadoContextoConversacion</text>
+<text x="2470" y="3869" class="body" text-anchor="start">MensajeSalienteContexto o Error</text>
+<text x="2470" y="3892" class="body" text-anchor="start">sin compactación</text>
+<text x="2470" y="3915" class="body" text-anchor="start">retorno terminal</text>
+</g>
+<g id="consultar-ciclo-anterior" data-node="consultar-ciclo-anterior">
+  <rect x="600" y="3580" width="420" height="140" class="boxContext"/>
+<text x="620" y="3612" class="heading" text-anchor="start">Consultar ciclo anterior</text>
+<text x="620" y="3639" class="body" text-anchor="start">ciclosHaciaAtras = 1, 2...</text>
+<text x="620" y="3662" class="body" text-anchor="start">solo líneas anteriores</text>
+<text x="620" y="3685" class="body" text-anchor="start">un procesamiento terminal</text>
+</g>
+<g id="persistir-consulta-anterior" data-node="persistir-consulta-anterior">
+  <rect x="600" y="3790" width="420" height="150" class="boxPersist"/>
+<text x="620" y="3822" class="heading" text-anchor="start">Persistir referencia de consulta</text>
+<text x="620" y="3849" class="body" text-anchor="start">línea + procesamiento origen</text>
+<text x="620" y="3872" class="body" text-anchor="start">tool / resultado_consulta</text>
+<text x="620" y="3895" class="body" text-anchor="start">ToolCallID + fecha</text>
+</g>
+<g id="expandir-ciclo-anterior" data-node="expandir-ciclo-anterior">
+  <rect x="600" y="4010" width="420" height="110" class="boxContext"/>
+<text x="620" y="4042" class="heading" text-anchor="start">Expandir después del tool</text>
+<text x="620" y="4069" class="body" text-anchor="start">leer metadata original</text>
+<text x="620" y="4092" class="body" text-anchor="start">no copiar a la línea actual</text>
+</g>
+<g id="validar-comando" data-node="validar-comando">
+  <rect x="1130" y="3550" width="500" height="170" class="boxCommand"/>
+<text x="1150" y="3582" class="heading" text-anchor="start">Validar comando y ejecución</text>
+<text x="1150" y="3609" class="body" text-anchor="start">código autorizado</text>
+<text x="1150" y="3632" class="body" text-anchor="start">decisión + intento atómicos</text>
+<text x="1150" y="3655" class="body" text-anchor="start">intento preparado y activo</text>
+<text x="1150" y="3678" class="body" text-anchor="start">sin intento → excepción</text>
+</g>
+<g id="ejecutar-comando" data-node="ejecutar-comando">
+  <rect x="1130" y="3790" width="500" height="170" class="boxCommand"/>
+<text x="1150" y="3822" class="heading" text-anchor="start">Ejecutar o recuperar comando</text>
+<text x="1150" y="3849" class="body" text-anchor="start">EncolarAsync → guardar ComandoId</text>
+<text x="1150" y="3872" class="body" text-anchor="start">retorna Resultado&lt;IResultadoComandoContexto&gt;</text>
+<text x="1150" y="3895" class="body" text-anchor="start">string / ResultadoTexto / ResultadoMultimedia</text>
+<text x="1150" y="3918" class="body" text-anchor="start">Salida==null o sin contrato → fallo simétrico</text>
+</g>
+<g id="cerrar-comando" data-node="cerrar-comando">
+  <rect x="1130" y="4030" width="500" height="170" class="boxPersist"/>
+<text x="1150" y="4062" class="heading" text-anchor="start">Strategy + cerrar intento y tabla hija</text>
+<text x="1150" y="4089" class="body" text-anchor="start">IEstrategiaResultadoComando separa vistas</text>
+<text x="1150" y="4112" class="body" text-anchor="start">Contenido limpio → metadata_entradas</text>
+<text x="1150" y="4135" class="body" text-anchor="start">Proveedor/Clave/UTC → tabla hija 0009</text>
+<text x="1150" y="4158" class="body" text-anchor="start">activa=false; error sin filtrar Clave → Error</text>
+</g>
+<g id="continuar-comando" data-node="continuar-comando">
+  <rect x="1130" y="4250" width="500" height="100" class="boxContext"/>
+<text x="1150" y="4282" class="heading" text-anchor="start">Continuar ciclo</text>
+<text x="1150" y="4309" class="body" text-anchor="start">DatoIntermedio = Contenido limpio (sin claves)</text>
+<text x="1150" y="4332" class="body" text-anchor="start">solo si Resultado.Ok</text>
+</g>
+<g id="preparar-compactacion" data-node="preparar-compactacion">
+  <rect x="1740" y="3550" width="500" height="150" class="boxContext"/>
+<text x="1760" y="3582" class="heading" text-anchor="start">Preparar compactación</text>
+<text x="1760" y="3609" class="body" text-anchor="start">excluye lote actual; exige entradas &gt; 0</text>
+<text x="1760" y="3632" class="body" text-anchor="start">sin turnos previos → Error (no compacta vacío)</text>
+<text x="1760" y="3655" class="body" text-anchor="start">incluye compactación inicial + ciclos prestados</text>
+</g>
+<g id="compactar-contexto" data-node="compactar-contexto">
+  <rect x="1740" y="3770" width="500" height="150" class="boxAI"/>
+<text x="1760" y="3802" class="heading" text-anchor="start">IIntencionContexto.CompactarAsync</text>
+<text x="1760" y="3829" class="body" text-anchor="start">fragmentos sin reasoning ni claves internas</text>
+<text x="1760" y="3852" class="body" text-anchor="start">divide recursivamente si excede ventana</text>
+<text x="1760" y="3875" class="body" text-anchor="start">retorna contenido + información técnica</text>
+</g>
+<g id="validar-compactacion" data-node="validar-compactacion">
+  <rect x="1740" y="3990" width="500" height="150" class="boxContext"/>
+<text x="1760" y="4022" class="heading" text-anchor="start">Validar compactación</text>
+<text x="1760" y="4049" class="body" text-anchor="start">cada información técnica</text>
+<text x="1760" y="4072" class="body" text-anchor="start">contenido obligatorio</text>
+<text x="1760" y="4095" class="body" text-anchor="start">fallo → Error terminal</text>
+</g>
+<g id="resultado-limite" data-node="resultado-limite">
+  <rect x="1740" y="4210" width="500" height="130" class="boxBoundary"/>
+<text x="1760" y="4242" class="heading" text-anchor="start">LimiteVentanaAlcanzado</text>
+<text x="1760" y="4269" class="body" text-anchor="start">resultado terminal</text>
+<text x="1760" y="4292" class="body" text-anchor="start">incluye compactación</text>
+<text x="1760" y="4315" class="body" text-anchor="start">no crea salida</text>
+</g>
+<g id="siguiente-iteracion" data-node="siguiente-iteracion">
+  <rect x="600" y="4440" width="1030" height="110" class="boxLoop"/>
+<text x="620" y="4472" class="heading" text-anchor="start">Siguiente iteración: filtros → IA</text>
+<text x="620" y="4499" class="body" text-anchor="start">consulta anterior y comando convergen</text>
+<text x="620" y="4522" class="body" text-anchor="start">no regresan al orquestador</text>
+</g>
+<g id="retorno-contexto" data-node="retorno-contexto">
+  <rect x="2450" y="4380" width="430" height="140" class="boxBoundary"/>
+<text x="2470" y="4412" class="heading" text-anchor="start">Retorno al orquestador</text>
+<text x="2470" y="4439" class="body" text-anchor="start">ResultadoContextoConversacion</text>
+<text x="2470" y="4462" class="body" text-anchor="start">terminal o límite</text>
+<text x="2470" y="4485" class="body" text-anchor="start">sale de ResolverAsync</text>
+</g>
+<path id="llamada-contexto" data-edge="llamada-contexto" d="M2640 2440 V2790" class="flowPurple"/>
+<path id="contexto-cargar" data-edge="contexto-cargar" d="M2460 2860 H2370" class="flowPurple"/>
+<path id="cargar-inicial" data-edge="cargar-inicial" d="M1900 2860 H1810" class="flowPurple"/>
+<path id="inicial-reanudar" data-edge="inicial-reanudar" d="M1430 2860 H1340" class="flowPurple"/>
+<path id="reanudar-preparar" data-edge="reanudar-preparar" d="M900 2860 H820" class="flowCommand"/>
+<path id="preparar-bucle" data-edge="preparar-bucle" d="M480 2860 H380" class="flow"/>
+<path id="reanudar-detalle" data-edge="reanudar-detalle" d="M1120 2940 V3000" class="flowMuted"/>
+<text x="1170" y="2980" class="edgeLabel" text-anchor="middle">estados</text>
+<path id="bucle-filtros" data-edge="bucle-filtros" d="M230 2930 V3220 H260 V3270" class="flowLoop"/>
+<text x="350" y="3203" class="edgeLabel" text-anchor="middle">iniciar iteración</text>
+<path id="filtros-intencion" data-edge="filtros-intencion" d="M440 3335 H520" class="flow"/>
+<path id="intencion-validar" data-edge="intencion-validar" d="M940 3335 H1020" class="flowAI"/>
+<path id="validar-registrar" data-edge="validar-registrar" d="M1440 3335 H1520" class="flowPurple"/>
+<path id="registrar-accion" data-edge="registrar-accion" d="M2040 3335 H2100 V3225 H2290 V3245" class="flowPurple"/>
+<path id="rama-terminal" data-edge="rama-terminal" d="M2420 3340 H2665 V3580" class="flow"/>
+<text x="2670" y="3515" class="edgeLabel" text-anchor="middle">Responder / NoResponder / Error</text>
+<path id="rama-consulta-anterior" data-edge="rama-consulta-anterior" d="M2256 3410 V3450 H810 V3580" class="flow"/>
+<text x="1060" y="3433" class="edgeLabel" text-anchor="middle">Consulta anterior</text>
+<path id="rama-comando" data-edge="rama-comando" d="M2290 3435 V3490 H1380 V3550" class="flowCommand"/>
+<text x="1660" y="3473" class="edgeLabel" text-anchor="middle">Comando</text>
+<path id="rama-limite" data-edge="rama-limite" d="M2324 3410 V3530 H1990 V3550" class="flowAI"/>
+<text x="2155" y="3513" class="edgeLabel" text-anchor="middle">Límite</text>
+<path id="terminal-resultado" data-edge="terminal-resultado" d="M2665 3750 V3810" class="flow"/>
+<path id="consulta-persistir" data-edge="consulta-persistir" d="M810 3720 V3790" class="flow"/>
+<path id="consulta-expandir" data-edge="consulta-expandir" d="M810 3940 V4010" class="flowPurple"/>
+<path id="consulta-junction" data-edge="consulta-junction" d="M810 4120 V4440" class="flowLoop"/>
+<path id="comando-ejecutar" data-edge="comando-ejecutar" d="M1380 3720 V3790" class="flowCommand"/>
+<path id="comando-cerrar" data-edge="comando-cerrar" d="M1380 3960 V4030" class="flowCommand"/>
+<path id="comando-continuar" data-edge="comando-continuar" d="M1380 4200 V4250" class="flowPurple"/>
+<path id="comando-junction" data-edge="comando-junction" d="M1380 4350 V4440" class="flowLoop"/>
+<path id="junction-filtros" data-edge="junction-filtros" d="M1115 4550 V4580 H45 V3335 H80" class="flowLoop"/>
+<text x="110" y="4563" class="edgeLabel" text-anchor="middle">continuar</text>
+<path id="compactar-ejecutar" data-edge="compactar-ejecutar" d="M1990 3700 V3770" class="flowAI"/>
+<path id="compactar-validar" data-edge="compactar-validar" d="M1990 3920 V3990" class="flowAI"/>
+<path id="validar-limite" data-edge="validar-limite" d="M1990 4140 V4210" class="flowAI"/>
+<path id="terminal-retorno" data-edge="terminal-retorno" d="M2665 3950 V4380" class="flow"/>
+<path id="limite-retorno" data-edge="limite-retorno" d="M1990 4340 V4450 H2450" class="flowAI"/>
+<g id="seccion-orquestar-resultado">
+  <rect x="40" y="4660" width="2920" height="1550" class="section"/>
+  <text x="70" y="4698" class="sectionTitle">5. OrquestarMensajeContextoAplicacion y publicación de salida</text>
+  <text x="70" y="4724" class="sectionSubtitle">La aplicación convierte el resultado del contexto; el procesador decide finalizar A1 o renovarlo.</text>
+</g>
+<g id="orquestar-interpreta" data-node="orquestar-interpreta">
+  <rect x="80" y="4740" width="430" height="150" class="boxApp"/>
+<text x="100" y="4772" class="heading" text-anchor="start">Orquestar recibe resultado</text>
+<text x="100" y="4799" class="body" text-anchor="start">interpreta ResultadoContextoConversacionTipo</text>
+<text x="100" y="4822" class="body" text-anchor="start">controla estado del procesamiento</text>
+<text x="100" y="4845" class="body" text-anchor="start">captura errores no cancelados</text>
+</g>
+<g id="tipo-contexto" data-node="tipo-contexto">
+  <polygon points="680,4735 790,4820 680,4905 570,4820" class="decision"/>
+<text x="680" y="4812" class="heading" text-anchor="middle">Tipo</text>
+<text x="680" y="4839" class="body" text-anchor="middle">contexto</text>
+</g>
+<g id="con-salidas" data-node="con-salidas">
+  <rect x="900" y="4690" width="350" height="160" class="boxOutput"/>
+<text x="920" y="4722" class="heading" text-anchor="start">ConSalidas</text>
+<text x="920" y="4749" class="body" text-anchor="start">foreach MensajeSalienteContexto</text>
+<text x="920" y="4772" class="body" text-anchor="start">crear solicitud interna</text>
+<text x="920" y="4795" class="body" text-anchor="start">persistir y publicar cada salida</text>
+</g>
+<g id="registrar-salida" data-node="registrar-salida">
+  <rect x="1320" y="4680" width="430" height="180" class="boxOutput"/>
+<text x="1340" y="4712" class="heading" text-anchor="start">RegistrarMensajeSalidaAplicacion</text>
+<text x="1340" y="4739" class="body" text-anchor="start">IUnitOfWorkScope nuevo</text>
+<text x="1340" y="4762" class="body" text-anchor="start">DAOMensaje: salida</text>
+<text x="1340" y="4785" class="body" text-anchor="start">DAOEnvioMensaje: pendiente</text>
+<text x="1340" y="4808" class="body" text-anchor="start">COMMIT retorna IDEnvioMensaje</text>
+</g>
+<g id="publicar-salida" data-node="publicar-salida">
+  <rect x="1820" y="4690" width="400" height="160" class="boxQueue"/>
+<text x="1840" y="4722" class="heading" text-anchor="start">Publicar salida</text>
+<text x="1840" y="4749" class="body" text-anchor="start">EventoMensajeriaSalida</text>
+<text x="1840" y="4772" class="body" text-anchor="start">IDEnvioMensaje durable</text>
+<text x="1840" y="4795" class="body" text-anchor="start">cola singleton en memoria</text>
+</g>
+<g id="marcar-procesado-salidas" data-node="marcar-procesado-salidas">
+  <rect x="2320" y="4690" width="520" height="160" class="boxPersist"/>
+<text x="2340" y="4722" class="heading" text-anchor="start">Después de todas: MarcarProcesadoAsync</text>
+<text x="2340" y="4749" class="body" text-anchor="start">IUnitOfWorkScope nuevo</text>
+<text x="2340" y="4772" class="body" text-anchor="start">estado = procesado</text>
+<text x="2340" y="4795" class="body" text-anchor="start">FechaProcesado + DisposeAsync</text>
+</g>
+<g id="sin-salidas" data-node="sin-salidas">
+  <rect x="900" y="4930" width="400" height="140" class="boxBoundary"/>
+<text x="920" y="4962" class="heading" text-anchor="start">SinSalidas</text>
+<text x="920" y="4989" class="body" text-anchor="start">no registra mensaje</text>
+<text x="920" y="5012" class="body" text-anchor="start">continúa como éxito</text>
+<text x="920" y="5035" class="body" text-anchor="start">sin DAOEnvioMensaje</text>
+</g>
+<g id="marcar-procesado-sin" data-node="marcar-procesado-sin">
+  <rect x="1380" y="4930" width="450" height="140" class="boxPersist"/>
+<text x="1400" y="4962" class="heading" text-anchor="start">MarcarProcesadoAsync</text>
+<text x="1400" y="4989" class="body" text-anchor="start">IUnitOfWorkScope nuevo</text>
+<text x="1400" y="5012" class="body" text-anchor="start">procesamiento = procesado</text>
+<text x="1400" y="5035" class="body" text-anchor="start">DisposeAsync</text>
+</g>
+<g id="error-contexto" data-node="error-contexto">
+  <rect x="900" y="5150" width="400" height="150" class="boxError"/>
+<text x="920" y="5182" class="heading" text-anchor="start">Error o excepción</text>
+<text x="920" y="5209" class="body" text-anchor="start">LogError</text>
+<text x="920" y="5232" class="body" text-anchor="start">resultado Error provoca throw</text>
+<text x="920" y="5255" class="body" text-anchor="start">entra al catch</text>
+</g>
+<g id="marcar-error" data-node="marcar-error">
+  <rect x="1380" y="5140" width="450" height="170" class="boxError"/>
+<text x="1400" y="5172" class="heading" text-anchor="start">MarcarErroresAsync / MarcarErroresLote</text>
+<text x="1400" y="5199" class="body" text-anchor="start">IUnitOfWorkScope nuevo</text>
+<text x="1400" y="5222" class="body" text-anchor="start">estado=error; Intentos++ (+ notif. admin)</text>
+<text x="1400" y="5245" class="body" text-anchor="start">también llamado al tope de 3 renovaciones</text>
+</g>
+<g id="limite-contexto" data-node="limite-contexto">
+  <rect x="900" y="5370" width="400" height="150" class="boxBoundary"/>
+<text x="920" y="5402" class="heading" text-anchor="start">Límite de ventana</text>
+<text x="920" y="5429" class="body" text-anchor="start">compactación obligatoria</text>
+<text x="920" y="5452" class="body" text-anchor="start">no marca procesado</text>
+<text x="920" y="5475" class="body" text-anchor="start">conserva IDs actuales</text>
+</g>
+<g id="cancelacion-contexto" data-node="cancelacion-contexto">
+  <rect x="80" y="5450" width="420" height="150" class="boxMuted"/>
+<text x="100" y="5482" class="heading" text-anchor="start">OperationCanceledException</text>
+<text x="100" y="5509" class="body" text-anchor="start">propaga al procesador</text>
+<text x="100" y="5532" class="body" text-anchor="start">conserva en_proceso</text>
+<text x="100" y="5555" class="body" text-anchor="start">rehidratable al reiniciar</text>
+</g>
+<g id="resultado-orquestar" data-node="resultado-orquestar">
+  <rect x="1910" y="4940" width="520" height="300" class="boxBoundary"/>
+<text x="1930" y="4972" class="heading" text-anchor="start">ResultadoOrquestarMensajeContexto</text>
+<text x="1930" y="4999" class="body" text-anchor="start">Procesado</text>
+<text x="1930" y="5022" class="body" text-anchor="start">SinSalidas</text>
+<text x="1930" y="5045" class="body" text-anchor="start">RenovarLinea + compactación + IDs</text>
+<text x="1930" y="5068" class="body" text-anchor="start">Error + mensaje</text>
+<text x="1930" y="5091" class="body" text-anchor="start">contrato consumido por el procesador</text>
+</g>
+<g id="tipo-orquestar" data-node="tipo-orquestar">
+  <polygon points="2680,4995 2800,5090 2680,5185 2560,5090" class="decision"/>
+<text x="2680" y="5082" class="heading" text-anchor="middle">Tipo</text>
+<text x="2680" y="5109" class="body" text-anchor="middle">orquestar</text>
+</g>
+<g id="fin-evento" data-node="fin-evento">
+  <rect x="2460" y="5350" width="430" height="150" class="boxContext"/>
+<text x="2480" y="5382" class="heading" text-anchor="start">Finalizar A1</text>
+<text x="2480" y="5409" class="body" text-anchor="start">Procesado/SinSalidas: información</text>
+<text x="2480" y="5432" class="body" text-anchor="start">Error: LogWarning</text>
+<text x="2480" y="5455" class="body" text-anchor="start">return; luego desencolar A2</text>
+</g>
+<g id="renovar-aplicacion" data-node="renovar-aplicacion">
+  <rect x="600" y="5650" width="500" height="180" class="boxPersist"/>
+<text x="620" y="5682" class="heading" text-anchor="start">IRenovarLineaContextoAplicacion</text>
+<text x="620" y="5709" class="body" text-anchor="start">si renovaciones &lt; 3 (si no → error terminal)</text>
+<text x="620" y="5732" class="body" text-anchor="start">inactiva línea y crea nueva con compactación</text>
+<text x="620" y="5755" class="body" text-anchor="start">mueve lote pendiente + metadata + comandos</text>
+<text x="620" y="5778" class="body" text-anchor="start">marca consultas incorporadas</text>
+</g>
+<g id="resultado-renovacion" data-node="resultado-renovacion">
+  <rect x="1200" y="5660" width="420" height="160" class="boxBoundary"/>
+<text x="1220" y="5692" class="heading" text-anchor="start">ResultadoRenovarLineaContexto</text>
+<text x="1220" y="5719" class="body" text-anchor="start">IDs de mensaje/procesamiento</text>
+<text x="1220" y="5742" class="body" text-anchor="start">misma conversación</text>
+<text x="1220" y="5765" class="body" text-anchor="start">ID de línea nueva</text>
+</g>
+<g id="evento-en-memoria" data-node="evento-en-memoria">
+  <rect x="1720" y="5650" width="450" height="180" class="boxLoop"/>
+<text x="1740" y="5682" class="heading" text-anchor="start">Construir LoteEventosMensajeriaEntrada</text>
+<text x="1740" y="5709" class="body" text-anchor="start">lote nuevo en memoria (renovaciones++)</text>
+<text x="1740" y="5732" class="body" text-anchor="start">reemplaza IDLineaConversacion</text>
+<text x="1740" y="5755" class="body" text-anchor="start">NO publica en cola</text>
+<text x="1740" y="5778" class="body" text-anchor="start">fin de iteración → DisposeAsync</text>
+</g>
+<g id="conector-a1" data-node="conector-a1">
+  <rect x="80" y="5850" width="420" height="120" class="boxLoop"/>
+<text x="100" y="5882" class="heading" text-anchor="start">Continuidad A1</text>
+<text x="100" y="5909" class="body" text-anchor="start">nuevo AsyncServiceScope</text>
+<text x="100" y="5932" class="body" text-anchor="start">A1 se repite antes de A2</text>
+</g>
+<path id="retorno-orquestar" data-edge="retorno-orquestar" d="M2665 4520 V4620 H45 V4815 H80" class="flowPurple"/>
+<text x="1710" y="4603" class="edgeLabel" text-anchor="middle">ResultadoContexto</text>
+<path id="orquestar-tipo" data-edge="orquestar-tipo" d="M510 4760 H648" class="flow"/>
+<path id="tipo-salidas" data-edge="tipo-salidas" d="M790 4820 H850 V4770 H900" class="flowOutput"/>
+<text x="850" y="4753" class="edgeLabel" text-anchor="middle">ConSalidas</text>
+<path id="salidas-registrar" data-edge="salidas-registrar" d="M1250 4770 H1320" class="flowOutput"/>
+<path id="registrar-publicar" data-edge="registrar-publicar" d="M1750 4770 H1820" class="flowOutput"/>
+<text x="1785" y="4753" class="edgeLabel" text-anchor="middle">COMMIT</text>
+<path id="publicar-marcar" data-edge="publicar-marcar" d="M2220 4770 H2320" class="flowOutput"/>
+<path id="marcar-result" data-edge="marcar-result" d="M2580 4850 V4900 H2430 V4940" class="flowPurple"/>
+<text x="2515" y="4883" class="edgeLabel" text-anchor="middle">Procesado</text>
+<path id="tipo-sin" data-edge="tipo-sin" d="M680 4905 V5000 H900" class="flow"/>
+<text x="790" y="4983" class="edgeLabel" text-anchor="middle">SinSalidas</text>
+<path id="sin-marcar" data-edge="sin-marcar" d="M1300 5000 H1380" class="flow"/>
+<path id="sin-result" data-edge="sin-result" d="M1830 5000 H1910" class="flowPurple"/>
+<path id="tipo-error" data-edge="tipo-error" d="M628 4865 H600 V5225 H900" class="flowError"/>
+<text x="700" y="5208" class="edgeLabel" text-anchor="middle">Error</text>
+<path id="error-marcar" data-edge="error-marcar" d="M1300 5225 H1380" class="flowError"/>
+<path id="error-result" data-edge="error-result" d="M1830 5225 H1910" class="flowError"/>
+<path id="tipo-limite" data-edge="tipo-limite" d="M570 4820 H520 V5445 H900" class="flowAI"/>
+<text x="700" y="5428" class="edgeLabel" text-anchor="middle">Límite</text>
+<path id="limite-result" data-edge="limite-result" d="M1100 5520 V5540 H2170 V5240" class="flowAI"/>
+<text x="1630" y="5523" class="edgeLabel" text-anchor="middle">RenovarLinea</text>
+<path id="orquestar-cancel" data-edge="orquestar-cancel" d="M295 4890 V5450" class="flowMuted"/>
+<text x="360" y="5360" class="edgeLabel" text-anchor="middle">cancelación</text>
+<path id="resultado-tipo" data-edge="resultado-tipo" d="M2430 5090 H2560" class="flowPurple"/>
+<path id="tipo-fin" data-edge="tipo-fin" d="M2800 5090 H2940 V5425 H2890" class="flow"/>
+<text x="2760" y="5335" class="edgeLabel" text-anchor="middle">Procesado / SinSalidas / Error</text>
+<path id="tipo-renovar" data-edge="tipo-renovar" d="M2680 5185 V5260 H2300 V5580 H850 V5650" class="flowAI"/>
+<text x="1710" y="5563" class="edgeLabel" text-anchor="middle">RenovarLinea</text>
+<path id="renovar-resultado" data-edge="renovar-resultado" d="M1100 5740 H1200" class="flowPurple"/>
+<path id="resultado-evento" data-edge="resultado-evento" d="M1620 5740 H1720" class="flowPurple"/>
+<path id="evento-conector-a1" data-edge="evento-conector-a1" d="M1945 5830 V5910 H500" class="flowLoop"/>
+<path id="a1-scope" data-edge="a1-scope" d="M80 5910 H20 V1490 H1775 V1290" class="flowLoop"/>
+<text x="1000" y="1473" class="edgeLabel" text-anchor="middle">A1: nuevo scope, mismo procesamiento</text>
+<path id="fin-a2" data-edge="fin-a2" d="M2675 5500 V5880 H2980 V1080 H1245 V1130" class="flow"/>
+<text x="2820" y="5863" class="edgeLabel" text-anchor="middle">A2: siguiente FIFO</text>
+<g id="seccion-envio">
+  <rect x="40" y="6230" width="2920" height="790" class="section"/>
+  <text x="70" y="6268" class="sectionTitle">6. Cola de salida, comunicación externa y confirmación</text>
+  <text x="70" y="6294" class="sectionSubtitle">El ciclo de salida consume únicamente envíos persistidos; la respuesta externa actualiza su estado en un scope nuevo.</text>
+</g>
+<g id="cola-salida" data-node="cola-salida">
+  <rect x="2500" y="6330" width="410" height="150" class="boxQueue"/>
+<text x="2520" y="6362" class="heading" text-anchor="start">Cola de salida</text>
+<text x="2520" y="6389" class="body" text-anchor="start">IColaEventosMensajeriaSalidaServicio</text>
+<text x="2520" y="6412" class="body" text-anchor="start">deduplica por IDEnvioMensaje</text>
+<text x="2520" y="6435" class="body" text-anchor="start">live FIFO + rehidratada prioritaria</text>
+<text x="2520" y="6458" class="body" text-anchor="start">espera asíncrona cancelable</text>
+</g>
+<g id="esperar-salida" data-node="esperar-salida">
+  <rect x="2020" y="6330" width="400" height="150" class="boxOutput"/>
+<text x="2040" y="6362" class="heading" text-anchor="start">MensajeServicio</text>
+<text x="2040" y="6389" class="body" text-anchor="start">EsperarMensajeSalidaAsync</text>
+<text x="2040" y="6412" class="body" text-anchor="start">consume un ID de la cola</text>
+<text x="2040" y="6435" class="body" text-anchor="start">crea scope corto</text>
+<text x="2040" y="6458" class="body" text-anchor="start">descarta eventos ya terminales</text>
+</g>
+<g id="obtener-salida" data-node="obtener-salida">
+  <rect x="1540" y="6330" width="400" height="150" class="boxApp"/>
+<text x="1560" y="6362" class="heading" text-anchor="start">ObtenerMensajeSalidaPendiente</text>
+<text x="1560" y="6389" class="body" text-anchor="start">consulta sin rastreo</text>
+<text x="1560" y="6412" class="body" text-anchor="start">envío + mensaje + línea</text>
+<text x="1560" y="6435" class="body" text-anchor="start">conversación + cuenta + canal</text>
+<text x="1560" y="6458" class="body" text-anchor="start">solo estado pendiente</text>
+</g>
+<g id="dto-salida-pendiente" data-node="dto-salida-pendiente">
+  <rect x="1060" y="6330" width="400" height="150" class="boxBoundary"/>
+<text x="1080" y="6362" class="heading" text-anchor="start">DTOEnvioMensajePendiente</text>
+<text x="1080" y="6389" class="body" text-anchor="start">IDEnvioMensaje idempotente</text>
+<text x="1080" y="6412" class="body" text-anchor="start">canal + cuenta</text>
+<text x="1080" y="6435" class="body" text-anchor="start">DTOMensajeSaliente + archivos</text>
+<text x="1080" y="6458" class="body" text-anchor="start">contrato hacia comunicación</text>
+</g>
+<g id="worker-comunicacion-salida" data-node="worker-comunicacion-salida">
+  <rect x="580" y="6330" width="400" height="150" class="boxWorker"/>
+<text x="600" y="6362" class="heading" text-anchor="start">MensajeriaWorker</text>
+<text x="600" y="6389" class="body" text-anchor="start">ciclo EjecutarSalidaAsync</text>
+<text x="600" y="6412" class="body" text-anchor="start">paralelo al ciclo de entrada</text>
+<text x="600" y="6435" class="body" text-anchor="start">valida ID y estado retornado</text>
+<text x="600" y="6458" class="body" text-anchor="start">no mantiene DbContext</text>
+</g>
+<g id="comunicacion-salida" data-node="comunicacion-salida">
+  <rect x="80" y="6330" width="400" height="150" class="boxOutputBoundary"/>
+<text x="100" y="6362" class="heading" text-anchor="start">SALIDA EXTERNA</text>
+<text x="100" y="6389" class="body" text-anchor="start">IEnvioMensajeriaAPI</text>
+<text x="100" y="6412" class="body" text-anchor="start">EnviarMensajeAsync</text>
+<text x="100" y="6435" class="body" text-anchor="start">WhatsApp, web, broker, etc.</text>
+<text x="100" y="6458" class="body" text-anchor="start">Infobip o implementación personalizada</text>
+</g>
+<g id="resultado-proveedor" data-node="resultado-proveedor">
+  <rect x="80" y="6570" width="400" height="150" class="boxBoundary"/>
+<text x="100" y="6602" class="heading" text-anchor="start">DTOResultadoEnvioMensaje</text>
+<text x="100" y="6629" class="body" text-anchor="start">mismo IDEnvioMensaje</text>
+<text x="100" y="6652" class="body" text-anchor="start">estado enviado o fallido</text>
+<text x="100" y="6675" class="body" text-anchor="start">error opcional</text>
+<text x="100" y="6698" class="body" text-anchor="start">excepción se convierte en fallido</text>
+</g>
+<g id="registrar-resultado-servicio" data-node="registrar-resultado-servicio">
+  <rect x="580" y="6570" width="400" height="150" class="boxOutput"/>
+<text x="600" y="6602" class="heading" text-anchor="start">MensajeServicio</text>
+<text x="600" y="6629" class="body" text-anchor="start">RegistrarResultadoEnvioAsync</text>
+<text x="600" y="6652" class="body" text-anchor="start">crea AsyncServiceScope corto</text>
+<text x="600" y="6675" class="body" text-anchor="start">delega actualización durable</text>
+<text x="600" y="6698" class="body" text-anchor="start">dispone el scope</text>
+</g>
+<g id="registrar-resultado-aplicacion" data-node="registrar-resultado-aplicacion">
+  <rect x="1060" y="6570" width="400" height="150" class="boxApp"/>
+<text x="1080" y="6602" class="heading" text-anchor="start">RegistrarResultadoEnvio</text>
+<text x="1080" y="6629" class="body" text-anchor="start">valida ID y estado pendiente</text>
+<text x="1080" y="6652" class="body" text-anchor="start">idempotente si ya es terminal</text>
+<text x="1080" y="6675" class="body" text-anchor="start">incrementa Intentos</text>
+<text x="1080" y="6698" class="body" text-anchor="start">SaveChanges + COMMIT</text>
+</g>
+<g id="persistir-resultado-envio" data-node="persistir-resultado-envio">
+  <rect x="1540" y="6570" width="400" height="150" class="boxPersist"/>
+<text x="1560" y="6602" class="heading" text-anchor="start">DAOEnvioMensaje terminal</text>
+<text x="1560" y="6629" class="body" text-anchor="start">enviado + FechaEnviado</text>
+<text x="1560" y="6652" class="body" text-anchor="start">o fallido + Error</text>
+<text x="1560" y="6675" class="body" text-anchor="start">FechaUltimoIntento</text>
+<text x="1560" y="6698" class="body" text-anchor="start">fin durable del envío</text>
+</g>
+<g id="garantia-salida" data-node="garantia-salida">
+  <rect x="80" y="6800" width="1870" height="150" class="boxWarning"/>
+<text x="100" y="6832" class="heading" text-anchor="start">Garantía al menos una vez</text>
+<text x="100" y="6859" class="body" text-anchor="start">cancelación del host: el envío permanece pendiente; no se registra resultado terminal</text>
+<text x="100" y="6882" class="body" text-anchor="start">fallo al confirmar en BD: se republica el ID y puede repetirse el envío externo</text>
+<text x="100" y="6905" class="body" text-anchor="start">IDEnvioMensaje es la clave de idempotencia entregada a la implementación externa</text>
+<text x="100" y="6928" class="body" text-anchor="start">la implementación debe tolerar concurrencia entre entrada y salida</text>
+</g>
+<g id="rehidratar-salidas" data-node="rehidratar-salidas">
+  <rect x="2020" y="6800" width="400" height="150" class="boxWorker"/>
+<text x="2040" y="6832" class="heading" text-anchor="start">Inicio MensajeriaWorker</text>
+<text x="2040" y="6859" class="body" text-anchor="start">CargarSalidasPendientes</text>
+<text x="2040" y="6882" class="body" text-anchor="start">scope corto + consulta ordenada</text>
+<text x="2040" y="6905" class="body" text-anchor="start">reintenta carga cada 5 segundos</text>
+<text x="2040" y="6928" class="body" text-anchor="start">antes de iniciar el ciclo salida</text>
+</g>
+<g id="publicar-salidas-rehidratadas" data-node="publicar-salidas-rehidratadas">
+  <rect x="2500" y="6800" width="410" height="150" class="boxQueue"/>
+<text x="2520" y="6832" class="heading" text-anchor="start">PublicarRehidratado</text>
+<text x="2520" y="6859" class="body" text-anchor="start">envíos pendientes en BD</text>
+<text x="2520" y="6882" class="body" text-anchor="start">prioridad sobre eventos live</text>
+<text x="2520" y="6905" class="body" text-anchor="start">deduplicación por ID</text>
+<text x="2520" y="6928" class="body" text-anchor="start">recuperación tras reinicio</text>
+</g>
+<path id="publicacion-hacia-cola-salida" data-edge="publicacion-hacia-cola-salida" d="M2020 4690 V4640 H2980 V6405 H2910" class="flowOutput"/>
+<text x="2945" y="6050" class="edgeLabel" text-anchor="middle" transform="rotate(-90 2945 6050)">EventoMensajeriaSalida</text>
+<path id="cola-esperar-salida" data-edge="cola-esperar-salida" d="M2500 6405 H2420" class="flowOutput"/>
+<path id="esperar-obtener-salida" data-edge="esperar-obtener-salida" d="M2020 6405 H1940" class="flowOutput"/>
+<path id="obtener-dto-salida" data-edge="obtener-dto-salida" d="M1540 6405 H1460" class="flowOutput"/>
+<path id="dto-worker-salida" data-edge="dto-worker-salida" d="M1060 6405 H980" class="flowOutput"/>
+<path id="worker-enviar-externo" data-edge="worker-enviar-externo" d="M580 6405 H480" class="flowOutput"/>
+<text x="530" y="6388" class="edgeLabel" text-anchor="middle">SALIDA</text>
+<path id="externo-resultado" data-edge="externo-resultado" d="M280 6480 V6570" class="flowOutput"/>
+<path id="resultado-registrar-servicio" data-edge="resultado-registrar-servicio" d="M480 6645 H580" class="flowOutput"/>
+<path id="servicio-registrar-resultado" data-edge="servicio-registrar-resultado" d="M980 6645 H1060" class="flowOutput"/>
+<path id="resultado-persistencia" data-edge="resultado-persistencia" d="M1460 6645 H1540" class="flowPurple"/>
+<path id="rehidratar-publicar-salida" data-edge="rehidratar-publicar-salida" d="M2420 6875 H2500" class="flowQueue"/>
+<path id="rehidratado-cola-salida" data-edge="rehidratado-cola-salida" d="M2705 6800 V6480" class="flowQueue"/>
+<rect x="40" y="7040" width="2920" height="150" class="footer"/>
+<text x="70" y="7075" class="heading">Lectura correcta del circuito vigente (post-S4)</text>
+<text x="70" y="7105" class="body">MensajeriaWorker mantiene dos ciclos concurrentes; MensajeServicio crea scopes cortos y nunca conserva un DbContext mientras espera una cola o transporte.</text>
+<text x="70" y="7130" class="body">Comandos multimedia pasan por IEstrategiaResultadoComando: Contenido limpio para IA y referencias privadas en tabla hija per_elementos_multimedia_contexto (sin JSON-sniffing).</text>
+<text x="70" y="7155" class="body">Umbral preventivo al 80% evita llamadas fallidas; RenovarLinea repite el lote en memoria (máx. 3 veces, luego estado terminal error) y la salida se publica siempre tras el COMMIT.</text>
+  </g>
+
+
+<circle cx="70" cy="208" r="15" class="codeBadge"/>
+<text x="70" y="213" text-anchor="middle" class="classCode">C1</text>
+<circle cx="70" cy="6348" r="15" class="codeBadge"/>
+<text x="70" y="6353" text-anchor="middle" class="classCode">C1</text>
+<circle cx="500" cy="208" r="15" class="codeBadge"/>
+<text x="500" y="213" text-anchor="middle" class="classCode">C2</text>
+<circle cx="570" cy="6348" r="15" class="codeBadge"/>
+<text x="570" y="6353" text-anchor="middle" class="classCode">C2</text>
+<circle cx="2010" cy="6818" r="15" class="codeBadge"/>
+<text x="2010" y="6823" text-anchor="middle" class="classCode">C2</text>
+<circle cx="950" cy="208" r="15" class="codeBadge"/>
+<text x="950" y="213" text-anchor="middle" class="classCode">C3</text>
+<circle cx="2010" cy="6348" r="15" class="codeBadge"/>
+<text x="2010" y="6353" text-anchor="middle" class="classCode">C3</text>
+<circle cx="570" cy="6588" r="15" class="codeBadge"/>
+<text x="570" y="6593" text-anchor="middle" class="classCode">C3</text>
+<circle cx="1420" cy="198" r="15" class="codeBadge"/>
+<text x="1420" y="203" text-anchor="middle" class="classCode">C4</text>
+<circle cx="2460" cy="188" r="15" class="codeBadge"/>
+<text x="2460" y="193" text-anchor="middle" class="classCode">C5</text>
+<circle cx="2460" cy="868" r="15" class="codeBadge"/>
+<text x="2460" y="873" text-anchor="middle" class="classCode">C6</text>
+<circle cx="1890" cy="868" r="15" class="codeBadge"/>
+<text x="1890" y="873" text-anchor="middle" class="classCode">C7</text>
+<circle cx="710" cy="848" r="15" class="codeBadge"/>
+<text x="710" y="853" text-anchor="middle" class="classCode">C7</text>
+<circle cx="70" cy="1148" r="15" class="codeBadge"/>
+<text x="70" y="1153" text-anchor="middle" class="classCode">C7</text>
+<circle cx="1530" cy="1138" r="15" class="codeBadge"/>
+<text x="1530" y="1143" text-anchor="middle" class="classCode">C7</text>
+<circle cx="2450" cy="5368" r="15" class="codeBadge"/>
+<text x="2450" y="5373" text-anchor="middle" class="classCode">C7</text>
+<circle cx="2550" cy="1138" r="15" class="codeBadge"/>
+<text x="2550" y="1143" text-anchor="middle" class="classCode">C8</text>
+<circle cx="2440" cy="1658" r="15" class="codeBadge"/>
+<text x="2440" y="1663" text-anchor="middle" class="classCode">C8</text>
+<circle cx="1930" cy="1658" r="15" class="codeBadge"/>
+<text x="1930" y="1663" text-anchor="middle" class="classCode">C8</text>
+<circle cx="70" cy="4758" r="15" class="codeBadge"/>
+<text x="70" y="4763" text-anchor="middle" class="classCode">C8</text>
+<circle cx="2370" cy="2308" r="15" class="codeBadge"/>
+<text x="2370" y="2313" text-anchor="middle" class="classCode">C9</text>
+<circle cx="2450" cy="2808" r="15" class="codeBadge"/>
+<text x="2450" y="2813" text-anchor="middle" class="classCode">C9</text>
+<circle cx="890" cy="2798" r="15" class="codeBadge"/>
+<text x="890" y="2803" text-anchor="middle" class="classCode">C10</text>
+<circle cx="1120" cy="3568" r="15" class="codeBadge"/>
+<text x="1120" y="3573" text-anchor="middle" class="classCode">C10</text>
+<circle cx="1120" cy="3808" r="15" class="codeBadge"/>
+<text x="1120" y="3813" text-anchor="middle" class="classCode">C10</text>
+<circle cx="70" cy="3288" r="15" class="codeBadge"/>
+<text x="70" y="3293" text-anchor="middle" class="classCode">C11</text>
+<circle cx="510" cy="3268" r="15" class="codeBadge"/>
+<text x="510" y="3273" text-anchor="middle" class="classCode">C11</text>
+<circle cx="1010" cy="3278" r="15" class="codeBadge"/>
+<text x="1010" y="3283" text-anchor="middle" class="classCode">C11</text>
+<circle cx="1510" cy="3258" r="15" class="codeBadge"/>
+<text x="1510" y="3263" text-anchor="middle" class="classCode">C12</text>
+<circle cx="590" cy="3598" r="15" class="codeBadge"/>
+<text x="590" y="3603" text-anchor="middle" class="classCode">C13</text>
+<circle cx="590" cy="3808" r="15" class="codeBadge"/>
+<text x="590" y="3813" text-anchor="middle" class="classCode">C13</text>
+<circle cx="1730" cy="3568" r="15" class="codeBadge"/>
+<text x="1730" y="3573" text-anchor="middle" class="classCode">C14</text>
+<circle cx="1730" cy="3788" r="15" class="codeBadge"/>
+<text x="1730" y="3793" text-anchor="middle" class="classCode">C14</text>
+<circle cx="1730" cy="4008" r="15" class="codeBadge"/>
+<text x="1730" y="4013" text-anchor="middle" class="classCode">C14</text>
+<circle cx="1730" cy="4228" r="15" class="codeBadge"/>
+<text x="1730" y="4233" text-anchor="middle" class="classCode">C14</text>
+<circle cx="1310" cy="4698" r="15" class="codeBadge"/>
+<text x="1310" y="4703" text-anchor="middle" class="classCode">C15</text>
+<circle cx="590" cy="5668" r="15" class="codeBadge"/>
+<text x="590" y="5673" text-anchor="middle" class="classCode">C16</text>
+<circle cx="2490" cy="6348" r="15" class="codeBadge"/>
+<text x="2490" y="6353" text-anchor="middle" class="classCode">C17</text>
+<circle cx="1530" cy="6348" r="15" class="codeBadge"/>
+<text x="1530" y="6353" text-anchor="middle" class="classCode">C18</text>
+<circle cx="1410" cy="1658" r="15" class="codeBadge"/>
+<text x="1410" y="1663" text-anchor="middle" class="classCode">C19</text>
+<circle cx="2500" cy="1968" r="15" class="codeBadge"/>
+<text x="2500" y="1973" text-anchor="middle" class="classCode">C19</text>
+<circle cx="1370" cy="4948" r="15" class="codeBadge"/>
+<text x="1370" y="4953" text-anchor="middle" class="classCode">C19</text>
+<circle cx="1370" cy="5158" r="15" class="codeBadge"/>
+<text x="1370" y="5163" text-anchor="middle" class="classCode">C19</text>
+<circle cx="1900" cy="4958" r="15" class="codeBadge"/>
+<text x="1900" y="4963" text-anchor="middle" class="classCode">C20</text>
+<circle cx="2550" cy="5013" r="15" class="codeBadge"/>
+<text x="2550" y="5018" text-anchor="middle" class="classCode">C20</text>
+<circle cx="1050" cy="6348" r="15" class="codeBadge"/>
+<text x="1050" y="6353" text-anchor="middle" class="classCode">C21</text>
+<circle cx="70" cy="6588" r="15" class="codeBadge"/>
+<text x="70" y="6593" text-anchor="middle" class="classCode">C21</text>
+<circle cx="1050" cy="6588" r="15" class="codeBadge"/>
+<text x="1050" y="6593" text-anchor="middle" class="classCode">C22</text>
+<circle cx="1120" cy="3844" r="15" class="codeBadge"/>
+<text x="1120" y="3849" text-anchor="middle" class="classCode">C23</text>
+<circle cx="1120" cy="4048" r="15" class="codeBadge"/>
+<text x="1120" y="4053" text-anchor="middle" class="classCode">C24</text>
+<circle cx="1120" cy="4084" r="15" class="codeBadge"/>
+<text x="1120" y="4089" text-anchor="middle" class="classCode">C25</text>
+<circle cx="1890" cy="2798" r="15" class="codeBadge"/>
+<text x="1890" y="2803" text-anchor="middle" class="classCode">C25</text>
+<circle cx="2440" cy="3588" r="15" class="codeBadge"/>
+<text x="2440" y="3593" text-anchor="middle" class="classCode">C26</text>
+<circle cx="510" cy="3304" r="15" class="codeBadge"/>
+<text x="510" y="3309" text-anchor="middle" class="classCode">C27</text>
+<circle cx="510" cy="3340" r="15" class="codeBadge"/>
+<text x="510" y="3345" text-anchor="middle" class="classCode">C28</text>
+<rect x="3030" y="110" width="1250" height="6910" class="classPanel"/>
+<text x="3070" y="155" class="sectionTitle">Clases por responsabilidad</text>
+<text x="3070" y="182" class="sectionSubtitle">Los códigos C# identifican tipos sin alterar el flujo funcional.</text>
+<rect x="3070" y="210" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="240" r="20" class="codeBadge"/>
+<text x="3100" y="246" text-anchor="middle" class="classCode">C1</text>
+<text x="3140" y="243" class="className">Frontera de comunicación</text>
+<text x="3140" y="272" class="classDetail">IRecepcionMensajeriaAPI / IEnvioMensajeriaAPI</text>
+<text x="3140" y="295" class="classDetail">ComunicacionInfobipServicio o implementación propia</text>
+<rect x="3070" y="342" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="372" r="20" class="codeBadge"/>
+<text x="3100" y="378" text-anchor="middle" class="classCode">C2</text>
+<text x="3140" y="375" class="className">Worker bidireccional</text>
+<text x="3140" y="404" class="classDetail">MensajeriaWorker : BackgroundService</text>
+<text x="3140" y="427" class="classDetail">dos ciclos concurrentes + rehidratación</text>
+<rect x="3070" y="474" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="504" r="20" class="codeBadge"/>
+<text x="3100" y="510" text-anchor="middle" class="classCode">C3</text>
+<text x="3140" y="507" class="className">Fachada de mensajes</text>
+<text x="3140" y="536" class="classDetail">IMensajeServicio / MensajeServicio</text>
+<text x="3140" y="559" class="classDetail">singleton; crea scopes cortos</text>
+<rect x="3070" y="606" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="636" r="20" class="codeBadge"/>
+<text x="3100" y="642" text-anchor="middle" class="classCode">C4</text>
+<text x="3140" y="639" class="className">Registro de entrada</text>
+<text x="3140" y="668" class="classDetail">IRegistrarMensajeEntranteAplicacion</text>
+<text x="3140" y="691" class="classDetail">RegistrarMensajeEntranteAplicacion</text>
+<rect x="3070" y="738" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="768" r="20" class="codeBadge"/>
+<text x="3100" y="774" text-anchor="middle" class="classCode">C5</text>
+<text x="3140" y="771" class="className">Cola interna de entrada</text>
+<text x="3140" y="800" class="classDetail">IColaEventosMensajeriaEntradaServicio</text>
+<text x="3140" y="823" class="classDetail">ColaEventosMensajeriaEntradaServicio</text>
+<rect x="3070" y="870" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="900" r="20" class="codeBadge"/>
+<text x="3100" y="906" text-anchor="middle" class="classCode">C6</text>
+<text x="3140" y="903" class="className">Consumidor de entrada</text>
+<text x="3140" y="932" class="classDetail">OrquestadorContextoWorker</text>
+<text x="3140" y="955" class="classDetail">BackgroundService</text>
+<rect x="3070" y="1002" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="1032" r="20" class="codeBadge"/>
+<text x="3100" y="1038" text-anchor="middle" class="classCode">C7</text>
+<text x="3140" y="1035" class="className">Procesamiento por conversación</text>
+<text x="3140" y="1064" class="classDetail">OrquestadorContextoServicio / ProcesadorConversacionServicio FIFO</text>
+<text x="3140" y="1087" class="classDetail">agrupa lotes; máx. 3 renovaciones consecutivas → error terminal</text>
+<rect x="3070" y="1134" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="1164" r="20" class="codeBadge"/>
+<text x="3100" y="1170" text-anchor="middle" class="classCode">C8</text>
+<text x="3140" y="1167" class="className">Orquestación de contexto</text>
+<text x="3140" y="1196" class="classDetail">IOrquestarMensajeContextoAplicacion / OrquestarMensajeContextoAplicacion</text>
+<text x="3140" y="1219" class="classDetail">EjecutarAsync(lote) + MarcarErroresLoteAsync</text>
+<rect x="3070" y="1266" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="1296" r="20" class="codeBadge"/>
+<text x="3100" y="1302" text-anchor="middle" class="classCode">C9</text>
+<text x="3140" y="1299" class="className">Motor de contexto</text>
+<text x="3140" y="1328" class="classDetail">IContextoConversacionServicio / ContextoConversacionServicio</text>
+<text x="3140" y="1351" class="classDetail">datosIntermedios limpios; no re-compacta en vacío</text>
+<rect x="3070" y="1398" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="1428" r="20" class="codeBadge"/>
+<text x="3100" y="1434" text-anchor="middle" class="classCode">C10</text>
+<text x="3140" y="1431" class="className">Ejecución durable de comando</text>
+<text x="3140" y="1460" class="classDetail">EjecucionComandoContextoAplicacion / EjecutorComandoLineaComandoServicio</text>
+<text x="3140" y="1483" class="classDetail">ProcesadorResultadoMultimediaComando (desacoplado de LineaComando.Cola)</text>
+<rect x="3070" y="1530" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="1560" r="20" class="codeBadge"/>
+<text x="3100" y="1566" text-anchor="middle" class="classCode">C11</text>
+<text x="3140" y="1563" class="className">Filtros e intención</text>
+<text x="3140" y="1592" class="classDetail">IFiltroContextoConversacion / IIntencionContextoConversacionServicio</text>
+<text x="3140" y="1615" class="classDetail">OpenRouterIntencionContextoServicio / OpenCodeIntencionContextoServicio</text>
+<rect x="3070" y="1662" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="1692" r="20" class="codeBadge"/>
+<text x="3100" y="1698" text-anchor="middle" class="classCode">C12</text>
+<text x="3140" y="1695" class="className">Persistencia de contexto IA</text>
+<text x="3140" y="1724" class="classDetail">IRegistrarContextoIAAplicacion / RegistrarContextoIAAplicacion</text>
+<text x="3140" y="1747" class="classDetail">DAOInformacionTecnica + DAOMetadataEntrada + DAOElementoMultimediaContexto</text>
+<rect x="3070" y="1794" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="1824" r="20" class="codeBadge"/>
+<text x="3100" y="1830" text-anchor="middle" class="classCode">C13</text>
+<text x="3140" y="1827" class="className">Consulta de ciclos anteriores</text>
+<text x="3140" y="1856" class="classDetail">IConsultaMensajesLineaConversacionAnteriorAplicacion</text>
+<text x="3140" y="1879" class="classDetail">MetadataEntradaContextoIA (ciclos prestados sin contaminar tokensBase)</text>
+<rect x="3070" y="1926" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="1956" r="20" class="codeBadge"/>
+<text x="3100" y="1962" text-anchor="middle" class="classCode">C14</text>
+<text x="3140" y="1959" class="className">Compactación y límite</text>
+<text x="3140" y="1988" class="classDetail">CompactarAsync (sin reasoning ni claves; exige entradasCompactables &gt; 0)</text>
+<text x="3140" y="2011" class="classDetail">DeteccionLimiteVentanaContextoTipo: Estimado / RechazoProveedor</text>
+<rect x="3070" y="2058" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="2088" r="20" class="codeBadge"/>
+<text x="3100" y="2094" text-anchor="middle" class="classCode">C15</text>
+<text x="3140" y="2091" class="className">Registro durable de salida</text>
+<text x="3140" y="2120" class="classDetail">IRegistrarMensajeSalidaAplicacion</text>
+<text x="3140" y="2143" class="classDetail">ResultadoRegistrarMensajeSalida</text>
+<rect x="3070" y="2190" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="2220" r="20" class="codeBadge"/>
+<text x="3100" y="2226" text-anchor="middle" class="classCode">C16</text>
+<text x="3140" y="2223" class="className">Renovación de línea</text>
+<text x="3140" y="2252" class="classDetail">IRenovarLineaContextoAplicacion</text>
+<text x="3140" y="2275" class="classDetail">ResultadoRenovarLineaContexto</text>
+<rect x="3070" y="2322" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="2352" r="20" class="codeBadge"/>
+<text x="3100" y="2358" text-anchor="middle" class="classCode">C17</text>
+<text x="3140" y="2355" class="className">Cola interna de salida</text>
+<text x="3140" y="2384" class="classDetail">IColaEventosMensajeriaSalidaServicio</text>
+<text x="3140" y="2407" class="classDetail">ColaEventosMensajeriaSalidaServicio</text>
+<rect x="3070" y="2454" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="2484" r="20" class="codeBadge"/>
+<text x="3100" y="2490" text-anchor="middle" class="classCode">C18</text>
+<text x="3140" y="2487" class="className">Carga de salida pendiente</text>
+<text x="3140" y="2516" class="classDetail">IObtenerMensajeSalidaPendienteAplicacion</text>
+<text x="3140" y="2539" class="classDetail">ICargarEventosMensajeriaSalidaPendientesAplicacion</text>
+<rect x="3070" y="2586" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="2616" r="20" class="codeBadge"/>
+<text x="3100" y="2622" text-anchor="middle" class="classCode">C19</text>
+<text x="3140" y="2619" class="className">Persistencia corta</text>
+<text x="3140" y="2648" class="classDetail">IUnitOfWorkFactory / IUnitOfWorkScope</text>
+<text x="3140" y="2671" class="classDetail">cada operación dispone su scope</text>
+<rect x="3070" y="2718" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="2748" r="20" class="codeBadge"/>
+<text x="3100" y="2754" text-anchor="middle" class="classCode">C20</text>
+<text x="3140" y="2751" class="className">Resultado de orquestación</text>
+<text x="3140" y="2780" class="classDetail">ResultadoOrquestarMensajeContexto</text>
+<text x="3140" y="2803" class="classDetail">ResultadoOrquestarMensajeContextoTipo</text>
+<rect x="3070" y="2850" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="2880" r="20" class="codeBadge"/>
+<text x="3100" y="2886" text-anchor="middle" class="classCode">C21</text>
+<text x="3140" y="2883" class="className">Contratos HTTP/canal</text>
+<text x="3140" y="2912" class="classDetail">DTOEnvioMensajePendiente</text>
+<text x="3140" y="2935" class="classDetail">DTOResultadoEnvioMensaje</text>
+<rect x="3070" y="2982" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="3012" r="20" class="codeBadge"/>
+<text x="3100" y="3018" text-anchor="middle" class="classCode">C22</text>
+<text x="3140" y="3015" class="className">Confirmación de envío</text>
+<text x="3140" y="3044" class="classDetail">IRegistrarResultadoEnvioMensajeAplicacion</text>
+<text x="3140" y="3067" class="classDetail">enviado/fallido idempotente</text>
+<rect x="3070" y="3114" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="3144" r="20" class="codeBadge"/>
+<text x="3100" y="3150" text-anchor="middle" class="classCode">C23</text>
+<text x="3140" y="3147" class="className">Contratos y resultado unificado</text>
+<text x="3140" y="3176" class="classDetail">IResultadoComandoContexto / ResultadoTextoComando / ResultadoMultimediaComando</text>
+<text x="3140" y="3199" class="classDetail">Resultado&lt;IResultadoComandoContexto&gt; (PER.Comandos.Tipos.Resultado; sin Forma 2)</text>
+<rect x="3070" y="3246" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="3276" r="20" class="codeBadge"/>
+<text x="3100" y="3282" text-anchor="middle" class="classCode">C24</text>
+<text x="3140" y="3279" class="className">Estrategias de resultado (Strategy)</text>
+<text x="3140" y="3308" class="classDetail">IEstrategiaResultadoComando / EstrategiaResultadoTextoComando / Multimedia</text>
+<text x="3140" y="3331" class="classDetail">PlanProcesamientoResultadoComando + PresentacionResultadoComandoMultimedia</text>
+<rect x="3070" y="3378" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="3408" r="20" class="codeBadge"/>
+<text x="3100" y="3414" text-anchor="middle" class="classCode">C25</text>
+<text x="3140" y="3411" class="className">Tabla hija multimedia (Migración 0009)</text>
+<text x="3140" y="3440" class="classDetail">DAOElementoMultimediaContexto / ElementoMultimediaContextoRepositorio</text>
+<text x="3140" y="3463" class="classDetail">per_elementos_multimedia_contexto (Proveedor, Clave, Mime, VigenteHasta UTC)</text>
+<rect x="3070" y="3510" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="3540" r="20" class="codeBadge"/>
+<text x="3100" y="3546" text-anchor="middle" class="classCode">C26</text>
+<text x="3140" y="3543" class="className">Validación de salidas multimedia</text>
+<text x="3140" y="3572" class="classDetail">ValidadorSalidasContexto / LectorMensajesSalientes</text>
+<text x="3140" y="3595" class="classDetail">solo tabla hija (sin JSON-sniffing); vigencia UTC + MaximoMediosPorRespuesta</text>
+<rect x="3070" y="3642" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="3672" r="20" class="codeBadge"/>
+<text x="3100" y="3678" text-anchor="middle" class="classCode">C27</text>
+<text x="3140" y="3675" class="className">Umbral 80% y caché OpenCode Singleton</text>
+<text x="3140" y="3704" class="classDetail">CalculadorUmbralVentanaContexto / CacheVentanaAgenteOpenCode (TTL 30m/1m)</text>
+<text x="3140" y="3727" class="classDetail">autodescubrimiento GET /agent + /provider (timeout 10s, degradación Warning)</text>
+<rect x="3070" y="3774" width="1170" height="118" class="classCard"/>
+<circle cx="3100" cy="3804" r="20" class="codeBadge"/>
+<text x="3100" y="3810" text-anchor="middle" class="classCode">C28</text>
+<text x="3140" y="3807" class="className">Adaptadores LLM y seguridad</text>
+<text x="3140" y="3836" class="classDetail">OpenRouterModeloAdaptador / OpenCodeAgenteAdaptador / OpenCodeCliente</text>
+<text x="3140" y="3859" class="classDetail">compactación Rol="user", sin limite_ventana manual, EsLimiteVentana reforzado</text>
+<rect x="3070" y="3916" width="1170" height="360" class="boxWarning"/>
+<text x="3095" y="3951" class="heading">Garantías y límites del flujo</text>
+<text x="3095" y="3986" class="classDetail">La comunicación es singleton y debe admitir entrada y salida concurrentes.</text>
+<text x="3095" y="4016" class="classDetail">Las colas son internas y no coordinan varias instancias del proceso.</text>
+<text x="3095" y="4046" class="classDetail">Persistir precede a publicar; la rehidratación cubre la brecha posterior.</text>
+<text x="3095" y="4076" class="classDetail">El envío externo tiene garantía al menos una vez.</text>
+<text x="3095" y="4106" class="classDetail">RenovarLinea repite el lote en memoria (máx. 3 veces; luego estado terminal error).</text>
+<text x="3095" y="4136" class="classDetail">Ninguna espera bloqueante conserva DbContext ni UnitOfWork.</text>
+<text x="3095" y="4166" class="classDetail">Referencia.Clave nunca entra a Contenido, datosIntermedios, errores ni compactación.</text>
+<text x="3095" y="4196" class="classDetail">ValidadorSalidasContexto solo autoriza medios desde la tabla hija (sin JSON-sniffing).</text>
+<text x="3095" y="4226" class="classDetail">LineaComando.Cola y LineaComando.Builder permanecen desacoplados de PER.Mensajeria.</text>
+</svg>

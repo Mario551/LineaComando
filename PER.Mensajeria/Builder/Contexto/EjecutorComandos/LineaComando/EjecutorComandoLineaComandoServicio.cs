@@ -15,8 +15,7 @@ public class EjecutorComandoLineaComandoServicio : IEjecutorComandoContextoServi
     private readonly IColaComandosMemoria colaComandosMemoria;
     private readonly IAlmacenColaComandos almacenColaComandos;
     private readonly IResultadosComandos resultadosComandos;
-    private readonly IRegistroProcesadoresSerializacionResultadosComando
-        registroProcesadoresSerializacionResultadosComando;
+    private readonly IRegistroProcesadoresSerializacionResultadosComando registroProcesadoresSerializacionResultadosComando;
 
     public EjecutorComandoLineaComandoServicio(
         IColaComandosMemoria colaComandosMemoria,

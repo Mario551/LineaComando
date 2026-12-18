@@ -1,6 +1,5 @@
 namespace PER.Mensajeria.Core.Multimedia;
 
-/// <summary>La IA elige el elemento por su Identificador, único dentro del resultado.</summary>
 public sealed class ElementoMultimedia
 {
     public string Identificador { get; set; } = string.Empty;

@@ -6,14 +6,14 @@ namespace PER.Comandos.Tipos.Resultado
         public bool Ok { get; set; }
         public Error? Error { get; set; }
 
-        public Resultado(bool ok, T? res = default)
+        private Resultado(bool ok, T? res = default)
         {
             Res = res;
             Ok = ok;
             Error = null;
         }
 
-        public Resultado(bool ok, T? res, Error? error)
+        private Resultado(bool ok, T? res, Error? error)
         {
             Res = res;
             Ok = ok;
@@ -37,7 +37,7 @@ namespace PER.Comandos.Tipos.Resultado
         public bool Ok { get; set; }
         public Error? Error { get; set; }
 
-        public Resultado(bool ok, Error? error = null)
+        private Resultado(bool ok, Error? error = null)
         {
             Ok = ok;
             Error = error;
